@@ -252,6 +252,7 @@ export const ProformaPDF = ({ bill }: { bill: BillPDFData }) => {
                         <Text style={styles.payInfoLine}>
                             Règlement par chèque à l’ordre de ECA – {ORG.delegation}, ou par virement bancaire :
                         </Text>
+                        <Text style={styles.payInfoLine}>Nom du titulaire : {ORG.accountHolder}</Text>
                         <Text style={styles.payInfoLine}>IBAN : {ORG.iban}</Text>
                         <Text style={styles.payInfoLine}>BIC : {ORG.bic}</Text>
                         <Text style={styles.payInfoLine}>

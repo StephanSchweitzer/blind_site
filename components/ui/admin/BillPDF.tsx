@@ -354,6 +354,7 @@ export const BillPDF = ({ bill, draft = false }: { bill: BillPDFData; draft?: bo
                 <View style={s.payInfoBox} wrap={false}>
                     <Text style={s.payInfoLine}>Association (loi 1901) non assujettie à la TVA.</Text>
                     <Text style={s.payInfoLine}>Règlement par chèque ou par virement bancaire :</Text>
+                    <Text style={s.payInfoLine}>Nom du titulaire : {ORG.accountHolder}</Text>
                     <Text style={s.payInfoLine}>IBAN : {ORG.iban}</Text>
                     <Text style={s.payInfoLine}>BIC : {ORG.bic}</Text>
                     <Text style={s.payInfoLine}>Merci de reporter le numéro de la facture au dos du chèque ou en référence du virement.</Text>
