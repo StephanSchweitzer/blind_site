@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Check, Link2, Pencil, Plus, RotateCcw, StickyNote, Trash2 } from 'lucide-react';
+import { Check, Link2, Pencil, Plus, RotateCcw, StickyNote } from 'lucide-react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { useConfirm } from '@/components/ui/confirm-dialog';
 import { toast } from '@/hooks/use-toast';
 import { apiErrorToast, ApiErrorMessage } from '@/admin/ApiErrorMessage';
 import { DatePickerField, fromDayString, toDayString } from '@/admin/DatePickerField';
@@ -48,16 +47,16 @@ const PERSON_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }
 const formatDay = (day: string) =>
     new Date(`${day}T00:00:00.000Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-/** Les premiers mots, pour nommer un post-it dans un bouton ou une confirmation. */
+/** Les premiers mots, pour nommer un post-it dans un bouton. */
 const excerpt = (text: string) => {
     const flat = text.replace(/\s+/g, ' ').trim();
     return flat.length > 40 ? `${flat.slice(0, 39).trimEnd()}…` : flat;
 };
 
-async function send(url: string, init: RequestInit): Promise<PostItItem | null> {
+async function send(url: string, init: RequestInit): Promise<PostItItem> {
     const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json' } });
     if (!res.ok) throw await readUserError(res);
-    return init.method === 'DELETE' ? null : res.json();
+    return res.json();
 }
 
 export function PostItBoard({
@@ -77,7 +76,6 @@ export function PostItBoard({
     /** Le niveau des titres (cachés) des cartes, sous celui de la section. */
     headingLevel?: 'h2' | 'h3';
 }) {
-    const confirm = useConfirm();
     const [items, setItems] = useState(initialItems);
     const [total, setTotal] = useState(initialTotal);
     const [editing, setEditing] = useState<PostItItem | 'new' | null>(null);
@@ -111,22 +109,6 @@ export function PostItBoard({
         void run(item.id, done ? 'Marquer comme fait' : 'Rouvrir', async () => {
             await send(`/api/post-its/${item.id}`, { method: 'PATCH', body: JSON.stringify({ done }) });
             toast({ title: done ? 'Post-it marqué comme fait' : 'Post-it rouvert' });
-        });
-    };
-
-    const remove = async (item: PostItItem) => {
-        const ok = await confirm({
-            title: 'Supprimer ce post-it ?',
-            description: item.doneAt === null
-                ? `« ${excerpt(item.content)} »\n\nPour le retirer du tableau sans le perdre, marquez-le plutôt comme fait.`
-                : `« ${excerpt(item.content)} »`,
-            confirmLabel: 'Supprimer',
-            destructive: true,
-        });
-        if (!ok) return;
-        void run(item.id, 'Suppression', async () => {
-            await send(`/api/post-its/${item.id}`, { method: 'DELETE' });
-            toast({ title: 'Post-it supprimé' });
         });
     };
 
@@ -173,7 +155,6 @@ export function PostItBoard({
                                 headingLevel={headingLevel}
                                 onToggleDone={() => toggleDone(item)}
                                 onEdit={() => setEditing(item)}
-                                onDelete={() => void remove(item)}
                             />
                         </li>
                     ))}
@@ -202,14 +183,12 @@ function PostItCard({
     headingLevel: Heading,
     onToggleDone,
     onEdit,
-    onDelete,
 }: {
     item: PostItItem;
     busy: boolean;
     headingLevel: 'h2' | 'h3';
     onToggleDone: () => void;
     onEdit: () => void;
-    onDelete: () => void;
 }) {
     const headingId = useId();
     const done = item.doneAt !== null;
@@ -295,20 +274,6 @@ function PostItCard({
                         >
                             <Pencil className="h-4 w-4" aria-hidden="true" />
                             Modifier
-                        </Button>
-                    )}
-                    {item.canEdit && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={onDelete}
-                            disabled={busy}
-                            aria-label={`Supprimer : ${name}`}
-                            className="gap-1.5"
-                        >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            Supprimer
                         </Button>
                     )}
                 </div>

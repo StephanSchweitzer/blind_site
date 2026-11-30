@@ -5,14 +5,18 @@ import { prisma } from '@/lib/prisma';
 import { invalidIdResponse, isRecordNotFound, notFoundResponse, parseRecordId } from '@/lib/api-errors';
 import { canEditPostIt, POST_IT_INCLUDE, serializePostIt, validatePostItInput } from '@/lib/post-its/postIts';
 
-const GONE = 'Ce post-it n’existe plus : il a peut-être été supprimé depuis un autre onglet.';
-const NOT_YOURS = 'Seuls son auteur et un super admin peuvent modifier ou supprimer ce post-it.';
+const GONE = 'Ce post-it est introuvable.';
+const NOT_YOURS = 'Seuls son auteur et un super admin peuvent modifier ce post-it.';
 
 /**
  * PATCH /api/post-its/[id]
  *   { done: true | false } — marquer « Fait » ou rouvrir : tout permanent.
  *   { content, remindOn, link } — réécrire le post-it : son auteur ou un super admin.
  * Les deux formes ne se mélangent pas : un corps qui porte `done` ne change que cela.
+ *
+ * Pas de DELETE : un post-it ne se supprime pas. Marqué « Fait », il reste dans
+ * l'onglet « Terminés », où l'équipe le relit comme mémoire de ce qui a été fait
+ * et demandé, comme référence (formations, nouvelles fonctions).
  */
 export const PATCH = withAdmin(async (req, { me, params }) => {
     const id = parseRecordId((await params!).id);
@@ -53,21 +57,4 @@ export const PATCH = withAdmin(async (req, { me, params }) => {
         if (isRecordNotFound(error)) return notFoundResponse(GONE);
         throw error;
     }
-});
-
-export const DELETE = withAdmin(async (_req, { me, params }) => {
-    const id = parseRecordId((await params!).id);
-    if (id === null) return invalidIdResponse();
-
-    const existing = await prisma.postIt.findUnique({ where: { id }, select: { authorId: true } });
-    if (!existing) return notFoundResponse(GONE);
-    if (!canEditPostIt(me, existing.authorId)) return NextResponse.json({ error: NOT_YOURS }, { status: 403 });
-
-    try {
-        await prisma.postIt.delete({ where: { id } });
-    } catch (error) {
-        if (isRecordNotFound(error)) return notFoundResponse(GONE);
-        throw error;
-    }
-    return NextResponse.json({ ok: true });
 });

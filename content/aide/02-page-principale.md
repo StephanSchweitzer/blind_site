@@ -94,9 +94,9 @@ Un post-it est fait pour être fermé un jour. Ce qui reste vrai d'une personne 
 
 Les post-its arrivés à leur jour de rappel viennent en premier, le plus ancien rappel en tête ; tous les autres suivent, du plus récent au plus ancien. Chaque post-it indique qui l'a écrit et quand.
 
-Quand ce qu'il disait est fait, cliquez sur « **Fait** » : le post-it quitte le tableau de bord. N'importe quel permanent peut marquer un post-it comme fait. Les post-its faits se retrouvent sur la page Post-its, onglet « **Terminés** », avec qui les a marqués et quand ; le bouton « Rouvrir » remet un post-it sur le tableau.
+Quand ce qu'il disait est fait, cliquez sur « **Fait** » : le post-it quitte le tableau de bord. N'importe quel permanent peut marquer un post-it comme fait. Les post-its faits se retrouvent sur la page Post-its, onglet « **Terminés** », avec qui les a marqués et quand ; le bouton « Rouvrir » remet un post-it sur le tableau. Un post-it ne se supprime pas : une fois fait, il reste dans « Terminés », où l'on peut le relire comme référence.
 
-Seuls l'auteur d'un post-it et les Super Admins peuvent le **modifier** ou le **supprimer**. Une suppression se fait après confirmation ; pour simplement retirer un post-it du tableau, mieux vaut le marquer comme fait. Comme les autres modifications, l'écriture, la modification et la suppression d'un post-it figurent dans le [journal des modifications](/admin/aide/statistiques).
+Seuls l'auteur d'un post-it et les Super Admins peuvent le **modifier**. Comme les autres modifications, l'écriture et la modification d'un post-it figurent dans le [journal des modifications](/admin/aide/statistiques).
 
 ## Les listes
 

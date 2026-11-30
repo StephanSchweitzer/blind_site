@@ -43,7 +43,7 @@ export interface PostItItem {
     author: PostItPerson | null;
     doneBy: PostItPerson | null;
     link: PostItLink | null;
-    /** L'auteur ou un super admin : modifier et supprimer. Tout permanent peut marquer « Fait ». */
+    /** L'auteur ou un super admin : modifier le texte. Tout permanent peut marquer « Fait ». */
     canEdit: boolean;
 }
 

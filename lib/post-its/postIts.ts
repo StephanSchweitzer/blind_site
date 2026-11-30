@@ -22,7 +22,8 @@ import {
  *
  * Les droits tiennent en une règle : tout permanent lit les post-its et peut en
  * marquer un « Fait » (c'est un tableau commun, et le geste se défait) ; seuls
- * l'auteur et un super admin en modifient le texte ou le suppriment.
+ * l'auteur et un super admin en modifient le texte. Aucun ne se supprime : un
+ * post-it fait reste dans « Terminés », comme référence (app/api/post-its/[id]).
  */
 
 const PERSON_SELECT = { id: true, firstName: true, lastName: true, email: true } as const;
