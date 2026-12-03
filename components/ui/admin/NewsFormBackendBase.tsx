@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -60,6 +60,20 @@ export function NewsFormBackendBase({
     const [isDeleting, setIsDeleting] = useState(false);
     const { toastFailure } = useFormToast();
     const confirm = useConfirm();
+
+    // Le champ Contenu prend la hauteur de son texte : une info courte ne laisse
+    // pas un grand vide, une description complète se lit sans faire défiler le
+    // champ. Fait en JS plutôt qu'avec `field-sizing: content`, que Firefox ne
+    // connaît pas. Au-delà de la fenêtre, c'est la fenêtre qui défile.
+    const contentRef = useRef<HTMLTextAreaElement>(null);
+    useLayoutEffect(() => {
+        const el = contentRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        // + bordure : scrollHeight ne la compte pas, et sans elle une barre de
+        // défilement apparaît sur la dernière ligne.
+        el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    }, [formData.content]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
@@ -154,12 +168,13 @@ export function NewsFormBackendBase({
                             Contenu *
                         </label>
                         <Textarea
+                            ref={contentRef}
                             name="content"
                             id="content"
                             required
                             value={formData.content}
                             onChange={handleChange}
-                            className="bg-card border-border text-foreground focus:ring-ring focus:border-ring placeholder:text-muted-foreground min-h-[max(16rem,45dvh)] resize-y"
+                            className="bg-card border-border text-foreground focus:ring-ring focus:border-ring placeholder:text-muted-foreground min-h-[max(8rem,22dvh)] resize-y"
                         />
                     </div>
 
