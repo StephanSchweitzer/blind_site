@@ -392,6 +392,11 @@ interface AlertRow {
      * Tronquée dans le bloc, elle en faisait des largeurs toutes différentes.
      */
     hasNote?: boolean;
+    /**
+     * Le commentaire laissé avec l'indisponibilité, pour un groupe en
+     * `withReason` ; absent = « Sans commentaire ».
+     */
+    reason?: string;
     /** La phrase complète, en infobulle et pour les lecteurs d'écran. */
     detail: string;
 }
@@ -408,6 +413,7 @@ function AlertGroup({
     icon,
     rows,
     onOpen,
+    withReason = false,
 }: {
     title: string;
     /** Seulement quand le titre ne suffit pas à dire qui est listé. */
@@ -416,6 +422,14 @@ function AlertGroup({
     icon: React.ReactNode;
     rows: AlertRow[];
     onOpen: (id: number) => void;
+    /**
+     * Une ligne par personne, le motif lisible dessous. Pour « Absents avec un
+     * livre en cours » seulement : c'est le groupe où il décide (relancer pour
+     * le livre, ou attendre). Pleine largeur plutôt qu'en pastilles, parce
+     * qu'un texte dans une pastille les rendait toutes de largeurs différentes
+     * — la raison pour laquelle « En pause » garde son icône et son infobulle.
+     */
+    withReason?: boolean;
 }) {
     const [expanded, setExpanded] = useState(false);
 
@@ -425,6 +439,9 @@ function AlertGroup({
     const visible = expanded || hidden <= 0 ? rows : rows.slice(0, ALERT_GROUP_PREVIEW);
     const blockClass =
         'flex max-w-full items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 text-left text-sm transition-colors hover:bg-muted';
+    // Same block, stacked: the name line above, the reason below.
+    const reasonBlockClass =
+        'flex w-full flex-col gap-0.5 rounded-md border border-border bg-muted/40 px-2 py-1 text-left text-sm transition-colors hover:bg-muted';
 
     return (
         <section className="rounded-lg border border-border bg-card p-4" aria-label={title}>
@@ -438,17 +455,10 @@ function AlertGroup({
                 </span>
             </h3>
             {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
-            <ul className="mt-3 flex flex-wrap gap-1.5">
-                {visible.map((row) => (
-                    <li key={row.key} className="min-w-0 max-w-full">
-                        {/* Ouvre le panneau de disponibilité, comme PersonButton. */}
-                        <button
-                            type="button"
-                            onClick={() => onOpen(row.person.id)}
-                            title={`${row.person.name} — ${row.detail}`}
-                            aria-label={`${row.person.name}, ${getMemberTypeLabel(row.person.memberType)} : ${row.detail}`}
-                            className={blockClass}
-                        >
+            <ul className={withReason ? 'mt-3 flex flex-col gap-1.5' : 'mt-3 flex flex-wrap gap-1.5'}>
+                {visible.map((row) => {
+                    const firstLine = (
+                        <>
                             <span className="truncate font-medium text-foreground">{row.person.name}</span>
                             {/* Le type ne se lit que quand il fait exception :
                                 presque tout le monde ici est lecteur. */}
@@ -461,9 +471,34 @@ function AlertGroup({
                             {row.hasNote && (
                                 <MessageSquareText size={13} className="shrink-0 text-muted-foreground" aria-hidden />
                             )}
-                        </button>
-                    </li>
-                ))}
+                        </>
+                    );
+                    return (
+                        <li key={row.key} className="min-w-0 max-w-full">
+                            {/* Ouvre le panneau de disponibilité, comme PersonButton. */}
+                            <button
+                                type="button"
+                                onClick={() => onOpen(row.person.id)}
+                                title={`${row.person.name} — ${row.detail}`}
+                                aria-label={`${row.person.name}, ${getMemberTypeLabel(row.person.memberType)} : ${row.detail}`}
+                                className={withReason ? reasonBlockClass : blockClass}
+                            >
+                                {withReason ? (
+                                    <>
+                                        <span className="flex min-w-0 items-center gap-1.5">{firstLine}</span>
+                                        {/* Une ligne, coupée : le texte entier
+                                            est dans le panneau, sous les dates. */}
+                                        <span className="truncate text-sm text-muted-foreground">
+                                            {row.reason ? `« ${row.reason} »` : 'Sans commentaire'}
+                                        </span>
+                                    </>
+                                ) : (
+                                    firstLine
+                                )}
+                            </button>
+                        </li>
+                    );
+                })}
                 {hidden > 0 && (
                     <li>
                         <button
@@ -941,14 +976,19 @@ export default function AvailabilityDashboard({ data }: { data: AvailabilityResp
                                 title="Absents avec un livre en cours"
                                 icon={<BookOpen size={15} className="text-violet-500" />}
                                 onOpen={openPerson}
-                                rows={filteredAlerts.awayWithAttributions.map((a) => ({
-                                    key: a.person.id,
-                                    person: a.person,
-                                    meta: `${a.person.activeAssignments} en cours`,
-                                    detail: `${a.person.activeAssignments} attribution(s) en cours${
-                                        a.until ? `, indisponible jusqu'au ${formatDayKey(a.until)}` : ', sans date de fin'
-                                    }`,
-                                }))}
+                                withReason
+                                rows={filteredAlerts.awayWithAttributions.map((a) => {
+                                    const reason = data.awayReasons[a.person.id];
+                                    return {
+                                        key: a.person.id,
+                                        person: a.person,
+                                        meta: `${a.person.activeAssignments} en cours`,
+                                        reason,
+                                        detail: `${a.person.activeAssignments} attribution(s) en cours${
+                                            a.until ? `, indisponible jusqu'au ${formatDayKey(a.until)}` : ', sans date de fin'
+                                        }${reason ? ` — « ${reason} »` : ', sans commentaire'}`,
+                                    };
+                                })}
                             />
                             <AlertGroup
                                 title="Absences sans date de retour"

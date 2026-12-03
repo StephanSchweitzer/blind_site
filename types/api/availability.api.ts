@@ -44,6 +44,13 @@ export interface AvailabilityResponse {
     warningDays: number;
     people: AvailabilityPerson[];
     /**
+     * The latest comment left on the indisponibilité of each person away while
+     * still holding a book, by person id — what « Absents avec un livre en
+     * cours » quotes. Read for that group only; a person of the group missing
+     * here left no comment.
+     */
+    awayReasons: Record<number, string>;
+    /**
      * Indisponibilités whose term had elapsed and that this very request closed
      * (see lib/users/expireUnavailability.ts), so the screen can report it.
      */

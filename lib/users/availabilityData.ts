@@ -149,10 +149,28 @@ export async function getAvailabilityOverview(options?: {
         )
         .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 
+    // The reason is read for people away WITH books only — the one watch list
+    // that shows it (« Absents avec un livre en cours »), where it decides
+    // whether to chase the book or wait. Read through getStatusContext, so the
+    // list quotes exactly what the person panel shows under the dates. A
+    // handful of people, two indexed reads each.
+    const awayWithBooks = people.filter(
+        (p) => p.activityStatus === 'UNAVAILABLE' && p.activeAssignments > 0
+    );
+    const contexts = await Promise.all(
+        awayWithBooks.map((p) => getStatusContext(p.id, 'UNAVAILABLE'))
+    );
+    const awayReasons: Record<number, string> = {};
+    awayWithBooks.forEach((p, i) => {
+        const latest = contexts[i]?.notes[0]?.text;
+        if (latest) awayReasons[p.id] = latest;
+    });
+
     return {
         today: parisDayStart(now).toISOString().slice(0, 10),
         warningDays: AVAILABILITY_WARNING_DAYS,
         people,
+        awayReasons,
         justClosed: swept.closed,
     };
 }
