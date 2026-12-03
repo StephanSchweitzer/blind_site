@@ -449,7 +449,7 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
 
             {/* Add */}
             <Dialog open={isAddOpen} onOpenChange={(open) => addGuard.onOpenChange(open, setIsAddOpen)}>
-                <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
+                <DialogContent className="max-w-4xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                     <DialogHeader>
                         <DialogTitle className="text-foreground">Ajouter une info</DialogTitle>
                     </DialogHeader>
@@ -475,7 +475,7 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
                         clearNewsParam();
                     })}
                 >
-                    <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
+                    <DialogContent className="max-w-4xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                         <DialogHeader>
                             <DialogTitle className="text-foreground flex flex-wrap items-center gap-3">
                                 Modifier la dernière info

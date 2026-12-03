@@ -159,7 +159,7 @@ export function NewsFormBackendBase({
                             required
                             value={formData.content}
                             onChange={handleChange}
-                            className="bg-card border-border text-foreground focus:ring-ring focus:border-ring placeholder:text-muted-foreground min-h-[200px]"
+                            className="bg-card border-border text-foreground focus:ring-ring focus:border-ring placeholder:text-muted-foreground min-h-[max(16rem,45dvh)] resize-y"
                         />
                     </div>
 
