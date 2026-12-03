@@ -10,12 +10,14 @@ export function EditUserFormBackend({
                                         onSuccess,
                                         currentUserAccessLevel,
                                         userType,
+                                        dirtyRef,
                                     }: {
     userId: string;
     initialData: UserFormData;
     onSuccess?: (userId: number, isDeleted?: boolean) => void;
     currentUserAccessLevel?: string;
     userType: UserType;
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const { toast } = useToast();
 
@@ -110,6 +112,7 @@ export function EditUserFormBackend({
             currentUserAccessLevel={currentUserAccessLevel}
             userType={userType}
             userId={userId}
+            dirtyRef={dirtyRef}
         />
     );
 }

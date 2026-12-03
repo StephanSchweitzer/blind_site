@@ -35,6 +35,7 @@ export function EditOrderFormBackend({
                                          initialAssignment,
                                          deletedAt,
                                          onRestored,
+                                         dirtyRef,
                                      }: {
     orderId: string;
     initialData: OrderFormData;
@@ -53,6 +54,8 @@ export function EditOrderFormBackend({
     deletedAt?: string | null;
     /** Fires once the demande is restored, so the caller can close/refresh. */
     onRestored?: () => void;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const { toast } = useToast();
 
@@ -277,6 +280,7 @@ export function EditOrderFormBackend({
                 initialBill={initialBill}
                 initialAssignment={initialAssignment}
                 readOnly={!!deletedAt}
+                dirtyRef={dirtyRef}
             />
 
             {/* Un avis qui se termine par « imprimez ce document » porte le bouton

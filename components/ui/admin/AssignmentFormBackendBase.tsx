@@ -41,6 +41,7 @@ import {
 import { STATUS, deriveAssignmentStatus } from '@/lib/statusSync';
 import { useFormToast } from '@/hooks/useFormToast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useDirtyTracking } from '@/hooks/useDiscardGuard';
 import { useInvalidField } from '@/hooks/useInvalidField';
 import { useUserActivityGuard } from '@/hooks/useUserActivityGuard';
 import { UserActivityGuardDialog } from '@/components/ui/admin/UserActivityGuardDialog';
@@ -127,6 +128,8 @@ export interface AssignmentFormBackendBaseProps {
      * and no late answer overwrites a reader the admin is picking.
      */
     initialReaderHistory?: AssignmentReaderHistory[];
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
 }
 
 /*
@@ -198,6 +201,7 @@ export function AssignmentFormBackendBase({
                                               initialReaderHistory,
                                               presetClientId,
                                               presetClient,
+                                              dirtyRef,
                                           }: AssignmentFormBackendBaseProps) {
     const [isLoading, setIsLoading] = useState(false);
 
@@ -295,6 +299,19 @@ export function AssignmentFormBackendBase({
     const [isReassigningReader, setIsReassigningReader] = useState(false);
     const [reassignNotes, setReassignNotes] = useState('');
     const [showReassignSection, setShowReassignSection] = useState(false);
+
+    // Le lecteur choisi compte aussi : à la création c'est une saisie ; en
+    // modification, seulement tant qu'il diffère du lecteur en place — une
+    // réattribution enregistrée le rend courant, et il n'y a plus rien à perdre.
+    // La note de réattribution aussi, vidée une fois la réattribution faite.
+    const { markSaved } = useDirtyTracking(
+        [
+            formData,
+            isEditMode ? selectedReaderId !== (currentReader?.id ?? null) : selectedReaderId,
+            reassignNotes,
+        ],
+        dirtyRef,
+    );
 
     const { toast } = useToast();
     const { toastError, toastFailure } = useFormToast();
@@ -584,6 +601,7 @@ export function AssignmentFormBackendBase({
 
             // Pass readerId separately for create, not in formData
             const assignmentId = await onSubmit(normalizedFormData, selectedReaderId, options);
+            markSaved();
             if (onSuccess) {
                 onSuccess(assignmentId);
             }

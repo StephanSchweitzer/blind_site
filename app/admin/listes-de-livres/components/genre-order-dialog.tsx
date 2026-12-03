@@ -11,6 +11,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { sectionSpine } from '@/lib/books/genreFamily';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 interface GenreOrderDialogProps {
     /** Les genres de la liste, dans l'ordre actuel, avec leur nombre de livres. */
@@ -61,9 +62,13 @@ export function GenreOrderDialog({ genres, onClose, onApply }: GenreOrderDialogP
     };
 
     const changed = order.some((name, index) => name !== genres[index]?.name);
+    const discard = useDiscardGuard({
+        dirty: changed,
+        description: 'Le nouvel ordre des genres n’a pas été appliqué. En fermant, il sera perdu.',
+    });
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+        <Dialog open onOpenChange={(open) => discard.onOpenChange(open, (open) => { if (!open) onClose(); })}>
             <DialogContent className="flex max-h-[85dvh] max-w-md flex-col bg-card border-border">
                 <DialogHeader>
                     <DialogTitle className="text-foreground">Ordre des genres</DialogTitle>
@@ -93,7 +98,7 @@ export function GenreOrderDialog({ genres, onClose, onApply }: GenreOrderDialogP
                 <p className="sr-only" aria-live="polite">{announce}</p>
 
                 <DialogFooter className="gap-2">
-                    <Button type="button" variant="outline" onClick={onClose}>
+                    <Button type="button" variant="outline" onClick={() => discard.requestClose(onClose)}>
                         Annuler
                     </Button>
                     <Button

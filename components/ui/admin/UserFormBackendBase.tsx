@@ -11,6 +11,7 @@ import { Plus, Trash2, Mail } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useFormToast } from "@/hooks/useFormToast";
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useDirtyTracking } from '@/hooks/useDiscardGuard';
 import { useInvalidField } from "@/hooks/useInvalidField";
 import { RequiredMark } from "@/components/ui/admin/RequiredMark";
 import {
@@ -50,6 +51,8 @@ interface UserFormBackendBaseProps {
     userId?: string;
     /** When true (create flow), warn if an existing user shares first+last name. */
     warnOnDuplicateName?: boolean;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
 }
 
 const emptyAddress: AddressFormData = {
@@ -148,6 +151,7 @@ export function UserFormBackendBase({
                                         userType,
                                         userId,
                                         warnOnDuplicateName = false,
+                                        dirtyRef,
                                     }: UserFormBackendBaseProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [isPasswordResetDialogOpen, setIsPasswordResetDialogOpen] = useState(false);
@@ -215,9 +219,13 @@ export function UserFormBackendBase({
     // setting state during render is the pattern React recommends for "adjust state
     // when a prop changes" and avoids the cascading render the effect version caused.
     const [prevInitialData, setPrevInitialData] = useState(initialData);
+    const { markSaved, rebase } = useDirtyTracking(formData, dirtyRef);
     if (initialData && initialData !== prevInitialData) {
+        const seeded = sanitizeInitialData(initialData, defaultMemberType, defaultAccessLevel);
         setPrevInitialData(initialData);
-        setFormData(sanitizeInitialData(initialData, defaultMemberType, defaultAccessLevel));
+        setFormData(seeded);
+        // La fiche arrivée après coup est la nouvelle référence, pas une modification.
+        rebase(seeded);
     }
 
     const handleAddAddress = () => {
@@ -250,6 +258,7 @@ export function UserFormBackendBase({
                 ? sanitizeInitialData(prevInitialData, defaultMemberType, defaultAccessLevel)
                 : null;
             const newUserId = await onSubmit(buildSavePayload(formData, loaded));
+            markSaved();
             if (onSuccess) {
                 onSuccess(newUserId);
             }

@@ -8,6 +8,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { Button } from '@/components/ui/button';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -69,6 +70,16 @@ export function EditPaymentModal({
     // Le formulaire a des modifications non enregistrées : les documents, eux,
     // partent de la version enregistrée (PaymentDocumentActions le dit).
     const [formDirty, setFormDirty] = useState(false);
+    const discard = useDiscardGuard({
+        dirty: formDirty,
+        description: 'Les modifications apportées à ce paiement n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
+    // Fermée, la fenêtre ne garde rien : la suivante repart propre, même
+    // pendant le chargement, avant que son formulaire ne soit monté.
+    const close = (open: boolean) => {
+        if (!open) setFormDirty(false);
+        onOpenChange(open);
+    };
 
     const loadPayment = useCallback(async (id: number) => {
         setIsLoading(true);
@@ -130,7 +141,7 @@ export function EditPaymentModal({
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(open) => discard.onOpenChange(open, close)}>
             <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                 <DialogHeader>
                     <DialogTitle className="text-foreground flex flex-wrap items-center gap-3">
@@ -191,7 +202,7 @@ export function EditPaymentModal({
                             loadingText="Enregistrement..."
                             onSuccess={() => {
                                 onPaymentUpdated?.();
-                                onOpenChange(false);
+                                close(false);
                             }}
                         />
 
@@ -202,7 +213,12 @@ export function EditPaymentModal({
                             <Button
                                 type="button"
                                 variant="destructive"
-                                onClick={() => { if (paymentId !== null && onRequestDelete) onRequestDelete(paymentId); }}
+                                onClick={() => {
+                                    if (paymentId === null || !onRequestDelete) return;
+                                    // La liste ferme la fenêtre pour ouvrir la suppression : comme toute fermeture, elle ne garde rien.
+                                    setFormDirty(false);
+                                    onRequestDelete(paymentId);
+                                }}
                                 className="bg-red-600 hover:bg-red-700 text-white flex items-center gap-2"
                             >
                                 <Trash2 className="h-4 w-4" />

@@ -120,6 +120,8 @@ interface PaymentFormBackendBaseProps {
      * (PaymentDocumentActions, useUnsavedPrintGuard).
      */
     onDirtyChange?: (dirty: boolean) => void;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
 }
 
 const NONE = 'NONE';
@@ -139,6 +141,7 @@ export function PaymentFormBackendBase({
                                            preset = null,
                                            locked = false,
                                            onDirtyChange,
+                                           dirtyRef,
                                        }: PaymentFormBackendBaseProps) {
     const [isLoading, setIsLoading] = useState(false);
     const { toastError, toastFailure } = useFormToast();
@@ -240,7 +243,15 @@ export function PaymentFormBackendBase({
     const dirty = snapshot !== initialSnapshot;
     useEffect(() => {
         onDirtyChange?.(dirty);
-    }, [dirty, onDirtyChange]);
+        if (dirtyRef) dirtyRef.current = dirty;
+    }, [dirty, onDirtyChange, dirtyRef]);
+    // Démonté, le formulaire n'a plus rien à perdre (voir useDirtyTracking).
+    useEffect(() => {
+        if (!dirtyRef) return;
+        return () => {
+            dirtyRef.current = false;
+        };
+    }, [dirtyRef]);
 
     const handleClientSelect = (user: User) => {
         setSelectedClient(user);
@@ -306,6 +317,8 @@ export function PaymentFormBackendBase({
                 observations: observations.trim() || null,
                 billId: type === PaymentType.ENREGISTREMENT ? selectedBill?.id ?? null : null,
             });
+            // Enregistré : fermer ne doit plus rien demander.
+            if (dirtyRef) dirtyRef.current = false;
             if (onSuccess) onSuccess(paymentId);
         } catch (err) {
             toastFailure(err);
@@ -710,7 +723,7 @@ export function paymentFormDataToApiBody(d: PaymentFormData) {
 
 // ─── Add wrapper (POST) ─────────────────────────────────────────────────────────
 
-export function AddPaymentFormBackend({ onSuccess, initialClient, preset }: { onSuccess?: (paymentId: number) => void; initialClient?: User | null; preset?: PaymentFormPreset | null }) {
+export function AddPaymentFormBackend({ onSuccess, initialClient, preset, dirtyRef }: { onSuccess?: (paymentId: number) => void; initialClient?: User | null; preset?: PaymentFormPreset | null; dirtyRef?: React.RefObject<boolean> }) {
     const { toast } = useToast();
 
     const handleSubmit = async (formData: PaymentFormData): Promise<number> => {
@@ -748,6 +761,7 @@ export function AddPaymentFormBackend({ onSuccess, initialClient, preset }: { on
             onSuccess={onSuccess}
             initialClient={initialClient}
             preset={preset}
+            dirtyRef={dirtyRef}
         />
     );
 }

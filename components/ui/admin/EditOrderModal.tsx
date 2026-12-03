@@ -12,6 +12,7 @@ import type { OrderAssignment, OrderFormData, User, Book } from '@/admin/OrderFo
 import { FormLoadingGate } from '@/components/ui/form-skeleton';
 import { pagePricingFromRow } from '@/lib/orders/pagePricingForm';
 import type { SerializedOrderTableRow } from '@/types/models/order.model';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 /** Everything the edit form needs at mount, from one GET /api/orders/[id]. */
 export interface LoadedOrder {
@@ -85,8 +86,12 @@ export function EditOrderModal({
                                    order,
                                    error,
                                }: EditOrderModalProps) {
+    const discard = useDiscardGuard({
+        description: 'Les modifications apportées à cette demande n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
+
     return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(open) => discard.onOpenChange(open, onOpenChange)}>
             <DialogContent className="max-w-4xl max-h-[80dvh] overflow-y-auto bg-card border-border">
                 <DialogHeader>
                     <DialogTitle className="text-foreground flex flex-wrap items-center gap-2">
@@ -109,6 +114,7 @@ export function EditOrderModal({
                                 initialAssignment={order.assignment}
                                 deletedAt={order.deletedAt}
                                 onRestored={() => onOpenChange(false)}
+                                dirtyRef={discard.dirtyRef}
                             />
                         )}
                     </FormLoadingGate>

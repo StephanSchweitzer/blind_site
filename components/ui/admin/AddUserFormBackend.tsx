@@ -8,10 +8,12 @@ export function AddUserFormBackend({
                                        onSuccess,
                                        userType,
                                        currentUserAccessLevel,
+                                       dirtyRef,
                                    }: {
     onSuccess?: (userId: number) => void;
     userType: UserType;
     currentUserAccessLevel?: string;
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const { toast } = useToast();
 
@@ -69,6 +71,7 @@ export function AddUserFormBackend({
             userType={userType}
             currentUserAccessLevel={currentUserAccessLevel}
             warnOnDuplicateName
+            dirtyRef={dirtyRef}
         />
     );
 }

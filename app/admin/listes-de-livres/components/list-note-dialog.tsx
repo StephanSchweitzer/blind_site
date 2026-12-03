@@ -12,6 +12,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { LIST_NOTE_MAX_LENGTH, normalizeListNote } from '@/lib/books/listEntries';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 interface ListNoteDialogProps {
     bookTitle: string;
@@ -33,6 +34,12 @@ export function ListNoteDialog({ bookTitle, note, savesNow, onClose, onSave }: L
     const [pending, setPending] = useState<'save' | 'delete' | null>(null);
     const [error, setError] = useState<string | null>(null);
     const isEdit = note !== null;
+    const discard = useDiscardGuard({
+        dirty: !pending && normalizeListNote(draft) !== normalizeListNote(note ?? ''),
+        description: isEdit
+            ? 'Les modifications apportées à cette note n’ont pas été enregistrées. En fermant, elles seront perdues.'
+            : 'Cette note n’a pas encore été ajoutée. En fermant, tout ce qui a été saisi sera perdu.',
+    });
 
     const submit = async (next: string | null, kind: 'save' | 'delete') => {
         setPending(kind);
@@ -46,7 +53,7 @@ export function ListNoteDialog({ bookTitle, note, savesNow, onClose, onSave }: L
     };
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
+        <Dialog open onOpenChange={(open) => discard.onOpenChange(open, (open) => { if (!open && !pending) onClose(); })}>
             <DialogContent className="max-w-lg bg-card border-border">
                 <DialogHeader>
                     <DialogTitle className="text-foreground">{isEdit ? 'Modifier la note' : 'Ajouter une note'}</DialogTitle>
@@ -91,7 +98,7 @@ export function ListNoteDialog({ bookTitle, note, savesNow, onClose, onSave }: L
                         <span />
                     )}
                     <div className="flex gap-2">
-                        <Button type="button" variant="outline" onClick={onClose} disabled={pending !== null}>
+                        <Button type="button" variant="outline" onClick={() => discard.requestClose(onClose)} disabled={pending !== null}>
                             Annuler
                         </Button>
                         <Button

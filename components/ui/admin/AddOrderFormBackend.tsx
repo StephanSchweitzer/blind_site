@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AddBookFormBackend } from '@/admin/BookFormBackendBase';
 import { useFormToast } from '@/hooks/useFormToast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useDirtyTracking, useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { useInvalidField } from '@/hooks/useInvalidField';
 import { useRecordingAdvice } from '@/hooks/useRecordingAdvice';
 import { RecordingAdviceNotice, recordingConflictConfirmText } from '@/components/ui/admin/RecordingAdviceNotice';
@@ -109,6 +110,9 @@ const clip = (s: string, n = 40) => (s.length > n ? s.slice(0, n).trimEnd() + '�
 // Create-a-new-book modal that returns the created book to the calling line
 function CreateBookDialog({ onCreated }: { onCreated: (book: Book) => void }) {
     const [open, setOpen] = useState(false);
+    const discard = useDiscardGuard({
+        description: 'Ce livre n’a pas encore été créé. En fermant, tout ce qui a été saisi sera perdu.',
+    });
 
     const handleSuccess = async (bookId: number) => {
         try {
@@ -126,7 +130,7 @@ function CreateBookDialog({ onCreated }: { onCreated: (book: Book) => void }) {
     };
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(open) => discard.onOpenChange(open, setOpen)}>
             <DialogTrigger asChild>
                 <Button type="button" variant="outline"
                         className="bg-field border-border text-foreground hover:bg-muted whitespace-nowrap">
@@ -137,7 +141,7 @@ function CreateBookDialog({ onCreated }: { onCreated: (book: Book) => void }) {
                 <DialogHeader>
                     <DialogTitle className="text-foreground">Créer un nouveau livre</DialogTitle>
                 </DialogHeader>
-                <AddBookFormBackend onSuccess={handleSuccess} />
+                <AddBookFormBackend onSuccess={handleSuccess} dirtyRef={discard.dirtyRef} />
             </DialogContent>
         </Dialog>
     );
@@ -148,8 +152,11 @@ export function AddOrderFormBackend({
     onSuccess,
     initialClient,
     initialBook,
+    dirtyRef,
 }: {
     onSuccess?: (orderId: number) => void;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
     initialClient?: User | null;
     /**
      * Pré-remplit l'ouvrage de la première ligne. Utilisé par
@@ -213,6 +220,11 @@ export function AddOrderFormBackend({
             mediaFormatId: initialClient?.preferredMediaFormatId ?? null,
         },
     ]);
+
+    const { markSaved } = useDirtyTracking(
+        [aveugleId, requestReceivedDate, deliveryMethod, billingStatus, notes, lines],
+        dirtyRef,
+    );
 
     // Une décision d'enregistrement par ligne. `saved` est absent : ici tout est
     // en train d'être décidé, donc la porte de lib/orders/recordingAdvice.ts est
@@ -414,6 +426,8 @@ export function AddOrderFormBackend({
             }
 
             const ids: number[] = data.orderIds || [];
+            // Créées : l'avis de facture qui peut suivre se ferme sans rien demander.
+            markSaved();
             toast({
                 title: ids.length > 1 ? `${ids.length} demandes créées` : 'Demande créée',
                 description: ids.length ? `#${ids.join(', #')}` : undefined,

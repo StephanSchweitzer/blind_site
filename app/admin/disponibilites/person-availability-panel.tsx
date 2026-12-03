@@ -26,17 +26,8 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
@@ -435,7 +426,6 @@ export default function PersonAvailabilityPanel({
     const [showClosed, setShowClosed] = useState(false);
     /** "Missing date" is only an error once Enregistrer has been tried. */
     const [showErrors, setShowErrors] = useState(false);
-    const [confirmDiscard, setConfirmDiscard] = useState(false);
 
     const applyDetail = useCallback(
         (data: PersonAvailabilityDetail) => {
@@ -491,7 +481,6 @@ export default function PersonAvailabilityPanel({
             setShowSettings(false);
             setShowHistory(false);
             setShowClosed(false);
-            setConfirmDiscard(false);
             setLoading(true);
         }
     }
@@ -703,13 +692,17 @@ export default function PersonAvailabilityPanel({
     };
 
     // Closing used to drop unsaved changes without a word.
-    const requestClose = () => {
-        if (dirty && !saving) {
-            setConfirmDiscard(true);
-            return;
-        }
-        onClose();
-    };
+    const discard = useDiscardGuard({
+        dirty: dirty && !saving,
+        description: (
+            <>
+                Les changements apportés à la disponibilité de{' '}
+                {person ? <strong>{person.name}</strong> : 'cette personne'} ne sont
+                pas enregistrés. En fermant, ils seront perdus.
+            </>
+        ),
+    });
+    const requestClose = () => discard.requestClose(onClose);
 
     const openAssignments = detail?.assignments.filter((a) => a.open) ?? [];
     const closedAssignments = detail?.assignments.filter((a) => !a.open) ?? [];
@@ -1340,32 +1333,6 @@ export default function PersonAvailabilityPanel({
                     onConfirm={() => void save()}
                     onCancel={() => setPendingStatus(null)}
                 />
-
-                <AlertDialog open={confirmDiscard} onOpenChange={(open) => !open && setConfirmDiscard(false)}>
-                    <AlertDialogContent className="bg-card border-border">
-                        <AlertDialogHeader>
-                            <AlertDialogTitle className="text-foreground">
-                                Abandonner les modifications ?
-                            </AlertDialogTitle>
-                            <AlertDialogDescription className="text-muted-foreground">
-                                Les changements apportés à la disponibilité de{' '}
-                                {person ? <strong>{person.name}</strong> : 'cette personne'} ne sont
-                                pas enregistrés.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Continuer la saisie</AlertDialogCancel>
-                            <AlertDialogAction
-                                onClick={() => {
-                                    setConfirmDiscard(false);
-                                    onClose();
-                                }}
-                            >
-                                Abandonner
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
             </SheetContent>
         </Sheet>
     );

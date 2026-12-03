@@ -6,6 +6,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { EditUserFormBackend } from '@/admin/EditUserFormBackend';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { CopyableId } from '@/admin/CopyableId';
 import { UserActivityHistory } from '@/components/ui/admin/UserActivityHistory';
 import { UserFormData, UserType } from '@/types';
@@ -93,13 +94,17 @@ export function EditUserModal({
                                   userType,
                                   fromDossier = false,
                               }: EditUserModalProps) {
+    const discard = useDiscardGuard({
+        description: 'Les modifications apportées à cette fiche n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
+
     const handleSuccess = (userId: number, isDeleted?: boolean) => {
         if (isDeleted) onUserDeleted?.(userId);
         onOpenChange(false);
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(open) => discard.onOpenChange(open, onOpenChange)}>
             <DialogContent className="max-w-4xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                 <DialogHeader>
                     <div className="flex items-center justify-between gap-4 pr-8">
@@ -146,6 +151,7 @@ export function EditUserModal({
                                     onSuccess={handleSuccess}
                                     currentUserAccessLevel={currentUserAccessLevel}
                                     userType={userType ?? user.userType}
+                                    dirtyRef={discard.dirtyRef}
                                 />
                             </>
                         )}

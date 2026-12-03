@@ -14,6 +14,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { newsTypeLabels, type NewsType } from '@/types/news';
 import NewsTypeBadge from '@/components/NewsTypeBadge';
@@ -89,6 +90,13 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
     const [isAddOpen, setIsAddOpen] = useState(false);
     /** Article open in the edit dialogue, with the content the list doesn't carry. */
     const [editing, setEditing] = useState<{ id: number; data: NewsFormData } | null>(null);
+    // ✕, Échap, un clic à côté ou « Annuler » demandent d'abord si la saisie est en cours.
+    const addGuard = useDiscardGuard({
+        description: 'Cette info n’a pas encore été créée. En fermant, tout ce qui a été saisi sera perdu.',
+    });
+    const editGuard = useDiscardGuard({
+        description: 'Les modifications apportées à cette info n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
     // The article being fetched. The dialogue opens at once and says
     // « Chargement… » inside — it used to black out the whole screen with a
     // spinner nobody's screen reader announced. The ref lets a close during
@@ -219,7 +227,10 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
 
     // The list only carries title/type/date — the content comes from the API
     // when the dialogue opens, the same way the catalogue loads a book.
+    const markEditClean = editGuard.markClean;
     const openArticle = useCallback(async (articleId: number) => {
+        // Une nouvelle fiche se charge : rien de la précédente n'est à perdre.
+        markEditClean();
         loadingArticleRef.current = articleId;
         setLoadingArticleId(articleId);
         try {
@@ -250,7 +261,7 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
                 setLoadingArticleId(null);
             }
         }
-    }, []);
+    }, [markEditClean]);
 
     // Deep-link: open the edit dialogue directly from /admin/news?news=<id>.
     // openedRef prevents re-firing on re-render for the same id.
@@ -437,13 +448,17 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
             </CardContent>
 
             {/* Add */}
-            <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+            <Dialog open={isAddOpen} onOpenChange={(open) => addGuard.onOpenChange(open, setIsAddOpen)}>
                 <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                     <DialogHeader>
                         <DialogTitle className="text-foreground">Ajouter une info</DialogTitle>
                     </DialogHeader>
                     <div className="px-1">
-                        <AddNewsFormBackend onSuccess={handleSaved} onCancel={() => setIsAddOpen(false)} />
+                        <AddNewsFormBackend
+                            onSuccess={handleSaved}
+                            onCancel={() => addGuard.requestClose(() => setIsAddOpen(false))}
+                            dirtyRef={addGuard.dirtyRef}
+                        />
                     </div>
                 </DialogContent>
             </Dialog>
@@ -452,13 +467,13 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
             {(editing || loadingArticleId !== null) && (
                 <Dialog
                     open
-                    onOpenChange={(open) => {
+                    onOpenChange={(open) => editGuard.onOpenChange(open, (open) => {
                         if (open) return;
                         loadingArticleRef.current = null;
                         setLoadingArticleId(null);
                         setEditing(null);
                         clearNewsParam();
-                    }}
+                    })}
                 >
                     <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                         <DialogHeader>
@@ -474,7 +489,8 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
                                     newsId={editing.id}
                                     initialData={editing.data}
                                     onSuccess={handleSaved}
-                                    onCancel={() => setEditing(null)}
+                                    onCancel={() => editGuard.requestClose(() => setEditing(null))}
+                                    dirtyRef={editGuard.dirtyRef}
                                 />
                             ) : (
                                 <p role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">

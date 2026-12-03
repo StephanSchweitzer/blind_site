@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Search, Loader2, ExternalLink } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useDirtyTracking } from '@/hooks/useDiscardGuard';
 import { DatePickerField } from '@/components/ui/admin/DatePickerField';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -109,6 +110,8 @@ interface BillFormBackendBaseProps {
     loadingText: string;
     onSuccess?: (billId: number) => void;
     initialClient?: User | null;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
 }
 
 function formatCurrency(amount: number) {
@@ -121,6 +124,7 @@ export function BillFormBackendBase({
                                         loadingText,
                                         onSuccess,
                                         initialClient,
+                                        dirtyRef,
                                     }: BillFormBackendBaseProps) {
     const [isLoading, setIsLoading] = useState(false);
     const { toastError, toastFailure } = useFormToast();
@@ -162,6 +166,22 @@ export function BillFormBackendBase({
         total: number;
     } | null>(null);
 
+    // Les demandes pré-cochées à l'arrivée de l'auditeur se déduisent de lui :
+    // seul un écart avec ce pré-cochage est une saisie à perdre — cocher puis
+    // décocher la même case laisse le formulaire propre.
+    const [preChecked, setPreChecked] = useState<number[]>([]);
+    const checkedIds = [...selectedOrderIds].sort((a, b) => a - b);
+    const asPreChecked =
+        checkedIds.length === preChecked.length && checkedIds.every((id, i) => id === preChecked[i]);
+    const { markSaved } = useDirtyTracking(
+        [
+            selectedClient?.id ?? null, state, creationDate, issueDate,
+            paymentReference, paymentDate, paymentMethod,
+            asPreChecked ? null : checkedIds,
+        ],
+        dirtyRef,
+    );
+
     // When client changes, load their eligible (unbilled) orders
     useEffect(() => {
         const loadOrders = async () => {
@@ -181,13 +201,12 @@ export function BillFormBackendBase({
                     setUnavailableTotal(unavailableTotal ?? 0);
                     // Pré-cochées : seulement celles qui sont prêtes à être
                     // facturées. Voir isReadyToBill.
-                    setSelectedOrderIds(
-                        new Set(
-                            (orders as EligibleOrder[])
-                                .filter(isReadyToBill)
-                                .map((o) => o.id)
-                        )
-                    );
+                    const ready = (orders as EligibleOrder[])
+                        .filter(isReadyToBill)
+                        .map((o) => o.id)
+                        .sort((a, b) => a - b);
+                    setSelectedOrderIds(new Set(ready));
+                    setPreChecked(ready);
                 } else {
                     setEligibleOrders([]);
                     setUnavailableOrders([]);
@@ -361,6 +380,7 @@ export function BillFormBackendBase({
                 paymentDate: markAsPaid ? paymentDate : null,
                 paymentMethod: markAsPaid ? paymentMethod || null : null,
             });
+            markSaved();
             if (onSuccess) onSuccess(billId);
         } catch (err) {
             toastFailure(err, 'Création impossible');
@@ -652,7 +672,7 @@ export function BillFormBackendBase({
 }
 
 // Add Bill Form using the base
-export function AddBillFormBackend({ onSuccess, initialClient }: { onSuccess?: (billId: number) => void; initialClient?: User | null }) {
+export function AddBillFormBackend({ onSuccess, initialClient, dirtyRef }: { onSuccess?: (billId: number) => void; initialClient?: User | null; dirtyRef?: React.RefObject<boolean> }) {
     const { toast } = useToast();
 
     const handleSubmit = async (formData: BillFormData): Promise<number> => {
@@ -699,6 +719,7 @@ export function AddBillFormBackend({ onSuccess, initialClient }: { onSuccess?: (
             loadingText="Création en cours..."
             onSuccess={onSuccess}
             initialClient={initialClient}
+            dirtyRef={dirtyRef}
         />
     );
 }

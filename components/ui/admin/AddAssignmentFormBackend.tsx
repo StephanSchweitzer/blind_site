@@ -11,11 +11,14 @@ export function AddAssignmentFormBackend({
                                              presetClientId,
                                              initialReader,
                                              presetClient,
+                                             dirtyRef,
                                          }: {
     onSuccess?: (assignmentId: number) => void;
     presetClientId?: number | null;
     initialReader?: ReaderSummary | null;
     presetClient?: UserSummary | null;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const { toast } = useToast();
 
@@ -86,6 +89,7 @@ export function AddAssignmentFormBackend({
             presetClientId={presetClientId}
             initialSelectedReader={initialReader}
             presetClient={presetClient}
+            dirtyRef={dirtyRef}
         />
     );
 }

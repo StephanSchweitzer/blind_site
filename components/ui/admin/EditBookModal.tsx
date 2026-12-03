@@ -9,6 +9,7 @@ import { EditBookFormBackend } from '@/admin/BookFormBackendBase';
 import { CopyableId } from '@/admin/CopyableId';
 import { BookFormData } from '@/admin/BookFormBackendBase';
 import { FormLoadingGate } from '@/components/ui/form-skeleton';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 interface EditBookModalProps {
     isOpen: boolean;
@@ -30,6 +31,10 @@ export function EditBookModal({
                                   onBookEdited,
                                   onBookDeleted
                               }: EditBookModalProps) {
+    const discard = useDiscardGuard({
+        description: 'Les modifications apportées à ce livre n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
+
     const handleSuccess = (bookId: number, isDeleted?: boolean) => {
         if (isDeleted) onBookDeleted?.(bookId);
         else onBookEdited?.(bookId);
@@ -37,7 +42,7 @@ export function EditBookModal({
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(open) => discard.onOpenChange(open, onOpenChange)}>
             <DialogContent className="max-w-4xl max-h-[85dvh] flex flex-col overflow-hidden bg-card border-border">
 
                 <DialogHeader className="flex-shrink-0">
@@ -53,6 +58,7 @@ export function EditBookModal({
                                 bookId={bookId}
                                 initialData={initialData}
                                 onSuccess={handleSuccess}
+                                dirtyRef={discard.dirtyRef}
                             />
                         )}
                     </FormLoadingGate>

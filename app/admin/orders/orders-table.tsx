@@ -20,6 +20,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import {
     Table,
     TableBody,
@@ -158,6 +159,9 @@ export default function OrdersTable({
 
     const [searchTerm, setSearchTerm] = useState(initialSearch);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const addGuard = useDiscardGuard({
+        description: 'Cette demande n’a pas encore été créée. En fermant, tout ce qui a été saisi sera perdu.',
+    });
 
     const currentBillingStatus = searchParams.get('billingStatus') || 'all';
     const currentStatusId = searchParams.get('statusId') || 'all';
@@ -777,13 +781,17 @@ export default function OrdersTable({
             </CardContent>
 
             {/* Add Order Dialog */}
-            <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+            <Dialog open={isAddModalOpen} onOpenChange={(open) => addGuard.onOpenChange(open, setIsAddModalOpen)}>
                 <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                     <DialogHeader>
                         <DialogTitle className="text-foreground">Créer une ou plusieurs demandes</DialogTitle>
                     </DialogHeader>
                     <div className="px-1">
-                        <AddOrderFormBackend onSuccess={handleOrderAdded} initialClient={presetClient} />
+                        <AddOrderFormBackend
+                            onSuccess={handleOrderAdded}
+                            initialClient={presetClient}
+                            dirtyRef={addGuard.dirtyRef}
+                        />
                     </div>
                 </DialogContent>
             </Dialog>

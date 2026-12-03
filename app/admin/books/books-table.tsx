@@ -17,16 +17,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { AddBookFormBackend, EditBookFormBackend } from '@/admin/BookFormBackendBase';
 import { BookUsageLinks } from '@/admin/BookUsageLinks';
 import { BookAudioModal } from '@/admin/BookAudioModal';
@@ -222,14 +213,6 @@ export default function BooksTable({
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     /** Bumped on every opening so the add form is always a blank one. */
     const [addSeq, setAddSeq] = useState(0);
-    /**
-     * Which dialogue is asking to discard unsaved work, if any.
-     *
-     * Closing is refused while the form is dirty and this is set instead — the
-     * two dialogues are dismissable by Escape and by a click outside, so
-     * without it a stray click silently throws away a typed description.
-     */
-    const [discarding, setDiscarding] = useState<'add' | 'edit' | null>(null);
     /** Book whose audio folder is open in the management dialogue. */
     const [audioBook, setAudioBook] = useState<{ id: number; title: string } | null>(null);
     const [isSearching, setIsSearching] = useState(false);
@@ -263,9 +246,13 @@ export default function BooksTable({
     /** Counts openings of the edit dialogue; see BookWithFormData.openSeq. */
     const openSeqRef = useRef(0);
 
-    // Written by the forms, read only when something tries to close them.
-    const addDirtyRef = useRef(false);
-    const editDirtyRef = useRef(false);
+    // Their refs are written by the forms, read only when something tries to close them.
+    const addGuard = useDiscardGuard({
+        description: 'Ce livre n’a pas encore été créé. En fermant, tout ce qui a été saisi sera perdu.',
+    });
+    const editGuard = useDiscardGuard({
+        description: 'Les modifications apportées à ce livre n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
 
     // Track if initial load had any filters
     const initialHadFilters = useRef(
@@ -545,7 +532,7 @@ export default function BooksTable({
                 };
 
                 // The form is about to mount fresh from these values.
-                editDirtyRef.current = false;
+                editGuard.markClean();
                 return {
                     ...bookDetails,
                     formData,
@@ -617,49 +604,24 @@ export default function BooksTable({
         window.history.replaceState(window.history.state, '', qs ? `?${qs}` : window.location.pathname);
     };
 
-    /**
-     * Radix reports Escape, an outside click and the ✕ through the same
-     * onOpenChange, so one interception point covers all three: keep `open`
-     * true and raise the question instead. Programmatic closes (a successful
-     * save) don't come through here at all, and clear the flag anyway.
-     */
-    const requestCloseAdd = (open: boolean) => {
-        if (!open && addDirtyRef.current) {
-            setDiscarding('add');
-            return;
-        }
-        setIsAddModalOpen(open);
-    };
+    // ✕, Escape and an outside click ask first while the form holds unsaved
+    // work (useDiscardGuard). Programmatic closes (a successful save) don't
+    // come through here at all.
+    const requestCloseAdd = (open: boolean) => addGuard.onOpenChange(open, setIsAddModalOpen);
 
-    const requestCloseEdit = (open: boolean) => {
-        if (!open && editDirtyRef.current) {
-            setDiscarding('edit');
-            return;
-        }
+    const requestCloseEdit = (open: boolean) => editGuard.onOpenChange(open, (open) => {
         if (!open) {
             bookLoader.close();
             clearBookParam();
         }
-    };
-
-    const confirmDiscard = () => {
-        if (discarding === 'add') {
-            addDirtyRef.current = false;
-            setIsAddModalOpen(false);
-        } else if (discarding === 'edit') {
-            editDirtyRef.current = false;
-            bookLoader.close();
-            clearBookParam();
-        }
-        setDiscarding(null);
-    };
+    });
 
     const openAddModal = () => {
         // Fresh form every time: with the discard guard above, nothing reaches
         // this point unsaved by accident, so carrying values over from a
         // previous book would only ever be a way to create a duplicate of it.
         setAddSeq((n) => n + 1);
-        addDirtyRef.current = false;
+        addGuard.markClean();
         setIsAddModalOpen(true);
     };
 
@@ -1106,7 +1068,7 @@ export default function BooksTable({
                         <AddBookFormBackend
                             key={addSeq}
                             onSuccess={handleBookAdded}
-                            dirtyRef={addDirtyRef}
+                            dirtyRef={addGuard.dirtyRef}
                         />
                     </div>
                 </DialogContent>
@@ -1145,7 +1107,7 @@ export default function BooksTable({
                                         }
                                         onSuccess={handleBookEdited}
                                         onRestored={handleBookRestored}
-                                        dirtyRef={editDirtyRef}
+                                        dirtyRef={editGuard.dirtyRef}
                                     />
                                 )}
                             </FormLoadingGate>
@@ -1153,33 +1115,6 @@ export default function BooksTable({
                     </DialogContent>
                 </Dialog>
             )}
-
-            {/* Discard unsaved changes? */}
-            <AlertDialog open={discarding !== null} onOpenChange={(open) => !open && setDiscarding(null)}>
-                <AlertDialogContent className="bg-card border-border">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle className="text-foreground">
-                            Abandonner les modifications ?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription className="text-muted-foreground">
-                            {discarding === 'add'
-                                ? 'Ce livre n’a pas encore été créé. En fermant, tout ce qui a été saisi sera perdu.'
-                                : 'Les modifications apportées à ce livre n’ont pas été enregistrées. En fermant, elles seront perdues.'}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className="bg-muted text-foreground border-border hover:bg-accent">
-                            Continuer la saisie
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={confirmDiscard}
-                            className="bg-red-600 hover:bg-red-700 text-white"
-                        >
-                            Abandonner
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
 
             {/* Audio folder management */}
             {audioBook && (

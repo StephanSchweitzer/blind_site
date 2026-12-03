@@ -27,6 +27,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { X, Plus, ExternalLink, ArrowDown, ArrowUp, ChevronsUpDown, RotateCcw, Download, SlidersHorizontal } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -199,6 +200,9 @@ export default function PaymentsTable({
     // panneau existe pour éviter.
     const [showFilters, setShowFilters] = useState(false);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const addGuard = useDiscardGuard({
+        description: 'Ce paiement n’a pas encore été créé. En fermant, tout ce qui a été saisi sera perdu.',
+    });
     // Deep-link: open the view/edit modal directly from /admin/payments?payment=<id>.
     const [viewPaymentId, setViewPaymentId] = useState<number | null>(() => {
         const param = searchParams.get('payment');
@@ -713,13 +717,17 @@ export default function PaymentsTable({
             </CardContent>
 
             {/* Add Payment Dialog */}
-            <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+            <Dialog open={isAddModalOpen} onOpenChange={(open) => addGuard.onOpenChange(open, setIsAddModalOpen)}>
                 <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                     <DialogHeader>
                         <DialogTitle className="text-foreground">Ajouter un paiement</DialogTitle>
                     </DialogHeader>
                     <div className="px-1">
-                        <AddPaymentFormBackend onSuccess={handlePaymentAdded} initialClient={presetClient} />
+                        <AddPaymentFormBackend
+                            onSuccess={handlePaymentAdded}
+                            initialClient={presetClient}
+                            dirtyRef={addGuard.dirtyRef}
+                        />
                     </div>
                 </DialogContent>
             </Dialog>

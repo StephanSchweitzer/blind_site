@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { AddAssignmentFormBackend } from '@/admin/AddAssignmentFormBackend';
 import type { ReaderSummary, UserSummary } from '@/types';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 interface AddAssignmentModalProps {
     isOpen: boolean;
@@ -25,6 +26,10 @@ export function AddAssignmentModal({
                                        presetReader,
                                        presetClient,
                                    }: AddAssignmentModalProps) {
+    const discard = useDiscardGuard({
+        description: 'Cette attribution n’a pas encore été créée. En fermant, tout ce qui a été saisi sera perdu.',
+    });
+
     const handleSuccess = (assignmentId: number) => {
         console.log('Assignment created successfully, closing modal');
         if (onAssignmentCreated) {
@@ -35,7 +40,7 @@ export function AddAssignmentModal({
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(open) => discard.onOpenChange(open, onOpenChange)}>
             <DialogContent className="max-w-4xl max-h-[80dvh] overflow-y-auto bg-card border-border">
                 <DialogHeader>
                     <DialogTitle className="text-foreground">Créer une nouvelle attribution</DialogTitle>
@@ -48,6 +53,7 @@ export function AddAssignmentModal({
                         presetClientId={presetClientId}
                         initialReader={presetReader}
                         presetClient={presetClient}
+                        dirtyRef={discard.dirtyRef}
                     />
                 </div>
             </DialogContent>

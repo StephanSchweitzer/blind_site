@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Loader2, Trash2 } from 'lucide-react';
 import { markToasted, useFormToast } from '@/hooks/useFormToast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useDirtyTracking } from '@/hooks/useDiscardGuard';
 
 export interface GenreFormData {
     name: string;
@@ -20,6 +21,8 @@ interface GenreFormBackendBaseProps {
     loadingText: string;
     onSuccess?: (genreId: number, isDeleted?: boolean) => void;
     onCancel?: () => void;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
     onDelete?: () => Promise<void>;
     showDelete?: boolean;
     /** Books already carrying this genre — shown as a link to the filtered catalogue. */
@@ -40,12 +43,14 @@ export function GenreFormBackendBase({
     loadingText,
     onSuccess,
     onCancel,
+    dirtyRef,
     onDelete,
     showDelete,
     booksCount,
     booksHref,
 }: GenreFormBackendBaseProps) {
     const [formData, setFormData] = useState<GenreFormData>(initialData ?? EMPTY_FORM);
+    const { markSaved } = useDirtyTracking(formData, dirtyRef);
     const [isLoading, setIsLoading] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const { toastFailure } = useFormToast();
@@ -61,6 +66,7 @@ export function GenreFormBackendBase({
                 name: formData.name.trim(),
                 description: formData.description.trim(),
             });
+            markSaved();
             onSuccess?.(genreId);
         } catch (err) {
             toastFailure(err);
@@ -183,9 +189,11 @@ const apiError = (data: unknown, fallback: string): string => {
 export function AddGenreFormBackend({
     onSuccess,
     onCancel,
+    dirtyRef,
 }: {
     onSuccess?: (genreId: number) => void;
     onCancel?: () => void;
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const { toastError, toastSuccess } = useFormToast();
 
@@ -212,6 +220,7 @@ export function AddGenreFormBackend({
             onSubmit={handleSubmit}
             onSuccess={onSuccess}
             onCancel={onCancel}
+            dirtyRef={dirtyRef}
             submitButtonText="Créer le genre"
             loadingText="Création..."
         />
@@ -224,12 +233,14 @@ export function EditGenreFormBackend({
     booksCount,
     onSuccess,
     onCancel,
+    dirtyRef,
 }: {
     genreId: number;
     initialData: GenreFormData;
     booksCount?: number;
     onSuccess?: (genreId: number, isDeleted?: boolean) => void;
     onCancel?: () => void;
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const { toastError, toastSuccess } = useFormToast();
 
@@ -270,6 +281,7 @@ export function EditGenreFormBackend({
             onSubmit={handleSubmit}
             onSuccess={onSuccess}
             onCancel={onCancel}
+            dirtyRef={dirtyRef}
             onDelete={handleDelete}
             showDelete
             booksCount={booksCount}

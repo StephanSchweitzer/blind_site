@@ -28,6 +28,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -525,6 +526,22 @@ export default function OrphansClient({
         setPending({ kind: 'dismiss', orphan });
     };
 
+    // Ce qui a été saisi au-delà du pré-remplissage (titre tiré du nom du
+    // dossier, motif « corbeille du NAS ») se perdait sur un clic à côté.
+    const createGuard = useDiscardGuard({
+        dirty:
+            pending?.kind === 'create' &&
+            (newBook.title !== pending.orphan.title || newBook.author !== '' || newBook.publishedDate !== ''),
+        description: 'Ce livre n’a pas encore été créé. En fermant, tout ce qui a été saisi sera perdu.',
+    });
+    const dismissGuard = useDiscardGuard({
+        dirty:
+            pending?.kind === 'dismiss' &&
+            reason !== (isNasArtefact(pending.orphan.prefix) ? 'Copie de la corbeille du NAS (#recycle)' : ''),
+        description: 'Ce dossier n’a pas été écarté. En fermant, le motif saisi sera perdu.',
+    });
+    const closePending = () => setPending(null);
+
     return (
         <div className="space-y-4">
             <Card>
@@ -632,7 +649,7 @@ export default function OrphansClient({
             {/* --- Create a book for this folder ---------------------------------- */}
             <Dialog
                 open={pending?.kind === 'create'}
-                onOpenChange={(open) => !open && setPending(null)}
+                onOpenChange={(open) => { if (!open) createGuard.requestClose(closePending); }}
             >
                 <DialogContent className="max-w-lg bg-card border-border">
                     <DialogHeader>
@@ -686,7 +703,7 @@ export default function OrphansClient({
                     </div>
 
                     <DialogFooter>
-                        <Button variant="outline" disabled={busy} onClick={() => setPending(null)}>
+                        <Button variant="outline" disabled={busy} onClick={() => createGuard.requestClose(closePending)}>
                             Annuler
                         </Button>
                         <Button
@@ -720,7 +737,7 @@ export default function OrphansClient({
             {/* --- Dismiss ------------------------------------------------------- */}
             <Dialog
                 open={pending?.kind === 'dismiss'}
-                onOpenChange={(open) => !open && setPending(null)}
+                onOpenChange={(open) => { if (!open) dismissGuard.requestClose(closePending); }}
             >
                 <DialogContent className="max-w-lg bg-card border-border">
                     <DialogHeader>
@@ -744,7 +761,7 @@ export default function OrphansClient({
                     </div>
 
                     <DialogFooter>
-                        <Button variant="outline" disabled={busy} onClick={() => setPending(null)}>
+                        <Button variant="outline" disabled={busy} onClick={() => dismissGuard.requestClose(closePending)}>
                             Annuler
                         </Button>
                         <Button

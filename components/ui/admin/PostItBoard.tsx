@@ -15,6 +15,7 @@ import { UserSearchCombobox, type UserSearchResult } from '@/admin/UserSearchCom
 import { readUserError, toUserFacingError, UserFacingError } from '@/lib/user-error';
 import { parisDate } from '@/lib/paris-day';
 import { cn } from '@/lib/utils';
+import { useDirtyTracking, useDiscardGuard } from '@/hooks/useDiscardGuard';
 import {
     POST_IT_LINK_LABELS,
     POST_IT_MAX_LENGTH,
@@ -79,6 +80,12 @@ export function PostItBoard({
     const [items, setItems] = useState(initialItems);
     const [total, setTotal] = useState(initialTotal);
     const [editing, setEditing] = useState<PostItItem | 'new' | null>(null);
+    const discard = useDiscardGuard({
+        description: editing === 'new'
+            ? 'Ce post-it n’a pas encore été ajouté. En fermant, tout ce qui a été saisi sera perdu.'
+            : 'Les modifications apportées à ce post-it n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
+    const closeEditor = () => setEditing(null);
     const [busyId, setBusyId] = useState<number | null>(null);
 
     const reload = useCallback(async () => {
@@ -161,14 +168,15 @@ export function PostItBoard({
                 </ul>
             )}
 
-            <Dialog open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+            <Dialog open={editing !== null} onOpenChange={(open) => discard.onOpenChange(open, (open) => { if (!open) closeEditor(); })}>
                 <DialogContent className="max-w-xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                     {editing !== null && (
                         <PostItForm
                             key={editing === 'new' ? 'new' : editing.id}
                             item={editing === 'new' ? null : editing}
                             onSaved={saved}
-                            onCancel={() => setEditing(null)}
+                            onCancel={() => discard.requestClose(closeEditor)}
+                            dirtyRef={discard.dirtyRef}
                         />
                     )}
                 </DialogContent>
@@ -295,10 +303,12 @@ function PostItForm({
     item,
     onSaved,
     onCancel,
+    dirtyRef,
 }: {
     item: PostItItem | null;
     onSaved: () => void;
     onCancel: () => void;
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const ids = { text: useId(), date: useId(), link: useId(), number: useId(), person: useId() };
     const [content, setContent] = useState(item?.content ?? '');
@@ -310,6 +320,7 @@ function PostItForm({
     const [number, setNumber] = useState(item?.link && item.link.kind !== 'user' ? String(item.link.id) : '');
     const [error, setError] = useState<UserFacingError | null>(null);
     const [saving, setSaving] = useState(false);
+    const { markSaved } = useDirtyTracking([content, remindOn, linkKind, person?.id ?? null, number], dirtyRef);
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -333,6 +344,7 @@ function PostItForm({
                 body: JSON.stringify(body),
             });
             toast({ title: item ? 'Post-it modifié' : 'Post-it ajouté' });
+            markSaved();
             onSaved();
         } catch (err) {
             setError(toUserFacingError(err));

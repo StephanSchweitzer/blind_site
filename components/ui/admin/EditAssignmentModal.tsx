@@ -16,6 +16,7 @@ import {
     ReaderSummary,
 } from '@/types';
 import { FormLoadingGate } from '@/components/ui/form-skeleton';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 /** Everything the edit form needs at mount, from one GET /api/assignments/[id]. */
 export interface LoadedAssignment {
@@ -97,13 +98,17 @@ export function EditAssignmentModal({
                                         error,
                                         onAssignmentDeleted,
                                     }: EditAssignmentModalProps) {
+    const discard = useDiscardGuard({
+        description: 'Les modifications apportées à cette attribution n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
+
     const handleSuccess = (assignmentId: number, isDeleted?: boolean) => {
         if (isDeleted) onAssignmentDeleted?.(assignmentId);
         onOpenChange(false);
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(open) => discard.onOpenChange(open, onOpenChange)}>
             <DialogContent className="max-w-4xl max-h-[80dvh] overflow-y-auto bg-card border-border">
                 <DialogHeader>
                     <DialogTitle className="text-foreground flex flex-wrap items-center gap-2">
@@ -123,6 +128,7 @@ export function EditAssignmentModal({
                                 initialSelectedBook={assignment.selectedBook}
                                 initialSelectedOrder={assignment.selectedOrder}
                                 initialReaderHistory={assignment.readerHistory}
+                                dirtyRef={discard.dirtyRef}
                             />
                         )}
                     </FormLoadingGate>

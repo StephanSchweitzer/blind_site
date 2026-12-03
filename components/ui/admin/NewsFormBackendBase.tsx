@@ -14,6 +14,7 @@ import {
 import { Loader2, Trash2 } from 'lucide-react';
 import { markToasted, useFormToast } from '@/hooks/useFormToast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useDirtyTracking } from '@/hooks/useDiscardGuard';
 import { newsTypeLabels, type NewsType } from '@/types/news';
 
 export interface NewsFormData {
@@ -29,6 +30,8 @@ interface NewsFormBackendBaseProps {
     loadingText: string;
     onSuccess?: (newsId: number, isDeleted?: boolean) => void;
     onCancel?: () => void;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
     onDelete?: () => Promise<void>;
     showDelete?: boolean;
 }
@@ -47,10 +50,12 @@ export function NewsFormBackendBase({
     loadingText,
     onSuccess,
     onCancel,
+    dirtyRef,
     onDelete,
     showDelete,
 }: NewsFormBackendBaseProps) {
     const [formData, setFormData] = useState<NewsFormData>(initialData ?? EMPTY_FORM);
+    const { markSaved } = useDirtyTracking(formData, dirtyRef);
     const [isLoading, setIsLoading] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const { toastFailure } = useFormToast();
@@ -68,6 +73,7 @@ export function NewsFormBackendBase({
 
         try {
             const newsId = await onSubmit(formData);
+            markSaved();
             onSuccess?.(newsId);
         } catch (err) {
             toastFailure(err);
@@ -206,9 +212,11 @@ const apiError = (data: unknown, fallback: string): string => {
 export function AddNewsFormBackend({
     onSuccess,
     onCancel,
+    dirtyRef,
 }: {
     onSuccess?: (newsId: number) => void;
     onCancel?: () => void;
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const { toastError, toastSuccess } = useFormToast();
 
@@ -235,6 +243,7 @@ export function AddNewsFormBackend({
             onSubmit={handleSubmit}
             onSuccess={onSuccess}
             onCancel={onCancel}
+            dirtyRef={dirtyRef}
             submitButtonText="Ajouter l’information"
             loadingText="Ajout en cours..."
         />
@@ -246,11 +255,13 @@ export function EditNewsFormBackend({
     initialData,
     onSuccess,
     onCancel,
+    dirtyRef,
 }: {
     newsId: number;
     initialData: NewsFormData;
     onSuccess?: (newsId: number, isDeleted?: boolean) => void;
     onCancel?: () => void;
+    dirtyRef?: React.RefObject<boolean>;
 }) {
     const { toastError, toastSuccess } = useFormToast();
 
@@ -291,6 +302,7 @@ export function EditNewsFormBackend({
             onSubmit={handleSubmit}
             onSuccess={onSuccess}
             onCancel={onCancel}
+            dirtyRef={dirtyRef}
             onDelete={handleDelete}
             showDelete
             submitButtonText="Mettre à jour"

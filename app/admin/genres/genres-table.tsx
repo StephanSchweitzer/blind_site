@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { AddGenreFormBackend, EditGenreFormBackend } from '@/admin/GenreFormBackendBase';
 import { CopyableId } from '@/admin/CopyableId';
 import type { Genre } from '@/types';
@@ -49,6 +50,14 @@ export function GenresTable({ initialGenres, pagination, initialSearch, searchSu
     const [search, setSearch] = useState(initialSearch);
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [editing, setEditing] = useState<GenreRow | null>(null);
+    // ✕, Échap, un clic à côté ou « Annuler » demandent d'abord si la saisie est en cours.
+    const addGuard = useDiscardGuard({
+        description: 'Ce genre n’a pas encore été créé. En fermant, tout ce qui a été saisi sera perdu.',
+    });
+    const editGuard = useDiscardGuard({
+        description: 'Les modifications apportées à ce genre n’ont pas été enregistrées. En fermant, elles seront perdues.',
+    });
+    const closeEdit = () => setEditing(null);
 
     const handleSaved = () => {
         setEditing(null);
@@ -168,20 +177,24 @@ export function GenresTable({ initialGenres, pagination, initialSearch, searchSu
             </CardContent>
 
             {/* Add */}
-            <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+            <Dialog open={isAddOpen} onOpenChange={(open) => addGuard.onOpenChange(open, setIsAddOpen)}>
                 <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                     <DialogHeader>
                         <DialogTitle className="text-foreground">Ajouter un genre</DialogTitle>
                     </DialogHeader>
                     <div className="px-1">
-                        <AddGenreFormBackend onSuccess={handleSaved} onCancel={() => setIsAddOpen(false)} />
+                        <AddGenreFormBackend
+                            onSuccess={handleSaved}
+                            onCancel={() => addGuard.requestClose(() => setIsAddOpen(false))}
+                            dirtyRef={addGuard.dirtyRef}
+                        />
                     </div>
                 </DialogContent>
             </Dialog>
 
             {/* Edit */}
             {editing && (
-                <Dialog open onOpenChange={(open) => { if (!open) setEditing(null); }}>
+                <Dialog open onOpenChange={(open) => editGuard.onOpenChange(open, (open) => { if (!open) closeEdit(); })}>
                     <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                         <DialogHeader>
                             <DialogTitle className="text-foreground flex flex-wrap items-center gap-2">
@@ -198,7 +211,8 @@ export function GenresTable({ initialGenres, pagination, initialSearch, searchSu
                                 }}
                                 booksCount={editing.booksCount}
                                 onSuccess={handleSaved}
-                                onCancel={() => setEditing(null)}
+                                onCancel={() => editGuard.requestClose(closeEdit)}
+                                dirtyRef={editGuard.dirtyRef}
                             />
                         </div>
                     </DialogContent>

@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { apiErrorToast } from '@/admin/ApiErrorMessage';
 import { toUserFacingError, userErrorFromResponse } from '@/lib/user-error';
 import { isAllowedAudioExtension, isAppleDoubleName, renamePreview, trackNameProblem } from '@/lib/audio/naming';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 export interface AudioTrackRenameTarget {
     order: number;
@@ -112,6 +113,11 @@ export function RenameAudioTrackModal({
         [track, valid, folderNames, newName],
     );
 
+    const discard = useDiscardGuard({
+        dirty: !isRenaming && !!track && base !== splitName(track.name).base,
+        description: 'La piste n’a pas été renommée. En fermant, le nom saisi sera perdu.',
+    });
+
     const handleRename = async () => {
         if (!track || !valid || isRenaming) return;
         setIsRenaming(true);
@@ -155,11 +161,11 @@ export function RenameAudioTrackModal({
     return (
         <Dialog
             open={isOpen}
-            onOpenChange={(open) => {
+            onOpenChange={(open) => discard.onOpenChange(open, (open) => {
                 // Not closable mid-request — see DeleteAudioTrackModal.
                 if (!open && isRenaming) return;
                 onOpenChange(open);
-            }}
+            })}
         >
             <DialogContent className="max-w-lg bg-card border-border">
                 <DialogHeader>
@@ -262,7 +268,7 @@ export function RenameAudioTrackModal({
                     <Button
                         type="button"
                         variant="outline"
-                        onClick={() => onOpenChange(false)}
+                        onClick={() => discard.requestClose(() => onOpenChange(false))}
                         disabled={isRenaming}
                         className="bg-field border-border text-foreground hover:bg-muted"
                     >

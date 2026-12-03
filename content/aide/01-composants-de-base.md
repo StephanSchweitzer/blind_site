@@ -10,6 +10,8 @@ order: 1
 
 Un modal est un formulaire contextuel que j'utilise pour faciliter l'ajout, la suppression et la modification d'informations. Elle s'affiche au-dessus du contenu actuellement affiché. Pour la fermer, vous pouvez soit cliquer sur le bouton « Annuler », soit cliquer en dehors de du modal.
 
+Si vous avez saisi ou modifié quelque chose sans l'enregistrer, le modal ne se ferme pas tout de suite : il demande « Abandonner les modifications ? ». « Continuer la saisie » vous ramène au formulaire tel que vous l'aviez laissé ; « Abandonner » le ferme sans rien enregistrer. C'est le cas dans tous les modals de saisie, quelle que soit la façon de les fermer (« Annuler », la croix, la touche Échap ou un clic à côté). Un modal ouvert puis refermé sans rien toucher, ou juste après un enregistrement, se ferme sans rien demander.
+
 ## Une tableau
 
 Une tableau affiche les résultats de la recherche et présente des lignes cliquables qui vous permettent de modifier le contenu de votre recherche ou d'ajouter de nouvelles lignes à la base de données.

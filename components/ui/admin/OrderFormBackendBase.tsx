@@ -36,6 +36,7 @@ import { isLegacyValue } from '@/lib/select-options';
 import type { BillingStatus } from '@prisma/client';
 import { useFormToast } from '@/hooks/useFormToast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useDirtyTracking } from '@/hooks/useDiscardGuard';
 import { useInvalidField } from '@/hooks/useInvalidField';
 import { useRecordingAdvice } from '@/hooks/useRecordingAdvice';
 import { RecordingAdviceNotice, recordingConflictConfirmText } from '@/components/ui/admin/RecordingAdviceNotice';
@@ -145,6 +146,8 @@ interface OrderFormBackendBaseProps {
     initialAssignment?: OrderAssignment | null;
     /** Greys out and disables every field/button — set when the demande is soft-deleted. */
     readOnly?: boolean;
+    /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
+    dirtyRef?: React.RefObject<boolean>;
 }
 
 // Euro display helpers: keep only digits + one decimal separator while typing,
@@ -197,6 +200,7 @@ export function OrderFormBackendBase({
                                          initialBill,
                                          initialAssignment,
                                          readOnly = false,
+                                         dirtyRef,
                                      }: OrderFormBackendBaseProps) {
     const [isLoading, setIsLoading] = useState(false);
     const { toastError, toastFailure } = useFormToast();
@@ -268,6 +272,7 @@ export function OrderFormBackendBase({
                 notes: '',
             }
     );
+    const { markSaved } = useDirtyTracking(formData, dirtyRef);
 
     // ── Statut dérivé (voir deriveOrderStatus) ──────────────────────────────
     // L'attribution arrive avec la demande (EditOrderModal, include=assignment),
@@ -552,6 +557,7 @@ export function OrderFormBackendBase({
             const newOrderId = await onSubmit(
                 offerBillToNewClient ? { ...submitted, billToNewClient } : submitted
             );
+            markSaved();
             if (onSuccess) {
                 onSuccess(newOrderId);
             }

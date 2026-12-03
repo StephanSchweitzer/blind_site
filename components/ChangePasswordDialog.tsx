@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Loader2, Save } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 type ChangePasswordDialogProps = {
     open: boolean;
@@ -62,6 +63,11 @@ export default function ChangePasswordDialog({ open, onOpenChange }: ChangePassw
         onOpenChange(next);
     };
 
+    const discard = useDiscardGuard({
+        dirty: !isSubmitting && !!(currentPassword || newPassword || confirmPassword),
+        description: 'Le mot de passe n’a pas été changé. En fermant, ce qui a été saisi sera perdu.',
+    });
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -104,7 +110,7 @@ export default function ChangePasswordDialog({ open, onOpenChange }: ChangePassw
     const strengthLabel = strength < 2 ? 'Faible' : strength < 3 ? 'Moyen' : 'Fort';
 
     return (
-        <Dialog open={open} onOpenChange={handleOpenChange}>
+        <Dialog open={open} onOpenChange={(open) => discard.onOpenChange(open, handleOpenChange)}>
             <DialogContent className="bg-card border-border">
                 <DialogHeader>
                     <DialogTitle className="text-foreground">Changer le mot de passe</DialogTitle>
@@ -167,7 +173,7 @@ export default function ChangePasswordDialog({ open, onOpenChange }: ChangePassw
                         </div>
                     </div>
                     <DialogFooter className="gap-2">
-                        <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+                        <Button type="button" variant="outline" onClick={() => discard.requestClose(() => handleOpenChange(false))}>
                             Annuler
                         </Button>
                         <Button type="submit" disabled={isSubmitting} variant="save">

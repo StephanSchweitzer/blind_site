@@ -25,6 +25,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import {
     Select,
     SelectContent,
@@ -140,6 +141,9 @@ export default function UsersTable({
     const [languageFilter, setLanguageFilter] = useState(initialLanguage || 'all');
     const [cotisationFilter, setCotisationFilter] = useState(initialCotisation || 'all');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const addGuard = useDiscardGuard({
+        description: 'Cette personne n’a pas encore été créée. En fermant, tout ce qui a été saisi sera perdu.',
+    });
 
     const { plural, singular } = USER_TYPE_META[type];
 
@@ -482,7 +486,7 @@ export default function UsersTable({
                 </AdminPaginatedList>
             </CardContent>
 
-            <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+            <Dialog open={isAddModalOpen} onOpenChange={(open) => addGuard.onOpenChange(open, setIsAddModalOpen)}>
                 <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                     <DialogHeader>
                         <DialogTitle className="text-foreground">Ajouter un membre</DialogTitle>
@@ -492,6 +496,7 @@ export default function UsersTable({
                             onSuccess={handleUserAdded}
                             userType={type}
                             currentUserAccessLevel={currentUserAccessLevel}
+                            dirtyRef={addGuard.dirtyRef}
                         />
                     </div>
                 </DialogContent>

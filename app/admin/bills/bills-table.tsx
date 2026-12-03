@@ -27,6 +27,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Search, Plus, Clock, FilterX } from 'lucide-react';
 import {
@@ -90,6 +91,9 @@ export default function BillsTable({
 
     const [searchTerm, setSearchTerm] = useState(initialSearch);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const addGuard = useDiscardGuard({
+        description: 'Cette facture n’a pas encore été créée. En fermant, tout ce qui a été saisi sera perdu.',
+    });
     const [viewBillId, setViewBillId] = useState<number | null>(() => {
         const param = searchParams.get('bill');
         const id = param ? parseInt(param, 10) : NaN;
@@ -432,13 +436,17 @@ export default function BillsTable({
             </CardContent>
 
             {/* Add Bill Dialog */}
-            <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+            <Dialog open={isAddModalOpen} onOpenChange={(open) => addGuard.onOpenChange(open, setIsAddModalOpen)}>
                 <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                     <DialogHeader>
                         <DialogTitle className="text-foreground">Ajouter une facture</DialogTitle>
                     </DialogHeader>
                     <div className="px-1">
-                        <AddBillFormBackend onSuccess={handleBillAdded} initialClient={presetClient} />
+                        <AddBillFormBackend
+                            onSuccess={handleBillAdded}
+                            initialClient={presetClient}
+                            dirtyRef={addGuard.dirtyRef}
+                        />
                     </div>
                 </DialogContent>
             </Dialog>

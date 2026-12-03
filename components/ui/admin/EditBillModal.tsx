@@ -31,6 +31,7 @@ import { SearchSuggestions } from '@/components/ui/search-suggestions';
 import type { VocabularyDomain } from '@/lib/search-suggestion-types';
 import { useFormToast } from '@/hooks/useFormToast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { ForcedBillBadge, OrderNotFinishedNote, UnavailableOrderList, type UnavailableOrder } from './BillOrderPicker';
 
 const BOOK_DOMAINS: readonly VocabularyDomain[] = ['books'];
@@ -182,6 +183,17 @@ export function EditBillModal({
     const [isAddingPayment, setIsAddingPayment] = useState(false);
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
     const [statusError, setStatusError] = useState<string | null>(null);
+
+    // Sur une facture, rien ne se saisit sauf le statut : rattacher ou retirer
+    // une demande s'enregistre aussitôt. Ce qui se perd en fermant, c'est un
+    // statut choisi sans « Confirmer ».
+    const discard = useDiscardGuard({
+        dirty: pendingState !== null,
+        description: 'Vous avez choisi un nouveau statut sans cliquer sur « Confirmer ». En fermant, il sera perdu.',
+    });
+    const paymentGuard = useDiscardGuard({
+        description: 'Ce paiement n’a pas encore été créé. En fermant, tout ce qui a été saisi sera perdu.',
+    });
 
     // Order add (draft mode)
     const [orderSearch, setOrderSearch] = useState('');
@@ -440,7 +452,7 @@ export function EditBillModal({
     // ── Render ─────────────────────────────────────────────────────────────────
 
     return (
-        <Dialog open={isOpen} onOpenChange={handleDialogOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(open) => discard.onOpenChange(open, handleDialogOpenChange)}>
             <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                 <DialogHeader>
                     <div className="flex items-center justify-between gap-3 pr-8">
@@ -1075,7 +1087,14 @@ export function EditBillModal({
                             <Button
                                 type="button"
                                 variant="destructive"
-                                onClick={() => { if (billId !== null && onRequestDelete) onRequestDelete(billId); }}
+                                onClick={() => {
+                                    if (billId === null || !onRequestDelete) return;
+                                    // La liste ferme la fenêtre pour ouvrir la suppression : comme toute
+                                    // fermeture, elle oublie le statut choisi — sinon il reparaissait sur
+                                    // la facture ouverte ensuite.
+                                    resetLocalState();
+                                    onRequestDelete(billId);
+                                }}
                                 className="bg-red-600 hover:bg-red-700 text-white flex items-center gap-2"
                             >
                                 <Trash2 className="h-4 w-4" />
@@ -1091,7 +1110,7 @@ export function EditBillModal({
                 facture et du reste à payer. Le montant reste corrigeable : un
                 acompte est un paiement comme un autre. */}
             {bill && (
-                <Dialog open={isAddingPayment} onOpenChange={setIsAddingPayment}>
+                <Dialog open={isAddingPayment} onOpenChange={(open) => paymentGuard.onOpenChange(open, setIsAddingPayment)}>
                     <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto bg-card border-border">
                         <DialogHeader>
                             <DialogTitle className="text-foreground">
@@ -1100,6 +1119,7 @@ export function EditBillModal({
                         </DialogHeader>
                         <div className="px-1">
                             <AddPaymentFormBackend
+                                dirtyRef={paymentGuard.dirtyRef}
                                 preset={{
                                     client: {
                                         id: bill.client.id,

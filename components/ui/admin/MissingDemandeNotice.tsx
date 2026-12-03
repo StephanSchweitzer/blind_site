@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { FilePlus2, Loader2, TriangleAlert } from 'lucide-react';
 import { AddOrderFormBackend } from '@/admin/AddOrderFormBackend';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import type { Book } from '@/admin/OrderFormBackendBase';
 
 /**
@@ -53,6 +54,7 @@ export function MissingDemandeNotice({
     disabled?: boolean;
 }) {
     const [open, setOpen] = useState(false);
+    const discard = useDiscardGuard({ description: 'Cette demande n’a pas encore été créée. En fermant, tout ce qui a été saisi sera perdu.' });
     /** Le livre réel, chargé à l'ouverture — voir openForm. */
     const [book, setBook] = useState<Book | null>(null);
     const [loadingBook, setLoadingBook] = useState(false);
@@ -128,7 +130,7 @@ export function MissingDemandeNotice({
                 envoi peut être en préparation derrière, et Radix ferme la seule
                 fenêtre du dessus sur Échap. Même montage que CreateBookDialog
                 dans AddOrderFormBackend, à un étage près. */}
-            <Dialog open={open && book !== null} onOpenChange={setOpen}>
+            <Dialog open={open && book !== null} onOpenChange={(open) => discard.onOpenChange(open, setOpen)}>
                 <DialogContent className="max-w-4xl max-h-[88dvh] overflow-y-auto bg-card border-border">
                     <DialogHeader>
                         <DialogTitle className="text-foreground">
@@ -143,6 +145,7 @@ export function MissingDemandeNotice({
                     {book && (
                         <AddOrderFormBackend
                             initialBook={book}
+                            dirtyRef={discard.dirtyRef}
                             onSuccess={() => {
                                 setOpen(false);
                                 onCreated?.();

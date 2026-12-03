@@ -34,6 +34,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import {
     AlertDialog,
     AlertDialogContent,
@@ -178,6 +179,11 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
     /** Pair being handed over to Stéphan, and the note that goes with it. */
     const [escalation, setEscalation] = useState<EscalationTarget | null>(null);
     const [note, setNote] = useState('');
+    const escalationGuard = useDiscardGuard({
+        dirty: escalation !== null && note.trim() !== '',
+        description: 'Ce doublon n’a pas été signalé. En fermant, la note saisie sera perdue.',
+    });
+    const closeEscalation = () => setEscalation(null);
     /** Book whose audio folder is open for listening. */
     const [audioBook, setAudioBook] = useState<ReviewBook | null>(null);
     const [isPending, startTransition] = useTransition();
@@ -411,7 +417,7 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
             <Dialog
                 open={escalation !== null}
                 onOpenChange={(open) => {
-                    if (!open && !isPending) setEscalation(null);
+                    if (!open && !isPending) escalationGuard.requestClose(closeEscalation);
                 }}
             >
                 <DialogContent className="max-w-lg bg-card border-border">
@@ -446,7 +452,7 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
                     </div>
 
                     <DialogFooter>
-                        <Button variant="outline" disabled={isPending} onClick={() => setEscalation(null)}>
+                        <Button variant="outline" disabled={isPending} onClick={() => escalationGuard.requestClose(closeEscalation)}>
                             Annuler
                         </Button>
                         <Button
