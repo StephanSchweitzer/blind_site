@@ -88,9 +88,44 @@ export interface AvailabilityActivityEvent {
     changedBy: string | null;
 }
 
+/** One comment left on a status change, as the panel quotes it. */
+export interface AvailabilityStatusNote {
+    /** The comment — preceded by the old « motif » where one was recorded. */
+    text: string;
+    /** ISO timestamp of the change it was left on. */
+    changedAt: string;
+    /** Display name of whoever made the change; null = « Système ». */
+    changedBy: string | null;
+    /** Declared by the person themself, from « Mon compte ». */
+    selfDeclared: boolean;
+    /** Carried over from the old base by the import, which left no author. */
+    imported: boolean;
+}
+
+/**
+ * Why the person is in their CURRENT status, said right under it.
+ *
+ * Whoever marks somebody indisponible usually says why in the comment — and
+ * the next permanent to open the panel needs exactly that, before deciding
+ * anything. It used to sit in the folded history, unlabelled among older
+ * changes, for the reader to match up with the status themself.
+ */
+export interface AvailabilityStatusContext {
+    /** The change that put the person in this status; null when none is recorded (imported people). */
+    since: Omit<AvailabilityStatusNote, 'text'> | null;
+    /**
+     * Comments left on that change and on every later one that kept the status
+     * (new dates, an extension), newest first — extending an absence rarely
+     * repeats why it started.
+     */
+    notes: AvailabilityStatusNote[];
+}
+
 export interface PersonAvailabilityDetail {
     today: DayKey;
     person: AvailabilityPerson;
+    /** Null while the person is stored as Actif — there is nothing to explain. */
+    statusContext: AvailabilityStatusContext | null;
     /** Open attributions first, then the most recent closed ones. */
     assignments: AvailabilityAssignment[];
     /** How many of `assignments` are still open (== person.activeAssignments). */

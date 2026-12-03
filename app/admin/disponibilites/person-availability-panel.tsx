@@ -57,7 +57,11 @@ import {
     daysBetween,
     formatDayKey,
 } from '@/lib/users/availability';
-import type { AvailabilityAssignment, PersonAvailabilityDetail } from '@/types';
+import type {
+    AvailabilityAssignment,
+    AvailabilityStatusNote,
+    PersonAvailabilityDetail,
+} from '@/types';
 import { parisDate } from '@/lib/paris-day';
 
 /**
@@ -299,6 +303,25 @@ function FoldSection({
             </div>
         </section>
     );
+}
+
+/** The day of a status change, like the history list below. */
+function noteDay(changedAt: string): string {
+    return parisDate(changedAt, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/**
+ * Who set the current status and when, worded. A status carried over from the
+ * old base has no author and its date is the old base's — said as such rather
+ * than as « le système », which would read like an automatic decision.
+ */
+function noteOrigin(
+    note: Omit<AvailabilityStatusNote, 'text'>,
+    verb: 'Noté' | 'Statut posé'
+): string {
+    if (note.imported) return `Repris de l'ancienne base (statut du ${noteDay(note.changedAt)})`;
+    const author = note.selfDeclared ? 'la personne elle-même' : note.changedBy ?? 'le système';
+    return `${verb} par ${author} le ${noteDay(note.changedAt)}`;
 }
 
 /** The day an attribution last moved, worded — the full dates live on its own page. */
@@ -543,6 +566,7 @@ export default function PersonAvailabilityPanel({
     // and an unfolded editor there is a form nobody asked for.
     const changingStatus = !!person && draft.status !== person.activityStatus;
     const hasStoredWindow = !!person?.unavailableFrom && !!person?.unavailableUntil;
+    const commentInvited = changingStatus && draft.status !== 'ACTIVE';
     const showWindowEditor =
         draft.needsWindow && (changingStatus || editingWindow || !hasStoredWindow);
 
@@ -927,6 +951,39 @@ export default function PersonAvailabilityPanel({
                                     </div>
                                 )}
 
+                                {/* WHY the person is in this status, right under
+                                    it. The comment left with the change is what
+                                    the next permanent needs before deciding
+                                    anything — it used to sit in the folded
+                                    history, to be found and matched up with the
+                                    status by hand. Hidden while another status
+                                    is being chosen: it explains the old one. */}
+                                {!changingStatus && detail.statusContext && (
+                                    <div className="space-y-2">
+                                        {detail.statusContext.notes.length > 0 ? (
+                                            detail.statusContext.notes.slice(0, 3).map((note, index) => (
+                                                <figure
+                                                    key={`${note.changedAt}-${index}`}
+                                                    className="border-l-2 border-primary/40 pl-3"
+                                                >
+                                                    <blockquote className="whitespace-pre-line text-sm text-foreground">
+                                                        « {note.text} »
+                                                    </blockquote>
+                                                    <figcaption className={`mt-0.5 text-sm ${META}`}>
+                                                        {noteOrigin(note, 'Noté')}
+                                                    </figcaption>
+                                                </figure>
+                                            ))
+                                        ) : (
+                                            <p className={`text-sm ${META}`}>
+                                                Sans commentaire.
+                                                {detail.statusContext.since &&
+                                                    ` ${noteOrigin(detail.statusContext.since, 'Statut posé')}.`}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+
                                 {showWindowEditor && (
                                     <div className="rounded-lg border border-border bg-card p-3 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
                                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1008,12 +1065,24 @@ export default function PersonAvailabilityPanel({
                                     </div>
                                 )}
 
+                                {/* Moving someone OUT of Actif opens the comment
+                                    straight away: it is the note the next
+                                    permanent reads under the status, and a
+                                    « + Ajouter » link was too easy to walk past.
+                                    No autoFocus then — the arrows must stay on
+                                    the status group. A comment already typed
+                                    keeps the box open, or going back to Actif
+                                    would hide text that is still sent. */}
                                 {statusDirty &&
-                                    (showComment ? (
+                                    (showComment || commentInvited || comment !== '' ? (
                                         <Textarea
-                                            autoFocus
+                                            autoFocus={!commentInvited}
                                             aria-label="Commentaire sur ce changement"
-                                            placeholder="Commentaire sur ce changement — il est conservé dans l'historique"
+                                            placeholder={
+                                                draft.status === 'ACTIVE'
+                                                    ? "Commentaire sur ce changement — il est conservé dans l'historique"
+                                                    : "Pourquoi ce changement ? (facultatif) — affiché ici sous le statut, et conservé dans l'historique"
+                                            }
                                             value={comment}
                                             onChange={(e) => setComment(e.target.value)}
                                             rows={2}

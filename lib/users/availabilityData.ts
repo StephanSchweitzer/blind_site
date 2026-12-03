@@ -1,3 +1,4 @@
+import type { UserActivityStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { composeUserDisplayName } from '@/lib/users/activityGuard';
 import { getActiveAssignmentCounts, isOpenAssignmentStatusName } from '@/lib/users/deletionGuard';
@@ -14,6 +15,8 @@ import type {
     AvailabilityAssignment,
     AvailabilityPerson,
     AvailabilityResponse,
+    AvailabilityStatusContext,
+    AvailabilityStatusNote,
     PersonAvailabilityDetail,
 } from '@/types';
 
@@ -160,6 +163,79 @@ const PERSON_EVENT_LIMIT = 8;
 /** Attributions listed on the person panel, open ones first. */
 const PERSON_ASSIGNMENT_LIMIT = 25;
 
+/** Changes read back within the current status — far more than one absence ever gets. */
+const STATUS_STREAK_LIMIT = 20;
+
+/**
+ * The comment the one-off import from the old base wrote on every status it
+ * carried over (the old motif went into `reason`). Not in the repo any more,
+ * so matched as data: it is dropped from the quote, which would otherwise read
+ * the same boilerplate on dozens of people, and said as « Repris de l'ancienne
+ * base » instead.
+ */
+const IMPORTED_STATUS_COMMENT = "Reprise automatique de l'état existant (migration)";
+
+/**
+ * Why the person holds their current status: every change since they last
+ * ENTERED it — the change that put them there, plus the date moves and
+ * extensions that kept them there — read on its own rather than out of the
+ * last eight events, so a long history can never push the original comment
+ * out of reach.
+ *
+ * Self-declared absences (« Mon compte ») carry a fixed sentence as their
+ * `reason`; it is said by `selfDeclared` instead of being quoted as if a
+ * permanent had written it. Any other `reason` is the old « motif » field,
+ * still worth reading.
+ */
+async function getStatusContext(
+    userId: number,
+    status: UserActivityStatus
+): Promise<AvailabilityStatusContext | null> {
+    if (status === 'ACTIVE') return null;
+
+    const lastOther = await prisma.userActivityEvent.findFirst({
+        where: { userId, toStatus: { not: status } },
+        orderBy: { changedAt: 'desc' },
+        select: { changedAt: true },
+    });
+    const streak = await prisma.userActivityEvent.findMany({
+        where: {
+            userId,
+            toStatus: status,
+            ...(lastOther ? { changedAt: { gt: lastOther.changedAt } } : {}),
+        },
+        orderBy: { changedAt: 'desc' },
+        take: STATUS_STREAK_LIMIT,
+        select: {
+            reason: true,
+            comment: true,
+            changedAt: true,
+            changedById: true,
+            changedBy: {
+                select: { id: true, email: true, firstName: true, lastName: true, civility: { select: { name: true } } },
+            },
+        },
+    });
+
+    const describe = (event: (typeof streak)[number]) => ({
+        changedAt: event.changedAt.toISOString(),
+        changedBy: event.changedBy ? composeUserDisplayName(event.changedBy) : null,
+        selfDeclared: event.changedById === userId,
+        imported: !!event.comment?.includes(IMPORTED_STATUS_COMMENT),
+    });
+
+    const notes: AvailabilityStatusNote[] = [];
+    for (const event of streak) {
+        const motif = event.changedById === userId ? null : event.reason?.trim() || null;
+        const comment = event.comment?.replace(IMPORTED_STATUS_COMMENT, '').trim() || null;
+        const text = [motif, comment].filter(Boolean).join(' — ');
+        if (text) notes.push({ text, ...describe(event) });
+    }
+
+    const entry = streak.at(-1);
+    return { since: entry ? describe(entry) : null, notes };
+}
+
 /**
  * The attributions a person is the LATEST reader on — the same rule
  * getActiveAssignmentCounts counts by, so the list and the "3 / 4" badge above
@@ -241,7 +317,7 @@ export async function getPersonAvailability(
     });
     if (!row) return null;
 
-    const [counts, lastAssigned, assignments, events] = await Promise.all([
+    const [counts, lastAssigned, assignments, events, statusContext] = await Promise.all([
         getActiveAssignmentCounts([userId]),
         prisma.assignmentReader.aggregate({
             where: { readerId: userId },
@@ -266,6 +342,7 @@ export async function getPersonAvailability(
                 },
             },
         }),
+        getStatusContext(userId, row.activityStatus),
     ]);
 
     const person = toAvailabilityPerson(row, {
@@ -289,8 +366,9 @@ export async function getPersonAvailability(
     return {
         today: parisDayStart(now).toISOString().slice(0, 10),
         person,
+        statusContext,
         assignments,
-        openAssignments: assignments.filter((a) => a.open).length,
+        openAssignments:assignments.filter((a) => a.open).length,
         events: flatEvents,
     };
 }
