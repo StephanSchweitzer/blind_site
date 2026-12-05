@@ -158,12 +158,20 @@ const bindPunctuation = (text: string) =>
  */
 const titleWords = (title: string) => bindPunctuation(title.trim()).split(/[ \t\r\n]+/);
 
-const BookEntry = ({ entry }: { entry: ListEntry }) => {
+/**
+ * Destination nommée d'une notice, pour l'aperçu de l'éditeur
+ * (app/admin/listes-de-livres/components/pdf-preview-pane.tsx) : pdf.js y lit
+ * la page et la hauteur où chaque livre commence. Invisible, et posée
+ * seulement à sa demande (`anchors`) : l'impression et le site n'en ont pas.
+ */
+export const bookAnchorId = (bookId: number) => `livre-${bookId}`;
+
+const BookEntry = ({ entry, anchors }: { entry: ListEntry; anchors: boolean }) => {
     const { book, note } = entry;
     const meta = formatBookMeta(book);
     const words = titleWords(book.title);
     return (
-        <View style={s.book} wrap={!keepsTogether(entry)}>
+        <View style={s.book} wrap={!keepsTogether(entry)} id={anchors ? bookAnchorId(book.id) : undefined}>
             <View style={s.bookHead}>
                 {words.map((word, i) => (
                     <Text
@@ -194,7 +202,16 @@ const NOTICE = "Chers adhérentes et adhérents,\nN'oubliez pas de consulter ég
 // Fin de liste, coupée en trois lignes comme demandé par l'ECA.
 const CONTACT = "Adressez vos demandes par courrier ou par téléphone\nau 01 88 32 31 47 ou 48 (en indiquant votre nom)\nou par mail à ecapermanence@gmail.com";
 
-export const CoupDeCoeurPDF = ({ content, logoSrc = LOGO_SRC }: { content: CoupDeCoeur[]; logoSrc?: string }) => {
+export const CoupDeCoeurPDF = ({
+    content,
+    logoSrc = LOGO_SRC,
+    anchors = false,
+}: {
+    content: CoupDeCoeur[];
+    logoSrc?: string;
+    /** Une destination nommée par notice (bookAnchorId) — l'aperçu de l'éditeur seulement. */
+    anchors?: boolean;
+}) => {
     const cdc = content[0];
     if (!cdc) return null;
 
@@ -224,9 +241,9 @@ export const CoupDeCoeurPDF = ({ content, logoSrc = LOGO_SRC }: { content: CoupD
                     // ne tiennent pas, les deux passent à la page suivante.
                     <View key={`genre-${genre}`} wrap={!keepsTogether(firstEntry)}>
                         <Text style={s.genreTitle} minPresenceAhead={60} hyphenationCallback={noHyphenation}>{genre}</Text>
-                        <BookEntry entry={firstEntry} />
+                        <BookEntry entry={firstEntry} anchors={anchors} />
                     </View>,
-                    ...rest.map(entry => <BookEntry key={entry.book.id} entry={entry} />),
+                    ...rest.map(entry => <BookEntry key={entry.book.id} entry={entry} anchors={anchors} />),
                 ])}
 
                 <Text style={s.contact} hyphenationCallback={noHyphenation}>

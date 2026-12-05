@@ -119,9 +119,11 @@ La modification d'une liste s'effectue de la même manière que son ajout. La se
 
 En haut à droite, vous pouvez imprimer la liste, ou la supprimer avec le bouton « ⋯ ». Les livres eux-mêmes restent au catalogue. La liste s'imprime dans sa dernière version enregistrée : avec des modifications non enregistrées, une fenêtre vous propose d'enregistrer d'abord.
 
-### Aperçu
+### Aperçu PDF
 
-Le bouton « **Aperçu** », en haut à droite, ouvre dans un nouvel onglet la liste telle que les visiteurs la verront sur le site public : mêmes genres, mêmes couleurs, même fenêtre au clic sur un livre. Il marche aussi pour une liste **Masquée** : c'est le moyen de la relire avant de la rendre visible, un bandeau rappelant alors qu'elle n'est pas encore en ligne. L'aperçu montre la dernière version enregistrée : enregistrez d'abord vos modifications, puis rechargez l'onglet de l'aperçu.
+Sur un grand écran, le bouton « **Aperçu PDF** », en haut à droite, ouvre sur la moitié droite de la page la liste telle qu'elle sortira de l'imprimante : page par page, avec ses sauts de page, et son nombre de pages en haut du volet. L'aperçu part de ce qui est dans l'éditeur, modifications non enregistrées comprises : vous pouvez relire la mise en page avant d'enregistrer, y compris celle d'une liste **Masquée**.
+
+L'aperçu ne change pas pendant que vous modifiez la liste. Dès qu'il n'est plus à jour, un point orange l'indique (« Modifications pas encore dans l'aperçu ») : cliquez sur « **Actualiser** » pour le refaire. Quand vous faites défiler la liste, l'aperçu suit et montre le livre qui se trouve au milieu de votre écran. Pour regarder ailleurs, faites défiler l'aperçu lui-même : il reprend le livre du milieu dès que vous faites de nouveau défiler la liste. La croix ferme le volet ; sinon, il reste ouvert d'une liste à l'autre.
 
 La liste imprimée contient exactement ce que montre le site public : les livres masqués du catalogue et les livres supprimés n'y figurent pas. Un livre supprimé reste dans la liste avec l'étiquette « **Supprimé** » : il reviendra tout seul si sa fiche est restaurée.
 

@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, AudioLines, Eye, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ArrowLeft, AudioLines, FileText, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -30,6 +30,7 @@ import { extensionForMimeType } from '@/lib/audio-file-extension';
 import { parisDate } from '@/lib/paris-day';
 import BooksSection from './books-section';
 import { ListBook, ListNotes, ListStatusBadge, orderedListBooks } from './list-book';
+import { PdfPreviewPane } from './pdf-preview-pane';
 
 export interface ListeDeLivresValues {
     title: string;
@@ -62,6 +63,22 @@ interface ListeDeLivresFormProps {
 }
 
 const LIST_URL = '/admin/listes-de-livres';
+
+/**
+ * L'aperçu PDF prend la moitié droite de l'écran : en dessous de cette
+ * largeur, l'éditeur n'y tiendrait plus. Le bouton y est masqué — « Imprimer
+ * la liste de livres » montre le PDF aussi.
+ */
+const WIDE_QUERY = '(min-width: 1280px)';
+const subscribeWide = (onChange: () => void) => {
+    const query = window.matchMedia(WIDE_QUERY);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+};
+const isWide = () => window.matchMedia(WIDE_QUERY).matches;
+
+/** Le volet reste ouvert d'une liste à l'autre, et d'une visite à l'autre. */
+const PREVIEW_OPEN_KEY = 'eca:listes-de-livres:apercu-pdf';
 
 const withNote = (map: ListNotes, bookId: number, note: string | null): ListNotes => {
     const next = { ...map };
@@ -102,6 +119,24 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    // L'éditeur ne se rend que dans le navigateur (la page attend la liste) :
+    // localStorage peut être lu à l'initialisation.
+    const [previewWanted, setPreviewWanted] = useState(
+        () => typeof window !== 'undefined' && window.localStorage.getItem(PREVIEW_OPEN_KEY) === '1'
+    );
+    const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
+    const previewOpen = !isNew && wide && previewWanted;
+    const previewId = useId();
+    const togglePreview = (open: boolean) => {
+        setPreviewWanted(open);
+        window.localStorage.setItem(PREVIEW_OPEN_KEY, open ? '1' : '0');
+    };
+    // Tout ce que le PDF imprime : l'aperçu se dit « pas à jour » dès que cela change.
+    const previewRevision = useMemo(
+        () => JSON.stringify([title, description, customOrder, orderedListBooks(books, customOrder), notes]),
+        [title, description, customOrder, books, notes]
+    );
 
     const isDirty = useMemo(() => {
         // Les livres et leur note : la note d'un livre retiré de la liste ne compte pas.
@@ -282,19 +317,22 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     </div>
                     {!isNew && (
                         <div className="flex items-center gap-2">
-                            {/* Nouvel onglet : l'éditeur, et ce qui n'y est pas encore
-                                enregistré, restent où ils sont. */}
-                            <Button asChild variant="outline" className="border-border bg-card text-foreground hover:bg-muted">
-                                <IntentLink
-                                    href={`${LIST_URL}/${listId}/apercu`}
-                                    target="_blank"
-                                    rel="noopener"
-                                    title="La liste telle qu'elle apparaît sur le site, dans sa dernière version enregistrée"
+                            {/* Le PDF tel qu'il s'imprimerait, modifications non
+                                enregistrées comprises. Remplace l'ancien « Aperçu » du
+                                site public : le PDF est ce que reçoivent les auditeurs,
+                                et ses sauts de page ne se voient nulle part ailleurs. */}
+                            {wide && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    aria-expanded={previewOpen}
+                                    aria-controls={previewOpen ? previewId : undefined}
+                                    onClick={() => togglePreview(!previewOpen)}
+                                    className={`border-border text-foreground hover:bg-muted ${previewOpen ? 'bg-muted' : 'bg-card'}`}
                                 >
-                                    <Eye /> Aperçu
-                                    <span className="sr-only"> (s&apos;ouvre dans un nouvel onglet)</span>
-                                </IntentLink>
-                            </Button>
+                                    <FileText /> Aperçu PDF
+                                </Button>
+                            )}
                             <CoupDeCoeurPDFButton coupDeCoeurId={listId} unsaved={isDirty} />
                             <Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                                 <PopoverTrigger asChild>
@@ -320,6 +358,9 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 </div>
             </div>
 
+            {/* Volet ouvert : l'éditeur à gauche, l'aperçu PDF à droite. */}
+            <div className={previewOpen ? 'grid grid-cols-2 items-start gap-6' : undefined}>
+            <div className="min-w-0 space-y-6">
             {error && (
                 <Alert variant="destructive">
                     <AlertDescription>{error}</AlertDescription>
@@ -329,10 +370,12 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             {/* Deux colonnes d'égale hauteur, sans vide : la visibilité rejoint
                 la présentation audio à droite, et la description, à gauche,
                 prend la hauteur qui reste. Seule, la carte audio s'étirait
-                jusqu'au bas des Informations autour de deux boutons. */}
-            <div className="grid gap-6 lg:grid-cols-5">
+                jusqu'au bas des Informations autour de deux boutons. Sur une
+                demi-largeur (aperçu ouvert), elles ne se mettent côte à côte
+                que sur un très grand écran. */}
+            <div className={`grid gap-6 ${previewOpen ? '2xl:grid-cols-5' : 'lg:grid-cols-5'}`}>
                 {/* ── informations ────────────────────────────────────── */}
-                <Card className="flex min-w-0 flex-col bg-card border-border lg:col-span-3">
+                <Card className={`flex min-w-0 flex-col bg-card border-border ${previewOpen ? '2xl:col-span-3' : 'lg:col-span-3'}`}>
                     <CardHeader className="pb-4">
                         <CardTitle as="h2" className="text-lg text-foreground">Informations</CardTitle>
                     </CardHeader>
@@ -366,7 +409,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     </CardContent>
                 </Card>
 
-                <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+                <div className={`flex min-w-0 flex-col gap-6 ${previewOpen ? '2xl:col-span-2' : 'lg:col-span-2'}`}>
                     {/* ── visibilité ──────────────────────────────────── */}
                     <Card className="bg-card border-border">
                         <label htmlFor="active" className="flex cursor-pointer items-center justify-between gap-4 p-5">
@@ -444,7 +487,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             </div>
 
             {/* ── livres ──────────────────────────────────────────────── */}
-            <BooksSection books={books} setBooks={setBooks} notes={notes} customOrder={customOrder} setCustomOrder={setCustomOrder} onSaveNote={saveNote} savesNoteNow={savesNoteNow} listId={listId} />
+            <BooksSection books={books} setBooks={setBooks} notes={notes} customOrder={customOrder} setCustomOrder={setCustomOrder} onSaveNote={saveNote} savesNoteNow={savesNoteNow} listId={listId} narrow={previewOpen} />
 
             {/* ── barre d'enregistrement ──────────────────────────────────
                 Collante : une liste d'une trentaine de livres repousse le
@@ -478,6 +521,17 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                         {isSaving ? 'Enregistrement…' : isNew ? 'Créer la liste' : 'Enregistrer'}
                     </Button>
                 </div>
+            </div>
+            </div>
+
+            {previewOpen && (
+                <PdfPreviewPane
+                    id={previewId}
+                    input={{ listId, title, description, books, notes, customOrder }}
+                    revision={previewRevision}
+                    onClose={() => togglePreview(false)}
+                />
+            )}
             </div>
 
             <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>

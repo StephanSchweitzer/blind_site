@@ -30,6 +30,7 @@ import { parisDate } from '@/lib/paris-day';
 import { cn } from '@/lib/utils';
 import { ListRef } from './list-membership';
 import { BookBadges, ListBook, ListNotes, listBookGroups, orderedListBooks } from './list-book';
+import { LIST_BOOK_ROW_ATTR } from './pdf-preview-pane';
 import { sectionSpine } from '@/lib/books/genreFamily';
 import { ListNoteDialog } from './list-note-dialog';
 import { GenreOrderDialog } from './genre-order-dialog';
@@ -47,6 +48,12 @@ interface BooksSectionProps {
     savesNoteNow: (bookId: number) => boolean;
     /** La liste en cours d'édition, exclue des avertissements « déjà dans ». */
     listId?: number;
+    /**
+     * L'aperçu PDF est ouvert : le tableau n'a qu'une demi-largeur. La date d'ajout au
+     * catalogue, la colonne la moins utile pour relire la liste, ne revient que sur
+     * un très grand écran — sinon les boutons de chaque ligne sortaient du cadre.
+     */
+    narrow?: boolean;
 }
 
 /**
@@ -59,7 +66,7 @@ interface BooksSectionProps {
  * ligne est dans la liste ou n'y est pas : on la retire, et les cases ne servent
  * qu'à retirer plusieurs livres d'un coup.
  */
-export default function BooksSection({ books, setBooks, notes, customOrder, setCustomOrder, onSaveNote, savesNoteNow, listId }: BooksSectionProps) {
+export default function BooksSection({ books, setBooks, notes, customOrder, setCustomOrder, onSaveNote, savesNoteNow, listId, narrow = false }: BooksSectionProps) {
     const win = useRecentWindow();
     const [isRecentOpen, setIsRecentOpen] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -429,7 +436,7 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                                         </TableHead>
                                         <TableHead className="text-foreground font-medium">Titre</TableHead>
                                         <TableHead className="hidden text-foreground font-medium md:table-cell">Auteur</TableHead>
-                                        <TableHead className="hidden text-foreground font-medium whitespace-nowrap md:table-cell">Ajouté au catalogue</TableHead>
+                                        <TableHead className={cn("hidden text-foreground font-medium whitespace-nowrap", narrow ? "2xl:table-cell" : "md:table-cell")}>Ajouté au catalogue</TableHead>
                                         <TableHead className="w-44 pr-4"><span className="sr-only">Actions</span></TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -464,6 +471,7 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                                         return (
                                             <TableRow
                                                 key={book.id}
+                                                {...{ [LIST_BOOK_ROW_ATTR]: book.id }}
                                                 className={cn(
                                                     'group border-b border-border last:border-0',
                                                     isSelected ? 'bg-primary/5 hover:bg-primary/10' : 'hover:bg-muted/50'
@@ -517,7 +525,7 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                                                     </button>
                                                 </TableCell>
                                                 <TableCell className="hidden text-muted-foreground md:table-cell">{book.author}</TableCell>
-                                                <TableCell className="hidden text-muted-foreground whitespace-nowrap md:table-cell">
+                                                <TableCell className={cn("hidden text-muted-foreground whitespace-nowrap", narrow ? "2xl:table-cell" : "md:table-cell")}>
                                                     {parisDate(book.createdAt)}
                                                 </TableCell>
                                                 <TableCell className="pr-4">
