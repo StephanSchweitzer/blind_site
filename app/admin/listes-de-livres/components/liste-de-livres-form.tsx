@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, AudioLines, FileText, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
@@ -30,7 +30,7 @@ import { extensionForMimeType } from '@/lib/audio-file-extension';
 import { parisDate } from '@/lib/paris-day';
 import BooksSection from './books-section';
 import { ListBook, ListNotes, ListStatusBadge, orderedListBooks } from './list-book';
-import { PdfPreviewPane } from './pdf-preview-pane';
+import { PdfPreviewHandle, PdfPreviewPane, PdfPreviewStatus } from './pdf-preview-pane';
 
 export interface ListeDeLivresValues {
     title: string;
@@ -140,6 +140,12 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
         () => JSON.stringify([title, description, customOrder, orderedListBooks(books, customOrder), notes]),
         [title, description, customOrder, books, notes]
     );
+    const previewPane = useRef<PdfPreviewHandle>(null);
+    const [previewStatus, setPreviewStatus] = useState<PdfPreviewStatus>({ rendering: true, revision: null });
+    // Le bouton de la barre le redit aussi : un rappel de plus, à portée sur
+    // toute la liste, qu'un « Actualiser » montrera les dernières modifications.
+    const previewStale =
+        previewOpen && !previewStatus.rendering && previewStatus.revision !== null && previewStatus.revision !== previewRevision;
 
     const isDirty = useMemo(() => {
         // Les livres et leur note : la note d'un livre retiré de la liste ne compte pas.
@@ -504,16 +510,27 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                         page ne se voient nulle part ailleurs. Dans la barre collante
                         plutôt qu'en haut de la page : il reste à portée sur une longue
                         liste, comme « Enregistrer ». */}
+                    {/* Aperçu en retard sur l'éditeur : le même bouton l'actualise, avec
+                        le point orange du volet (la croix du volet le ferme toujours).
+                        Un seul bouton plutôt que deux échangés : le focus clavier y
+                        reste, et le volet reste annoncé ouvert. */}
                     {!isNew && wide && (
                         <Button
                             type="button"
                             variant="outline"
                             aria-expanded={previewOpen}
                             aria-controls={previewOpen ? previewId : undefined}
-                            onClick={() => togglePreview(!previewOpen)}
-                            className={previewOpen ? 'bg-muted' : undefined}
+                            onClick={() => (previewStale ? previewPane.current?.refresh() : togglePreview(!previewOpen))}
+                            className={previewOpen && !previewStale ? 'bg-muted' : undefined}
                         >
-                            <FileText /> Aperçu PDF
+                            {previewStale ? (
+                                <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                            ) : previewOpen && previewStatus.rendering ? (
+                                <Loader2 className="animate-spin" />
+                            ) : (
+                                <FileText />
+                            )}
+                            {previewStale ? "Actualiser l'aperçu" : 'Aperçu PDF'}
                         </Button>
                     )}
                     <Button type="button" variant="outline" onClick={leave} disabled={isSaving || isDeleting}>
@@ -534,6 +551,8 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     input={{ listId, title, description, books, notes, customOrder }}
                     revision={previewRevision}
                     onClose={() => togglePreview(false)}
+                    onStatus={setPreviewStatus}
+                    ref={previewPane}
                 />
             )}
             </div>

@@ -163,6 +163,12 @@ const titleWords = (title: string) => bindPunctuation(title.trim()).split(/[ \t\
  * (app/admin/listes-de-livres/components/pdf-preview-pane.tsx) : pdf.js y lit
  * la page et la hauteur où chaque livre commence. Invisible, et posée
  * seulement à sa demande (`anchors`) : l'impression et le site n'en ont pas.
+ *
+ * Le premier livre d'un genre la porte sur la vue qui le lie à son titre de
+ * genre, pas sur sa notice : react-pdf note la hauteur d'une vue imbriquée par
+ * rapport à sa vue parente, et toutes ces notices tombaient à la même hauteur
+ * (celle du titre), quelle que soit leur place sur la page — l'aperçu remontait
+ * d'un coup puis redescendait en passant d'un genre au suivant.
  */
 export const bookAnchorId = (bookId: number) => `livre-${bookId}`;
 
@@ -239,9 +245,13 @@ export const CoupDeCoeurPDF = ({
                 {groupListByGenre(cdc.books).flatMap(([genre, [firstEntry, ...rest]]) => [
                     // Le titre de section et sa première notice sont inséparables : s'ils
                     // ne tiennent pas, les deux passent à la page suivante.
-                    <View key={`genre-${genre}`} wrap={!keepsTogether(firstEntry)}>
+                    <View
+                        key={`genre-${genre}`}
+                        wrap={!keepsTogether(firstEntry)}
+                        id={anchors ? bookAnchorId(firstEntry.book.id) : undefined}
+                    >
                         <Text style={s.genreTitle} minPresenceAhead={60} hyphenationCallback={noHyphenation}>{genre}</Text>
-                        <BookEntry entry={firstEntry} anchors={anchors} />
+                        <BookEntry entry={firstEntry} anchors={false} />
                     </View>,
                     ...rest.map(entry => <BookEntry key={entry.book.id} entry={entry} anchors={anchors} />),
                 ])}
