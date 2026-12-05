@@ -31,9 +31,18 @@ import { cn } from '@/lib/utils';
  * l'ombre mange le haut du bouton suivant — c'est arrivé à « Supprimer le
  * paiement ».
  */
-export function StickySubmitBar({ children, className }: { children: React.ReactNode; className?: string }) {
+export function StickySubmitBar({
+    children,
+    className,
+    ref,
+}: {
+    children: React.ReactNode;
+    className?: string;
+    /** Pour qui doit connaître sa hauteur — l'éditeur de listes de livres y arrête son volet d'aperçu. */
+    ref?: React.Ref<HTMLDivElement>;
+}) {
     return (
-        <div className={cn('sticky bottom-0 z-10 -mx-1 mb-6 border-t border-border bg-card px-1 py-3 shadow-[0_1.5rem_0_0_hsl(var(--card))]', className)}>
+        <div ref={ref} className={cn('sticky bottom-0 z-10 -mx-1 mb-6 border-t border-border bg-card px-1 py-3 shadow-[0_1.5rem_0_0_hsl(var(--card))]', className)}>
             {children}
         </div>
     );

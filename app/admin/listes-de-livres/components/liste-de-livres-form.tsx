@@ -22,6 +22,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { AideLink } from '@/components/ui/admin/AideLink';
+import { StickySubmitBar } from '@/components/ui/admin/StickySubmitBar';
 import AudioRecorder from '@/components/AudioRecorder';
 import { CoupDeCoeurPDFButton } from '@/admin/CoupDeCoeurPDFButton';
 import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
@@ -526,8 +527,14 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 Collante : une liste d'une trentaine de livres repousse le
                 bouton loin sous le pli, et c'est pourtant le geste qui compte.
                 Hors des colonnes : elle garde toute la largeur, aperçu ouvert
-                ou non, et le volet s'arrête au-dessus d'elle (measureSaveBar). */}
-            <div ref={measureSaveBar} className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/80">
+                ou non, et le volet s'arrête au-dessus d'elle (measureSaveBar).
+                Posée au bas de l'écran et pleine, comme celle des autres
+                formulaires, plutôt qu'une carte flottante : flottante, on voyait
+                la liste continuer dessous et au travers, quand le volet, lui,
+                s'arrêtait au-dessus. Pleine, elle borne l'écran en bas comme
+                l'en-tête en haut, et les deux colonnes s'y arrêtent pareil.
+                z-30 plutôt que le z-10 du composant, gardé de la barre flottante. */}
+            <StickySubmitBar ref={measureSaveBar} className="z-30 flex flex-wrap items-center justify-between gap-3">
                 <div className={`items-center gap-2 text-sm ${isDirty || missing ? 'flex' : 'hidden sm:flex'}`}>
                     {isDirty ? (
                         <>
@@ -584,7 +591,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                         {isSaving ? 'Enregistrement…' : isNew ? 'Créer la liste' : 'Enregistrer'}
                     </Button>
                 </div>
-            </div>
+            </StickySubmitBar>
 
             <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
                 <AlertDialogContent className="bg-card border-border">

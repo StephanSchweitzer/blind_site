@@ -417,10 +417,10 @@ export function PdfPreviewPane({ id, input, revision, onClose, onStatus, ref }: 
         <aside
             id={id}
             aria-label="Aperçu PDF de la liste"
-            // Entre l'en-tête (81 px) et la barre d'enregistrement, qui garde
-            // toute la largeur sous les deux colonnes : 1 rem sous la barre
-            // (bottom-4), 1 rem d'écart au-dessus, sa hauteur mesurée par le formulaire.
-            className="sticky top-[81px] flex h-[calc(100dvh-81px-2rem-var(--save-bar-h,62px))] min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+            // Entre l'en-tête et la barre d'enregistrement, posée au bas de l'écran
+            // sous les deux colonnes : 1 rem d'écart au-dessus d'elle, comme sous
+            // l'en-tête (top-[81px]) ; sa hauteur mesurée par le formulaire.
+            className="sticky top-[81px] flex h-[calc(100dvh-81px-1rem-var(--save-bar-h,61px))] min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm"
         >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
                 <h2 className="text-base font-semibold text-foreground">Aperçu PDF</h2>
