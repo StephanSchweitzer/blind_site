@@ -15,6 +15,14 @@ import { ListBook, ListFeatured, ListNotes, orderedListBooks } from './list-book
  */
 export const LIST_BOOK_ROW_ATTR = 'data-list-book-id';
 
+/**
+ * Le retour du volet au livre de l'éditeur : assez long pour qu'on voie dans
+ * quel sens il part, assez court pour ne pas faire attendre. Sans animation
+ * quand le système demande moins de mouvement.
+ */
+const GLIDE_MS = 350;
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
 export interface PdfPreviewInput {
     listId?: number;
     title: string;
@@ -285,11 +293,12 @@ export function PdfPreviewPane({ id, input, revision, onClose, onStatus, ref }: 
         [preview],
     );
 
-    const follow = useCallback(() => {
+    /** Où le volet doit être pour montrer le livre au milieu de l'éditeur. */
+    const targetScroll = useCallback((): number | null => {
         const scroller = scrollerRef.current;
-        if (!scroller || !preview || detached.current) return;
+        if (!scroller || !preview) return null;
         const position = editorPosition();
-        if (!position) return;
+        if (!position) return null;
 
         const max = scroller.scrollHeight - scroller.clientHeight;
         const half = scroller.clientHeight / 2;
@@ -321,30 +330,84 @@ export function PdfPreviewPane({ id, input, revision, onClose, onStatus, ref }: 
         const remaining = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
         const ending = Math.max(0, 1 - remaining / (window.innerHeight / 2));
         target += ending * Math.max(0, max - target);
-        scroller.scrollTop = Math.min(max, Math.max(0, target));
+        return Math.min(max, Math.max(0, target));
     }, [preview, offsetOf]);
 
-    // Un nouveau rendu se cale sur le livre au milieu de l'éditeur.
+    // Le retour au livre de l'éditeur, après un défilement du volet lui-même.
+    // Collé à l'éditeur, le volet suit chaque événement de défilement et paraît
+    // glisser ; mais repris après qu'on l'a fait défiler, il peut être à des
+    // pages de là, et s'y poser d'un coup déroutait : on ne voyait pas d'où il
+    // venait. Il y glisse donc, en visant à chaque image la place du moment
+    // (l'éditeur défile encore), puis le suit de nouveau directement.
+    // scrollTo({ behavior: 'smooth' }) ne convient pas : relancé à chaque
+    // événement de défilement, il repart de zéro et saccade.
+    const glide = useRef<number | null>(null);
+    const glideStart = useRef(0);
+    const stopGlide = useCallback(() => {
+        if (glide.current !== null) cancelAnimationFrame(glide.current);
+        glide.current = null;
+    }, []);
+
+    const follow = useCallback(
+        (reattach: boolean) => {
+            const scroller = scrollerRef.current;
+            if (!scroller || detached.current) return;
+            if (glide.current !== null) {
+                // Un glissement en cours vise déjà, à chaque image, la bonne place.
+                if (performance.now() - glideStart.current < GLIDE_MS * 2) return;
+                // Sauf s'il ne reçoit plus d'images (onglet passé en arrière-plan) :
+                // le volet ne doit pas cesser de suivre pour autant, il se pose.
+                stopGlide();
+                reattach = false;
+            }
+            const target = targetScroll();
+            if (target === null) return;
+            const from = scroller.scrollTop;
+            if (!reattach || Math.abs(target - from) < 2 || window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+                scroller.scrollTop = target;
+                return;
+            }
+            const start = performance.now();
+            glideStart.current = start;
+            const step = (now: number) => {
+                const t = Math.min(1, (now - start) / GLIDE_MS);
+                const to = targetScroll() ?? from;
+                scroller.scrollTop = from + (to - from) * (1 - (1 - t) ** 3);
+                glide.current = t < 1 ? requestAnimationFrame(step) : null;
+            };
+            glide.current = requestAnimationFrame(step);
+        },
+        [targetScroll, stopGlide],
+    );
+
+    // Un nouveau rendu se cale sur le livre au milieu de l'éditeur — en
+    // glissant si l'on regardait ailleurs dans le volet.
     useLayoutEffect(() => {
+        const reattach = detached.current;
         detached.current = false;
-        follow();
-    }, [follow]);
+        stopGlide();
+        follow(reattach);
+    }, [follow, stopGlide]);
 
     useEffect(() => {
         const onEditorScroll = () => {
+            const reattach = detached.current;
             detached.current = false;
-            follow();
+            follow(reattach);
         };
         window.addEventListener('scroll', onEditorScroll, { passive: true });
         window.addEventListener('resize', onEditorScroll);
         return () => {
             window.removeEventListener('scroll', onEditorScroll);
             window.removeEventListener('resize', onEditorScroll);
+            stopGlide();
         };
-    }, [follow]);
+    }, [follow, stopGlide]);
 
+    // On reprend la main sur le volet : un glissement en cours s'arrête là.
     const detach = () => {
         detached.current = true;
+        stopGlide();
     };
 
     const stale = preview !== null && renderedRevision !== revision;
