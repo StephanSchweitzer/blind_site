@@ -77,7 +77,10 @@ const subscribeWide = (onChange: () => void) => {
 };
 const isWide = () => window.matchMedia(WIDE_QUERY).matches;
 
-/** Le volet reste ouvert d'une liste à l'autre, et d'une visite à l'autre. */
+/**
+ * Le volet est ouvert d'office : la liste imprimée est ce que reçoivent les
+ * auditeurs. Le fermer est retenu (« 0 »), d'une liste et d'une visite à l'autre.
+ */
 const PREVIEW_OPEN_KEY = 'eca:listes-de-livres:apercu-pdf';
 
 const withNote = (map: ListNotes, bookId: number, note: string | null): ListNotes => {
@@ -123,7 +126,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     // L'éditeur ne se rend que dans le navigateur (la page attend la liste) :
     // localStorage peut être lu à l'initialisation.
     const [previewWanted, setPreviewWanted] = useState(
-        () => typeof window !== 'undefined' && window.localStorage.getItem(PREVIEW_OPEN_KEY) === '1'
+        () => typeof window !== 'undefined' && window.localStorage.getItem(PREVIEW_OPEN_KEY) !== '0'
     );
     const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
     const previewOpen = !isNew && wide && previewWanted;
@@ -317,22 +320,6 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     </div>
                     {!isNew && (
                         <div className="flex items-center gap-2">
-                            {/* Le PDF tel qu'il s'imprimerait, modifications non
-                                enregistrées comprises. Remplace l'ancien « Aperçu » du
-                                site public : le PDF est ce que reçoivent les auditeurs,
-                                et ses sauts de page ne se voient nulle part ailleurs. */}
-                            {wide && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    aria-expanded={previewOpen}
-                                    aria-controls={previewOpen ? previewId : undefined}
-                                    onClick={() => togglePreview(!previewOpen)}
-                                    className={`border-border text-foreground hover:bg-muted ${previewOpen ? 'bg-muted' : 'bg-card'}`}
-                                >
-                                    <FileText /> Aperçu PDF
-                                </Button>
-                            )}
                             <CoupDeCoeurPDFButton coupDeCoeurId={listId} unsaved={isDirty} />
                             <Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                                 <PopoverTrigger asChild>
@@ -512,6 +499,23 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     )}
                 </div>
                 <div className="ml-auto flex gap-2">
+                    {/* Le PDF tel qu'il s'imprimerait, modifications non enregistrées
+                        comprises : c'est ce que reçoivent les auditeurs, et ses sauts de
+                        page ne se voient nulle part ailleurs. Dans la barre collante
+                        plutôt qu'en haut de la page : il reste à portée sur une longue
+                        liste, comme « Enregistrer ». */}
+                    {!isNew && wide && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            aria-expanded={previewOpen}
+                            aria-controls={previewOpen ? previewId : undefined}
+                            onClick={() => togglePreview(!previewOpen)}
+                            className={previewOpen ? 'bg-muted' : undefined}
+                        >
+                            <FileText /> Aperçu PDF
+                        </Button>
+                    )}
                     <Button type="button" variant="outline" onClick={leave} disabled={isSaving || isDeleting}>
                         {/* Rien à annuler une fois tout enregistré : le bouton ne fait plus que sortir. */}
                         {isDirty || isNew ? 'Annuler' : 'Fermer'}
