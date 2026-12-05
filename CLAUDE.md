@@ -233,3 +233,8 @@ automatically whenever you touch `app/`, `lib/`, or `components/`.
 - Append-only tables: **insert only** (list above).
 - Don't read secret files (`.env*`); real values live outside version control.
 - Commit directly to `main` on this repo — no feature branch, no PR, unless asked.
+- **Big visual changes wait for Stephan's review before any commit or push.** A change that
+  moves a page's layout, a panel, a sticky bar, or a page's default state: verify it in the
+  dev server, show it, and leave it uncommitted until he has looked at it and says to commit —
+  even when the task said "commit". `main` deploys straight to Vercel, so a layout he hasn't
+  seen goes live to the permanents. Small fixes (a label, a value, a bug) still commit as usual.

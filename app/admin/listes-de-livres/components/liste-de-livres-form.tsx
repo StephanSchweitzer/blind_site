@@ -80,10 +80,20 @@ const subscribeWide = (onChange: () => void) => {
 const isWide = () => window.matchMedia(WIDE_QUERY).matches;
 
 /**
- * Le volet est ouvert d'office : la liste imprimée est ce que reçoivent les
- * auditeurs. Le fermer est retenu (« 0 »), d'une liste et d'une visite à l'autre.
+ * La barre d'enregistrement donne sa hauteur au formulaire (`--save-bar-h`) :
+ * le volet d'aperçu s'arrête juste au-dessus d'elle au lieu de passer dessous.
+ * Mesurée plutôt que supposée : elle passe sur deux lignes si le texte grossit.
  */
-const PREVIEW_OPEN_KEY = 'eca:listes-de-livres:apercu-pdf';
+const measureSaveBar = (bar: HTMLDivElement | null) => {
+    const form = bar?.parentElement;
+    if (!bar || !form) return;
+    const observer = new ResizeObserver(() => form.style.setProperty('--save-bar-h', `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => {
+        observer.disconnect();
+        form.style.removeProperty('--save-bar-h');
+    };
+};
 
 const withNote = (map: ListNotes, bookId: number, note: string | null): ListNotes => {
     const next = { ...map };
@@ -126,18 +136,13 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // L'éditeur ne se rend que dans le navigateur (la page attend la liste) :
-    // localStorage peut être lu à l'initialisation.
-    const [previewWanted, setPreviewWanted] = useState(
-        () => typeof window !== 'undefined' && window.localStorage.getItem(PREVIEW_OPEN_KEY) !== '0'
-    );
+    // Fermé à l'ouverture de la page, et rien n'est retenu : l'éditeur garde
+    // toute la largeur tant qu'on ne demande pas l'aperçu.
+    const [previewWanted, setPreviewWanted] = useState(false);
     const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
     const previewOpen = !isNew && wide && previewWanted;
     const previewId = useId();
-    const togglePreview = (open: boolean) => {
-        setPreviewWanted(open);
-        window.localStorage.setItem(PREVIEW_OPEN_KEY, open ? '1' : '0');
-    };
+    const togglePreview = setPreviewWanted;
     // Tout ce que le PDF imprime : l'aperçu se dit « pas à jour » dès que cela change.
     const previewRevision = useMemo(
         () => JSON.stringify([title, description, customOrder, orderedListBooks(books, customOrder, featured), notes]),
@@ -503,11 +508,26 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 listId={listId}
                 narrow={previewOpen}
             />
+            </div>
+
+            {previewOpen && (
+                <PdfPreviewPane
+                    id={previewId}
+                    input={{ listId, title, description, books, notes, customOrder, featured }}
+                    revision={previewRevision}
+                    onClose={() => togglePreview(false)}
+                    onStatus={setPreviewStatus}
+                    ref={previewPane}
+                />
+            )}
+            </div>
 
             {/* ── barre d'enregistrement ──────────────────────────────────
                 Collante : une liste d'une trentaine de livres repousse le
-                bouton loin sous le pli, et c'est pourtant le geste qui compte. */}
-            <div className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/80">
+                bouton loin sous le pli, et c'est pourtant le geste qui compte.
+                Hors des colonnes : elle garde toute la largeur, aperçu ouvert
+                ou non, et le volet s'arrête au-dessus d'elle (measureSaveBar). */}
+            <div ref={measureSaveBar} className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/80">
                 <div className={`items-center gap-2 text-sm ${isDirty || missing ? 'flex' : 'hidden sm:flex'}`}>
                     {isDirty ? (
                         <>
@@ -564,19 +584,6 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                         {isSaving ? 'Enregistrement…' : isNew ? 'Créer la liste' : 'Enregistrer'}
                     </Button>
                 </div>
-            </div>
-            </div>
-
-            {previewOpen && (
-                <PdfPreviewPane
-                    id={previewId}
-                    input={{ listId, title, description, books, notes, customOrder, featured }}
-                    revision={previewRevision}
-                    onClose={() => togglePreview(false)}
-                    onStatus={setPreviewStatus}
-                    ref={previewPane}
-                />
-            )}
             </div>
 
             <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
