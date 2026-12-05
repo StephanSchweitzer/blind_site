@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { loadOnDemand } from '@/lib/load-on-demand';
 import { visibleListEntries } from '@/lib/books/listEntries';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
-import { ListBook, ListNotes, orderedListBooks } from './list-book';
+import { ListBook, ListFeatured, ListNotes, orderedListBooks } from './list-book';
 
 /**
  * Posé sur chaque ligne de livre de l'éditeur (BooksSection) : l'aperçu y lit
@@ -22,6 +22,7 @@ export interface PdfPreviewInput {
     books: ListBook[];
     notes: ListNotes;
     customOrder: boolean;
+    featured: ListFeatured;
 }
 
 interface RenderedPage {
@@ -74,7 +75,7 @@ async function renderPreview(input: PdfPreviewInput, width: number, token: Rende
     const check = () => {
         if (token.cancelled) throw new RenderCancelled();
     };
-    const ordered = orderedListBooks(input.books, input.customOrder);
+    const ordered = orderedListBooks(input.books, input.customOrder, input.featured);
 
     let entries: AdminListBook[] = [];
     if (ordered.length > 0) {
@@ -85,7 +86,7 @@ async function renderPreview(input: PdfPreviewInput, width: number, token: Rende
         // Le rang de chaque livre est sa place dans l'éditeur, comme à l'enregistrement.
         entries = ordered.flatMap((book, index) => {
             const full = byId.get(book.id);
-            return full ? [{ book: full, note: input.notes[book.id] ?? null, position: input.customOrder ? index : null }] : [];
+            return full ? [{ book: full, note: input.notes[book.id] ?? null, position: input.customOrder ? index : null, featured: input.featured.has(book.id) }] : [];
         });
     }
     const visible = visibleListEntries(entries);

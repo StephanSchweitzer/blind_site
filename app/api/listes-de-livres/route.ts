@@ -34,9 +34,10 @@ export const POST = withAdmin(async (req, { me }) => {
                 active: active ?? true,
                 addedById: me.id,
                 books: {
-                    create: entries.map(({ bookId, note, position }) => ({
+                    create: entries.map(({ bookId, note, position, featured }) => ({
                         note: note ?? null,
                         position: position ?? null,
+                        featured: featured ?? false,
                         book: { connect: { id: bookId } }
                     }))
                 }

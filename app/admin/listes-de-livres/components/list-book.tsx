@@ -19,19 +19,26 @@ export interface ListBook {
 }
 
 /**
+ * Les livres mis « À la une », par identifiant. À part des livres, comme les
+ * notes : une fiche rechargée après modification ne doit pas les faire
+ * retomber dans leur genre.
+ */
+export type ListFeatured = ReadonlySet<number>;
+
+/**
  * Les livres de la liste par genre, dans l'ordre où le site et le PDF les
  * montreront (lib/books/listGenres.ts). En ordre personnalisé, le rang d'un livre
  * est sa place dans le tableau `books` ; sinon, l'ordre alphabétique.
  */
-export function listBookGroups(books: ListBook[], customOrder: boolean): [string, ListBook[]][] {
-    return groupListByGenre(books.map((book, index) => ({ book, position: customOrder ? index : null }))).map(
-        ([genre, entries]) => [genre, entries.map(({ book }) => book)]
-    );
+export function listBookGroups(books: ListBook[], customOrder: boolean, featured: ListFeatured): [string, ListBook[]][] {
+    return groupListByGenre(
+        books.map((book, index) => ({ book, position: customOrder ? index : null, featured: featured.has(book.id) }))
+    ).map(([genre, entries]) => [genre, entries.map(({ book }) => book)]);
 }
 
 /** Les mêmes livres, à plat, dans cet ordre-là. */
-export const orderedListBooks = (books: ListBook[], customOrder: boolean): ListBook[] =>
-    listBookGroups(books, customOrder).flatMap(([, group]) => group);
+export const orderedListBooks = (books: ListBook[], customOrder: boolean, featured: ListFeatured): ListBook[] =>
+    listBookGroups(books, customOrder, featured).flatMap(([, group]) => group);
 
 /**
  * La note de chaque livre propre à cette liste, par identifiant de livre —

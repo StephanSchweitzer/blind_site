@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useId, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Star } from 'lucide-react';
 import type { PublicBook } from '@/lib/books/publicBook';
 import { sectionSpine } from '@/lib/books/genreFamily';
-import { groupListByGenre } from '@/lib/books/listGenres';
+import { FEATURED_SECTION, groupListByGenre } from '@/lib/books/listGenres';
 
 interface BookListProps {
-    books: { book: PublicBook; note?: string | null; position?: number | null }[];
+    books: { book: PublicBook; note?: string | null; position?: number | null; featured?: boolean | null }[];
     onBookClick: (book: PublicBook) => void;
 }
 
@@ -136,7 +136,12 @@ export const BookList: React.FC<BookListProps> = ({ books, onBookClick }) => {
                             the genre's written name. */}
                         <span aria-hidden="true" className={`block h-7 w-2 shrink-0 rounded-[2px] ${sectionSpine(genreIndex)}`} />
                         {/* tabIndex -1: the genre shortcuts above put focus here. */}
-                        <h3 id={`genre-${genreIndex}`} tabIndex={-1} className="scroll-mt-28 text-xl font-bold text-foreground outline-none">{genre}</h3>
+                        <h3 id={`genre-${genreIndex}`} tabIndex={-1} className="scroll-mt-28 flex items-center gap-2 text-xl font-bold text-foreground outline-none">
+                            {/* Les livres mis en avant : l'étoile n'est qu'un repère pour l'œil,
+                                le nom de la section le dit déjà. */}
+                            {genre === FEATURED_SECTION && <Star aria-hidden="true" className="h-5 w-5 shrink-0 fill-current text-amber-500" />}
+                            {genre}
+                        </h3>
                         <div aria-hidden="true" className="h-0.5 flex-1 bg-border"></div>
                         {/* nowrap: on a phone a long genre name squeezed it onto two lines. */}
                         <span className="shrink-0 whitespace-nowrap text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700/50 px-3 py-1 rounded-full">

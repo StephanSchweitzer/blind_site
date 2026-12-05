@@ -79,7 +79,7 @@ export const PUT = withAdmin(async (req, { params }) => {
             const wanted = new Map(entries.map(entry => [entry.bookId, entry]));
             const current = await tx.coupsDeCoeurBooks.findMany({
                 where: { coupsDeCoeurId: coupId },
-                select: { bookId: true, note: true, position: true }
+                select: { bookId: true, note: true, position: true, featured: true }
             });
             const present = new Map(current.map(row => [row.bookId, row]));
 
@@ -93,24 +93,27 @@ export const PUT = withAdmin(async (req, { params }) => {
             const added = [...wanted.values()].filter(entry => !present.has(entry.bookId));
             if (added.length > 0) {
                 await tx.coupsDeCoeurBooks.createMany({
-                    data: added.map(({ bookId, note, position }) => ({
+                    data: added.map(({ bookId, note, position, featured }) => ({
                         coupsDeCoeurId: coupId,
                         bookId,
                         note: note ?? null,
                         position: position ?? null,
+                        featured: featured ?? false,
                     }))
                 });
             }
 
-            // Notes and ranks: only the rows where one actually changed.
-            // `undefined` (a client that doesn't send it) leaves it as it stands.
-            const changed = [...wanted.values()].flatMap(({ bookId, note, position }) => {
+            // Notes, ranks and « À la une »: only the rows where one actually
+            // changed. `undefined` (a client that doesn't send it) leaves it as
+            // it stands.
+            const changed = [...wanted.values()].flatMap(({ bookId, note, position, featured }) => {
                 const row = present.get(bookId);
                 if (!row) return [];
                 const nextNote = note === undefined ? row.note : note;
                 const nextPosition = position === undefined ? row.position : position;
-                if (nextNote === row.note && nextPosition === row.position) return [];
-                return [{ bookId, note: nextNote, position: nextPosition }];
+                const nextFeatured = featured === undefined ? row.featured : featured;
+                if (nextNote === row.note && nextPosition === row.position && nextFeatured === row.featured) return [];
+                return [{ bookId, note: nextNote, position: nextPosition, featured: nextFeatured }];
             });
             // A changed note is a decision the journal reports (« Notes
             // modifiées », lib/audit/owned-collections.ts), so it goes through
@@ -118,10 +121,10 @@ export const PUT = withAdmin(async (req, { params }) => {
             // raw SQL. Notes are typed by hand, a few per save at most, and
             // the journal folds the events of one save into one row.
             const renoted = changed.filter(row => row.note !== present.get(row.bookId)?.note);
-            for (const { bookId, note, position } of renoted) {
+            for (const { bookId, note, position, featured } of renoted) {
                 await tx.coupsDeCoeurBooks.update({
                     where: { coupsDeCoeurId_bookId: { coupsDeCoeurId: coupId, bookId } },
-                    data: { note, position },
+                    data: { note, position, featured },
                 });
             }
 
@@ -129,16 +132,19 @@ export const PUT = withAdmin(async (req, { params }) => {
             // list of forty books changes forty ranks, each Prisma update on an
             // owned collection costs the audit extension three more reads, and
             // a rank never shows in the journal anyway. Raw SQL is outside the
-            // trail; that is all it loses.
+            // trail; that is all it loses. « À la une » rides along: it is
+            // placement, like the rank — the journal never showed where a
+            // book sat in the list either.
             const reranked = changed.filter(row => row.note === present.get(row.bookId)?.note);
             if (reranked.length > 0) {
                 await tx.$executeRaw`
                     UPDATE "CoupsDeCoeurBooks" AS c
-                    SET "position" = v.position
+                    SET "position" = v.position, "featured" = v.featured
                     FROM UNNEST(
                         ${reranked.map(row => row.bookId)}::int[],
-                        ${reranked.map(row => row.position)}::int[]
-                    ) AS v(book_id, position)
+                        ${reranked.map(row => row.position)}::int[],
+                        ${reranked.map(row => row.featured)}::boolean[]
+                    ) AS v(book_id, position, featured)
                     WHERE c."coupsDeCoeurId" = ${coupId} AND c."bookId" = v.book_id`;
             }
 

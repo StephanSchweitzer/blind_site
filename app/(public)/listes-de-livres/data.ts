@@ -42,6 +42,8 @@ export const getCoupsDeCoeurPage = unstable_cache(
                             note: true,
                             // Le rang choisi dans l'éditeur (lib/books/listGenres.ts).
                             position: true,
+                            // « À la une » : sa section de tête plutôt que son genre.
+                            featured: true,
                             book: {
                                 include: {
                                     genres: { include: { genre: true } },
@@ -64,7 +66,7 @@ export const getCoupsDeCoeurPage = unstable_cache(
 
         return { items, total };
     },
-    ['coups-de-coeur-page-v5'],
+    ['coups-de-coeur-page-v6'],
     { tags: [CACHE_TAGS.coupsDeCoeur], revalidate: 86400 },
 );
 

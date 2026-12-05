@@ -79,6 +79,7 @@ Une fois la liste commencée, le bloc Livres se présente ainsi :
 - (5) La croix au bout d'une ligne retire ce livre.
 - (6) « **Ajouter une note** », sous le titre d'un livre, lui ajoute une précision pour cette liste (voir « Ajouter une note à un livre » plus bas).
 - (7) Une fois la note écrite, elle s'affiche en italique sous le titre, suivie de « **Modifier la note** ».
+- (8) « **Réorganiser** » change l'ordre des genres et des livres, et met un livre à la une (voir plus bas).
 
 ![Liste de Livres - capture 8](/admin/aide/images/liste-de-livres-08.jpg)
 
@@ -86,14 +87,19 @@ Une fois la liste commencée, le bloc Livres se présente ainsi :
 
 Le tableau range les livres comme le site public et la liste imprimée : par genre, chaque genre une seule fois, sous un bandeau à sa couleur. Un livre se range sous le premier de ses genres par ordre alphabétique ; pour le changer de section, modifiez ses genres dans sa fiche (crayon).
 
-Par défaut, les genres sont rangés par ordre alphabétique, et dans chacun les livres par titre. Vous pouvez choisir un autre ordre :
+Par défaut, les genres sont rangés par ordre alphabétique, et dans chacun les livres par titre. Pour choisir un autre ordre, cliquez sur « **Réorganiser** », en haut à droite du bloc Livres. Le tableau laisse la place au plan de la liste : une ligne par genre, chacune repliée, avec son nombre de livres.
 
-- les flèches du bandeau d'un genre le **montent** ou le **descendent**, avec tous ses livres ;
-- les flèches au bout de la ligne d'un livre le déplacent **au sein de son genre**.
+- Les **flèches** au bout de la ligne d'un genre le **montent** ou le **descendent** d'une place : tous ses livres le suivent.
+- Cliquez sur le nom d'un genre pour le **déplier** et voir ses livres ; les flèches au bout de la ligne d'un livre le déplacent **au sein de son genre**. « **Tout déplier** » / « **Tout replier** » ouvre ou referme tous les genres d'un coup.
+- Pour un long déplacement, vous pouvez aussi faire glisser une ligne par sa **poignée** (les six points, à gauche) jusqu'à la place voulue. Au clavier, sélectionnez une poignée avec Tab et déplacez la ligne avec les flèches haut et bas.
 
-Pour réordonner plusieurs genres d'un coup, cliquez sur « **Ordre des genres** », en haut du bloc Livres. Une fenêtre liste les genres : faites glisser chacun par sa poignée (les six points) à la place voulue, puis cliquez sur « **Appliquer** ». Au clavier, sélectionnez une poignée avec Tab et déplacez le genre avec les flèches haut et bas. « Annuler » referme la fenêtre sans rien changer.
+Dès qu'un ordre est choisi, le haut du bloc indique « **Ordre choisi** », et le lien « **Rétablir l'ordre alphabétique** » revient au rangement par défaut. Cliquez sur « **Terminé** » pour retrouver le tableau, rangé dans le nouvel ordre. Un livre ajouté ensuite se place à la fin de son genre (et un genre nouveau, à la fin de la liste) ; déplacez-le s'il le faut. Comme le reste de la liste, l'ordre est enregistré avec « Enregistrer », et le site comme la liste imprimée le suivent.
 
-Dès qu'un ordre est choisi, le haut du bloc Livres indique « **Ordre choisi** », avec le lien « **Rétablir l'ordre alphabétique** » pour revenir au rangement par défaut. Un livre ajouté ensuite se place à la fin de son genre (et un genre nouveau, à la fin de la liste) ; déplacez-le s'il le faut. Comme le reste de la liste, l'ordre est enregistré avec « Enregistrer », et le site comme la liste imprimée le suivent.
+### Mettre un livre à la une
+
+Pour mettre en avant un livre en particulier, sortez-le de son genre : dans « Réorganiser », dépliez son genre et cliquez sur l'**étoile** au bout de sa ligne. Le livre rejoint la section « **À la une** », marquée d'une étoile, qui se place en tête de la liste — sur le site public comme dans la liste imprimée. Vous pouvez y mettre plusieurs livres, et les ranger entre eux avec leurs flèches. La section « À la une » se déplace aussi comme un genre, si vous préférez la placer plus bas.
+
+Pour remettre un livre dans son genre, cliquez de nouveau sur son étoile, devenue jaune : il revient à la fin de son genre (ou à sa place alphabétique si la liste suit l'ordre alphabétique). La une n'est propre qu'à cette liste : le même livre dans une autre liste reste dans son genre.
 
 ### Ajouter une note à un livre
 

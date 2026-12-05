@@ -22,6 +22,8 @@ export interface ListEntry {
      * alphabétique. `undefined` : rang laissé tel quel (client d'avant l'ordre).
      */
     position?: number | null;
+    /** Mis « À la une » (lib/books/listGenres.ts). `undefined` : laissé tel quel (client d'avant la une). */
+    featured?: boolean;
 }
 
 /** Vide ou fait d'espaces : pas de note. */
@@ -39,7 +41,12 @@ export function parseListEntries(body: { books?: unknown; bookIds?: unknown }): 
         const entries = new Map<number, ListEntry>();
         for (const raw of body.books) {
             if (typeof raw !== 'object' || raw === null) return null;
-            const { bookId, note, position } = raw as { bookId?: unknown; note?: unknown; position?: unknown };
+            const { bookId, note, position, featured } = raw as {
+                bookId?: unknown;
+                note?: unknown;
+                position?: unknown;
+                featured?: unknown;
+            };
             const id = Number(bookId);
             if (!Number.isInteger(id)) return null;
             if (note !== undefined && note !== null && typeof note !== 'string') return null;
@@ -48,7 +55,13 @@ export function parseListEntries(body: { books?: unknown; bookIds?: unknown }): 
             if (position !== undefined && position !== null && !(Number.isInteger(position) && (position as number) >= 0)) {
                 return null;
             }
-            entries.set(id, { bookId: id, note: normalized, position: position as number | null | undefined });
+            if (featured !== undefined && typeof featured !== 'boolean') return null;
+            entries.set(id, {
+                bookId: id,
+                note: normalized,
+                position: position as number | null | undefined,
+                featured: featured as boolean | undefined,
+            });
         }
         return [...entries.values()];
     }

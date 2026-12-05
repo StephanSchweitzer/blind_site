@@ -98,6 +98,9 @@ export const AIDE_SYNONYMS: Record<string, string[]> = {
 
     // Les livres et le son.
     ouvrage: ['livre'],
+    // « À la une » : « une » est un mot vide, la section se trouve par son étoile.
+    vedette: ['etoile'],
+    epingler: ['etoile'],
     titre: ['livre'],
     categorie: ['genre'],
     theme: ['genre'],

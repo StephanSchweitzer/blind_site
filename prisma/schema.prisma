@@ -238,6 +238,8 @@ model CoupsDeCoeurBooks {
   note           String?
   /// Rang choisi dans la liste (genres puis livres) ; null partout = ordre alphabétique.
   position       Int?
+  /// « À la une » : le livre quitte son genre pour la section de tête de la liste (lib/books/listGenres.ts).
+  featured       Boolean      @default(false)
   book         Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
   coupsDeCoeur   CoupsDeCoeur @relation(fields: [coupsDeCoeurId], references: [id], onDelete: Cascade)
 

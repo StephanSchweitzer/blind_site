@@ -29,7 +29,7 @@ import { toast } from '@/hooks/use-toast';
 import { extensionForMimeType } from '@/lib/audio-file-extension';
 import { parisDate } from '@/lib/paris-day';
 import BooksSection from './books-section';
-import { ListBook, ListNotes, ListStatusBadge, orderedListBooks } from './list-book';
+import { ListBook, ListFeatured, ListNotes, ListStatusBadge, orderedListBooks } from './list-book';
 import { PdfPreviewHandle, PdfPreviewPane, PdfPreviewStatus } from './pdf-preview-pane';
 
 export interface ListeDeLivresValues {
@@ -41,6 +41,8 @@ export interface ListeDeLivresValues {
     notes: ListNotes;
     /** Genres et livres dans l'ordre choisi (celui de `books`) ; faux : ordre alphabétique. */
     customOrder: boolean;
+    /** Les livres mis « À la une ». */
+    featured: ListFeatured;
 }
 
 export interface ListeDeLivresPayload {
@@ -49,7 +51,7 @@ export interface ListeDeLivresPayload {
     audioPath: string | null;
     active: boolean;
     /** Dans l'ordre affiché ; `position` null partout pour l'ordre alphabétique. */
-    books: { bookId: number; note: string | null; position: number | null }[];
+    books: { bookId: number; note: string | null; position: number | null; featured: boolean }[];
 }
 
 interface ListeDeLivresFormProps {
@@ -110,6 +112,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     const [books, setBooks] = useState<ListBook[]>(initialValues.books);
     const [notes, setNotes] = useState<ListNotes>(initialValues.notes);
     const [customOrder, setCustomOrder] = useState(initialValues.customOrder);
+    const [featured, setFeatured] = useState<ListFeatured>(initialValues.featured);
     // La liste telle qu'enregistrée, à laquelle « Modifications non
     // enregistrées » se compare. Elle avance à chaque enregistrement — on reste
     // sur la page — et à chaque note posée seule (saveNote).
@@ -137,8 +140,8 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     };
     // Tout ce que le PDF imprime : l'aperçu se dit « pas à jour » dès que cela change.
     const previewRevision = useMemo(
-        () => JSON.stringify([title, description, customOrder, orderedListBooks(books, customOrder), notes]),
-        [title, description, customOrder, books, notes]
+        () => JSON.stringify([title, description, customOrder, orderedListBooks(books, customOrder, featured), notes]),
+        [title, description, customOrder, books, notes, featured]
     );
     const previewPane = useRef<PdfPreviewHandle>(null);
     const [previewStatus, setPreviewStatus] = useState<PdfPreviewStatus>({ rendering: true, revision: null });
@@ -156,8 +159,11 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     .sort((a, b) => a[0] - b[0])
             );
         // L'ordre ne compte que s'il est choisi : en alphabétique, il découle des livres.
-        const order = (list: ListBook[], custom: boolean) =>
-            custom ? JSON.stringify(orderedListBooks(list, true).map((book) => book.id)) : 'alphabétique';
+        const order = (list: ListBook[], custom: boolean, une: ListFeatured) =>
+            custom ? JSON.stringify(orderedListBooks(list, true, une).map((book) => book.id)) : 'alphabétique';
+        // La une d'un livre retiré de la liste ne compte pas.
+        const featuredIds = (list: ListBook[], une: ListFeatured) =>
+            JSON.stringify(list.filter((book) => une.has(book.id)).map((book) => book.id).sort((a, b) => a - b));
         return (
             title !== saved.title ||
             description !== saved.description ||
@@ -165,9 +171,10 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             audioPath !== saved.audioPath ||
             tempAudioBlob !== null ||
             entries(books, notes) !== entries(saved.books, saved.notes) ||
-            order(books, customOrder) !== order(saved.books, saved.customOrder)
+            order(books, customOrder, featured) !== order(saved.books, saved.customOrder, saved.featured) ||
+            featuredIds(books, featured) !== featuredIds(saved.books, saved.featured)
         );
-    }, [title, description, active, audioPath, tempAudioBlob, books, notes, customOrder, saved]);
+    }, [title, description, active, audioPath, tempAudioBlob, books, notes, customOrder, featured, saved]);
 
     // Un livre déjà enregistré dans la liste a sa ligne en base : sa note s'y
     // enregistre aussitôt. Un livre ajouté depuis, ou une liste pas encore
@@ -227,7 +234,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
 
             // Dans l'ordre affiché : en ordre choisi, le rang de chaque livre
             // est sa place ici, et celui d'un genre la place de son premier livre.
-            const ordered = orderedListBooks(books, customOrder);
+            const ordered = orderedListBooks(books, customOrder, featured);
             const payload: ListeDeLivresPayload = {
                 title: title.trim(),
                 description: description.trim() || null,
@@ -237,6 +244,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     bookId: book.id,
                     note: notes[book.id] ?? null,
                     position: customOrder ? index : null,
+                    featured: featured.has(book.id),
                 })),
             };
             const created = await onSave(payload);
@@ -262,8 +270,10 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     books.filter((book) => notes[book.id]).map((book) => [book.id, notes[book.id]])
                 ),
                 customOrder,
+                featured: new Set(ordered.filter((book) => featured.has(book.id)).map((book) => book.id)),
             };
             setBooks(ordered);
+            setFeatured(next.featured);
             setTitle(next.title);
             setDescription(next.description);
             setAudioPath(next.audioPath);
@@ -480,7 +490,19 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             </div>
 
             {/* ── livres ──────────────────────────────────────────────── */}
-            <BooksSection books={books} setBooks={setBooks} notes={notes} customOrder={customOrder} setCustomOrder={setCustomOrder} onSaveNote={saveNote} savesNoteNow={savesNoteNow} listId={listId} narrow={previewOpen} />
+            <BooksSection
+                books={books}
+                setBooks={setBooks}
+                notes={notes}
+                customOrder={customOrder}
+                setCustomOrder={setCustomOrder}
+                featured={featured}
+                setFeatured={setFeatured}
+                onSaveNote={saveNote}
+                savesNoteNow={savesNoteNow}
+                listId={listId}
+                narrow={previewOpen}
+            />
 
             {/* ── barre d'enregistrement ──────────────────────────────────
                 Collante : une liste d'une trentaine de livres repousse le
@@ -548,7 +570,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             {previewOpen && (
                 <PdfPreviewPane
                     id={previewId}
-                    input={{ listId, title, description, books, notes, customOrder }}
+                    input={{ listId, title, description, books, notes, customOrder, featured }}
                     revision={previewRevision}
                     onClose={() => togglePreview(false)}
                     onStatus={setPreviewStatus}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookPlus, Check, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Search, Undo2, X } from 'lucide-react';
+import { ArrowUpDown, BookPlus, Check, Loader2, Pencil, Plus, Search, Star, Undo2, X } from 'lucide-react';
 import { useDebounce } from 'use-debounce';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,11 +29,12 @@ import { calendarYear } from '@/lib/calendar-date';
 import { parisDate } from '@/lib/paris-day';
 import { cn } from '@/lib/utils';
 import { ListRef } from './list-membership';
-import { BookBadges, ListBook, ListNotes, listBookGroups, orderedListBooks } from './list-book';
+import { BookBadges, ListBook, ListFeatured, ListNotes, listBookGroups, orderedListBooks } from './list-book';
 import { LIST_BOOK_ROW_ATTR } from './pdf-preview-pane';
 import { sectionSpine } from '@/lib/books/genreFamily';
+import { FEATURED_SECTION, listGenreOf } from '@/lib/books/listGenres';
 import { ListNoteDialog } from './list-note-dialog';
-import { GenreOrderDialog } from './genre-order-dialog';
+import { ListOrderEditor, rang } from './list-order-editor';
 import { RecentBooksControl, RecentBooksDialog, useRecentWindow } from './recent-books-picker';
 
 interface BooksSectionProps {
@@ -43,6 +44,9 @@ interface BooksSectionProps {
     /** Vrai quand genres et livres suivent l'ordre de `books` plutôt que l'alphabet. */
     customOrder: boolean;
     setCustomOrder: (custom: boolean) => void;
+    /** Les livres mis « À la une » : sortis de leur genre, dans une section à part. */
+    featured: ListFeatured;
+    setFeatured: (featured: ListFeatured) => void;
     /** Enregistre aussitôt la note d'un livre déjà enregistré dans la liste, sinon la garde pour « Enregistrer ». */
     onSaveNote: (bookId: number, note: string | null) => Promise<void>;
     savesNoteNow: (bookId: number) => boolean;
@@ -66,7 +70,19 @@ interface BooksSectionProps {
  * ligne est dans la liste ou n'y est pas : on la retire, et les cases ne servent
  * qu'à retirer plusieurs livres d'un coup.
  */
-export default function BooksSection({ books, setBooks, notes, customOrder, setCustomOrder, onSaveNote, savesNoteNow, listId, narrow = false }: BooksSectionProps) {
+export default function BooksSection({
+    books,
+    setBooks,
+    notes,
+    customOrder,
+    setCustomOrder,
+    featured,
+    setFeatured,
+    onSaveNote,
+    savesNoteNow,
+    listId,
+    narrow = false,
+}: BooksSectionProps) {
     const win = useRecentWindow();
     const [isRecentOpen, setIsRecentOpen] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -135,61 +151,96 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
     };
 
     // ── ordre ────────────────────────────────────────────────────────────
-    // Les genres une fois chacun, dans l'ordre du site et du PDF. Déplacer un
-    // genre emporte ses livres ; un livre ne bouge qu'au sein de son genre.
-    const groups = useMemo(() => listBookGroups(books, customOrder), [books, customOrder]);
-    // Après un déplacement, le focus revient sur le bouton utilisé : la ligne a
-    // changé de place dans le DOM, et le focus serait tombé sur la page.
+    // Les sections une fois chacune, dans l'ordre du site et du PDF : « À la
+    // une » s'il y en a, puis les genres. Déplacer une section emporte ses
+    // livres ; un livre ne bouge qu'au sein de sa section — l'étoile seule le
+    // fait passer de son genre à la une, et retour.
+    const groups = useMemo(() => listBookGroups(books, customOrder, featured), [books, customOrder, featured]);
+    // « Réorganiser » : le tableau cède la place au plan de la liste (ListOrderEditor).
+    // Un seul livre n'a rien à ranger : le mode se referme de lui-même.
+    const [orderingWanted, setOrdering] = useState(false);
+    const ordering = orderingWanted && books.length > 1;
+    // Après un déplacement au clavier, le focus revient sur la poignée utilisée :
+    // la ligne a changé de place dans le DOM, et le focus serait tombé sur la page.
     const pendingFocus = useRef<string | null>(null);
     const [moveMessage, setMoveMessage] = useState('');
     useEffect(() => {
         const key = pendingFocus.current;
         if (!key) return;
         pendingFocus.current = null;
-        document.querySelector<HTMLElement>(`[data-move="${key}"]`)?.focus();
+        document.querySelector<HTMLElement>(`[data-order-handle="${CSS.escape(key)}"]`)?.focus();
     });
-    const setFocusKey = (key: string) => {
-        pendingFocus.current = key;
-    };
 
     const applyOrder = (next: [string, ListBook[]][]) => {
         setBooks(next.flatMap(([, group]) => group));
         setCustomOrder(true);
     };
 
-    const moveGenre = (index: number, step: -1 | 1, key: string) => {
+    const reorderSections = (names: string[]) => {
+        const bySection = new Map(groups);
+        applyOrder(names.flatMap((name) => (bySection.has(name) ? [[name, bySection.get(name)!] as [string, ListBook[]]] : [])));
+    };
+
+    const reorderBooks = (section: string, ids: number[]) => {
+        const byId = new Map(books.map((book) => [book.id, book]));
+        applyOrder(groups.map(([name, group]) => [name, name === section ? ids.flatMap((id) => byId.get(id) ?? []) : group]));
+    };
+
+    const moveSection = (name: string, step: -1 | 1, focusKey: string) => {
+        const names = groups.map(([section]) => section);
+        const index = names.indexOf(name);
         const target = index + step;
-        if (target < 0 || target >= groups.length) return;
-        const next = [...groups];
-        [next[index], next[target]] = [next[target], next[index]];
-        applyOrder(next);
-        setFocusKey(key);
-        setMoveMessage(`Genre « ${groups[index][0]} » déplacé vers le ${step < 0 ? 'haut' : 'bas'}.`);
+        if (index < 0 || target < 0 || target >= names.length) return;
+        [names[index], names[target]] = [names[target], names[index]];
+        reorderSections(names);
+        pendingFocus.current = focusKey;
+        setMoveMessage(`« ${name} » : ${rang(target + 1)} sur ${names.length}.`);
     };
 
-    const moveBook = (genreIndex: number, bookIndex: number, step: -1 | 1, key: string) => {
-        const group = groups[genreIndex][1];
-        const target = bookIndex + step;
-        if (target < 0 || target >= group.length) return;
-        const moved = [...group];
-        [moved[bookIndex], moved[target]] = [moved[target], moved[bookIndex]];
-        applyOrder(groups.map((entry, i) => (i === genreIndex ? [entry[0], moved] : entry)));
-        setFocusKey(key);
-        setMoveMessage(`« ${group[bookIndex].title.trim()} » déplacé vers le ${step < 0 ? 'haut' : 'bas'}.`);
+    const moveBook = (section: string, id: number, step: -1 | 1, focusKey: string) => {
+        const group = groups.find(([name]) => name === section)?.[1] ?? [];
+        const ids = group.map((book) => book.id);
+        const index = ids.indexOf(id);
+        const target = index + step;
+        if (index < 0 || target < 0 || target >= ids.length) return;
+        [ids[index], ids[target]] = [ids[target], ids[index]];
+        reorderBooks(section, ids);
+        pendingFocus.current = focusKey;
+        setMoveMessage(`« ${group[index].title.trim()} » : ${rang(target + 1)} sur ${ids.length}.`);
     };
 
-    const [isGenreOrderOpen, setIsGenreOrderOpen] = useState(false);
-    const applyGenreOrder = (order: string[]) => {
-        const byGenre = new Map(groups);
-        applyOrder(order.flatMap((genre) => (byGenre.has(genre) ? [[genre, byGenre.get(genre)!] as [string, ListBook[]]] : [])));
-        setIsGenreOrderOpen(false);
-        setMoveMessage('Ordre des genres modifié.');
+    /**
+     * À la une, ou retour dans son genre. En ordre choisi, le livre arrive à la
+     * fin de la une — créée en tête de liste si c'est la première —, et en
+     * repartant, à la fin de son genre. En ordre alphabétique, la une passe
+     * d'elle-même en tête (lib/books/listGenres.ts) : rien à ranger.
+     */
+    const toggleFeatured = (book: ListBook) => {
+        const title = book.title.trim();
+        const next = new Set(featured);
+        const leaving = next.has(book.id);
+        if (leaving) next.delete(book.id);
+        else next.add(book.id);
+
+        if (customOrder) {
+            const destination = leaving ? listGenreOf(book) : FEATURED_SECTION;
+            const without = groups
+                .map(([name, group]): [string, ListBook[]] => [name, group.filter((other) => other.id !== book.id)])
+                .filter(([, group]) => group.length > 0);
+            const target = without.findIndex(([name]) => name === destination);
+            if (target >= 0) without[target] = [destination, [...without[target][1], book]];
+            else if (leaving) without.push([destination, [book]]);
+            else without.unshift([destination, [book]]);
+            applyOrder(without);
+        }
+        setFeatured(next);
+        setMoveMessage(leaving ? `« ${title} » retiré de la une, de retour dans « ${listGenreOf(book)} ».` : `« ${title} » mis à la une.`);
     };
 
     const resetOrder = () => {
-        setBooks(orderedListBooks(books, false));
+        setBooks(orderedListBooks(books, false, featured));
         setCustomOrder(false);
-        setMoveMessage("Ordre alphabétique rétabli.");
+        setMoveMessage('Ordre alphabétique rétabli.');
     };
 
     const removeBooks = (ids: number[]) => {
@@ -291,45 +342,34 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                                 {books.length}
                             </span>
                         </CardTitle>
-                        {!isEmpty && (
+                        {ordering && (
                             <p className="mt-1 text-sm text-muted-foreground">
-                                {customOrder ? (
-                                    <>
-                                        Ordre choisi ·{' '}
-                                        <button
-                                            type="button"
-                                            className="underline underline-offset-2 hover:text-foreground"
-                                            onClick={resetOrder}
-                                        >
-                                            Rétablir l&apos;ordre alphabétique
-                                        </button>
-                                    </>
-                                ) : (
-                                    'Par genre, puis par titre. Les flèches changent l’ordre.'
-                                )}
-                                {groups.length > 1 && (
-                                    <>
-                                        {' · '}
-                                        <button
-                                            type="button"
-                                            className="underline underline-offset-2 hover:text-foreground"
-                                            onClick={() => setIsGenreOrderOpen(true)}
-                                        >
-                                            Ordre des genres
-                                        </button>
-                                    </>
-                                )}
+                                {customOrder ? 'Ordre choisi' : 'Par genre, puis par titre'}
                             </p>
                         )}
                         {/* Annonce les déplacements au lecteur d'écran. */}
                         <p className="sr-only" aria-live="polite">{moveMessage}</p>
                     </div>
                     {isEmpty && addButtons}
+                    {/* Un seul bouton qui change de nom plutôt que deux échangés : le
+                        focus clavier y reste d'un mode à l'autre. */}
+                    {!isEmpty && books.length > 1 && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={ordering ? 'default' : 'outline'}
+                            className="h-9"
+                            onClick={() => setOrdering(!ordering)}
+                        >
+                            {ordering ? <Check /> : <ArrowUpDown />}
+                            {ordering ? 'Terminé' : 'Réorganiser'}
+                        </Button>
+                    )}
                 </div>
                 {/* Les trois façons d'ajouter un livre sur une même ligne. Tant
                     que la liste est vide, les nouveautés s'affichent en grand
                     plus bas et les deux boutons restent seuls en haut. */}
-                {!isEmpty && (
+                {!isEmpty && !ordering && (
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <RecentBooksControl win={win} onOpen={() => setIsRecentOpen(true)} listId={listId} />
                         {addButtons}
@@ -348,6 +388,18 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                         </div>
                         <RecentBooksControl win={win} onOpen={() => setIsRecentOpen(true)} listId={listId} size="hero" />
                     </div>
+                ) : ordering ? (
+                    <ListOrderEditor
+                        groups={groups}
+                        featured={featured}
+                        customOrder={customOrder}
+                        onReorderSections={reorderSections}
+                        onReorderBooks={reorderBooks}
+                        onMoveSection={moveSection}
+                        onMoveBook={moveBook}
+                        onToggleFeatured={toggleFeatured}
+                        onResetOrder={resetOrder}
+                    />
                 ) : (
                     <>
                         {/* Barre contextuelle : sélection, retrait annulable, avertissement.
@@ -437,36 +489,29 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                                         <TableHead className="text-foreground font-medium">Titre</TableHead>
                                         <TableHead className="hidden text-foreground font-medium md:table-cell">Auteur</TableHead>
                                         <TableHead className={cn("hidden text-foreground font-medium whitespace-nowrap", narrow ? "2xl:table-cell" : "md:table-cell")}>Ajouté au catalogue</TableHead>
-                                        <TableHead className="w-44 pr-4"><span className="sr-only">Actions</span></TableHead>
+                                        <TableHead className="w-24 pr-4"><span className="sr-only">Actions</span></TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {groups.map(([genre, group], genreIndex) => (
                                     <React.Fragment key={genre}>
-                                        {/* Le genre, comme sur le site : sa couleur de dos,
-                                            son nom, et de quoi le déplacer avec ses livres. */}
+                                        {/* Le genre, comme sur le site : sa couleur de dos et
+                                            son nom. Le déplacer se fait dans « Réorganiser ». */}
                                         <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
                                             <TableCell colSpan={5} className="py-2 pl-4 pr-4">
                                                 <div className="flex items-center gap-2">
                                                     <span aria-hidden="true" className={`block h-4 w-1.5 shrink-0 rounded-[1px] ${sectionSpine(genreIndex)}`} />
+                                                    {genre === FEATURED_SECTION && (
+                                                        <Star aria-hidden="true" className="h-4 w-4 shrink-0 fill-current text-amber-500" />
+                                                    )}
                                                     <span className="text-sm font-semibold text-foreground">{genre}</span>
                                                     <span className="text-sm text-muted-foreground">
                                                         {group.length} {group.length === 1 ? 'livre' : 'livres'}
                                                     </span>
-                                                    {groups.length > 1 && (
-                                                        <MoveButtons
-                                                            className="ml-auto"
-                                                            subject={`le genre « ${genre} »`}
-                                                            moveKey={`genre:${genre}`}
-                                                            canUp={genreIndex > 0}
-                                                            canDown={genreIndex < groups.length - 1}
-                                                            onMove={(step, key) => moveGenre(genreIndex, step, key)}
-                                                        />
-                                                    )}
                                                 </div>
                                             </TableCell>
                                         </TableRow>
-                                    {group.map((book, bookIndex) => {
+                                    {group.map((book) => {
                                         const isSelected = selected.has(book.id);
                                         return (
                                             <TableRow
@@ -530,15 +575,6 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                                                 </TableCell>
                                                 <TableCell className="pr-4">
                                                     <div className="flex justify-end gap-1">
-                                                        {group.length > 1 && (
-                                                            <MoveButtons
-                                                                subject={`« ${book.title.trim()} »`}
-                                                                moveKey={`book:${book.id}`}
-                                                                canUp={bookIndex > 0}
-                                                                canDown={bookIndex < group.length - 1}
-                                                                onMove={(step, key) => moveBook(genreIndex, bookIndex, step, key)}
-                                                            />
-                                                        )}
                                                         <Button
                                                             type="button"
                                                             variant="ghost"
@@ -582,14 +618,6 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                     inListIds={inListIds}
                     membership={membership}
                     onAdd={addBooks}
-                />
-            )}
-
-            {isGenreOrderOpen && (
-                <GenreOrderDialog
-                    genres={groups.map(([name, group]) => ({ name, count: group.length }))}
-                    onClose={() => setIsGenreOrderOpen(false)}
-                    onApply={applyGenreOrder}
                 />
             )}
 
@@ -639,61 +667,6 @@ export default function BooksSection({ books, setBooks, notes, customOrder, setC
                 />
             )}
         </Card>
-    );
-}
-
-/**
- * Monter / descendre, pour un genre ou un livre. Au bout de son groupe, la
- * flèche reste focalisable (`aria-disabled`, pas `disabled`) : un livre monté
- * en tête aurait fait tomber le focus sur la page. `data-move` permet de
- * remettre le focus sur le bouton après le déplacement de sa ligne.
- */
-function MoveButtons({
-    subject,
-    moveKey,
-    canUp,
-    canDown,
-    onMove,
-    className,
-}: {
-    /** « le genre « Romans » » ou « « Titre » » — complète le nom du bouton. */
-    subject: string;
-    moveKey: string;
-    canUp: boolean;
-    canDown: boolean;
-    onMove: (step: -1 | 1, key: string) => void;
-    className?: string;
-}) {
-    const arrow = 'h-8 w-8 text-muted-foreground hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent';
-    return (
-        <div className={cn('flex gap-0.5', className)}>
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={arrow}
-                data-move={`${moveKey}:up`}
-                aria-disabled={!canUp || undefined}
-                onClick={() => canUp && onMove(-1, `${moveKey}:up`)}
-                title="Monter"
-                aria-label={`Monter ${subject}`}
-            >
-                <ChevronUp />
-            </Button>
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={arrow}
-                data-move={`${moveKey}:down`}
-                aria-disabled={!canDown || undefined}
-                onClick={() => canDown && onMove(1, `${moveKey}:down`)}
-                title="Descendre"
-                aria-label={`Descendre ${subject}`}
-            >
-                <ChevronDown />
-            </Button>
-        </div>
     );
 }
 

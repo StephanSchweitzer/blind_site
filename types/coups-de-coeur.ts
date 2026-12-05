@@ -11,6 +11,8 @@ export interface CoupDeCoeur {
         note?: string | null;
         /** Rang choisi dans l'éditeur ; null : ordre alphabétique (lib/books/listGenres.ts). */
         position?: number | null;
+        /** Mis « À la une » : rangé en tête plutôt que sous son genre (lib/books/listGenres.ts). */
+        featured?: boolean | null;
     }[];
 }
 

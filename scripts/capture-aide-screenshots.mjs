@@ -775,9 +775,13 @@ const SPECS = [
         // bandeau d'un genre : les repères 4 et 5 visent la première ligne de LIVRE.
         url: '/admin/listes-de-livres/19',
         waitFor: 'form table tbody tr',
-        steps: [{ sleep: 1500 }],
-        clip: 'form > .rounded-lg.border:not(.sticky)',
+        // L'aperçu PDF s'ouvre d'office sur grand écran : fermé, le tableau
+        // reprend toute la largeur. La carte n'est plus enfant direct du
+        // formulaire depuis le volet : on la reconnaît à son tableau.
+        steps: [{ clickSelector: 'button[aria-label="Fermer l\'aperçu PDF"]' }, { sleep: 1500 }],
+        clip: 'form .rounded-lg.border:has(table)',
         annotations: [
+            { n: 8, label: 'Réorganiser', self: true, coin: 'hd' },
             { n: 1, label: 'Voir', self: true, coin: 'hd' },
             { n: 2, label: 'Rechercher un livre', self: true },
             { n: 3, label: 'Créer une fiche', self: true },
