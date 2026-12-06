@@ -73,8 +73,9 @@ const s = StyleSheet.create({
     // nombre de lignes et serrait l'en-tête contre l'encadré. Elle vient après lui :
     // l'encadré ne change jamais, comme le logo, alors que la description présente
     // les livres de cette liste-ci — elle mène aux notices. 4 + 12 sous l'encadré :
-    // le même écart que de l'en-tête à l'encadré.
-    subtitle: { textAlign: 'center', marginTop: 4, lineHeight: LEADING },
+    // le même écart que de l'en-tête à l'encadré. Dessous, 10 + les 18 du titre de
+    // genre : centrés et du même corps, les deux se lisaient d'un seul bloc.
+    subtitle: { textAlign: 'center', marginTop: 4, marginBottom: 10, lineHeight: LEADING },
     notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
 
     genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: 18, marginBottom: 10, lineHeight: LEADING },
@@ -260,12 +261,15 @@ const BookEntry = ({ entry, genre, anchors }: { entry: ListEntry; genre?: string
     );
 };
 
-// Message fixe de l'ECA, repris tel quel de la liste papier : il ne dépend pas de la
-// liste (le champ « description » d'une liste est une note propre à celle-ci).
-const NOTICE = "Chers adhérentes et adhérents,\nN'oubliez pas de consulter également notre nouveau site ECA : https://www.eca-aveugles.fr\nAdressez vos demandes par courrier ou par téléphone (en indiquant votre nom) ou par mail à ecapermanence@gmail.com";
-
 // Fin de liste, coupée en trois lignes comme demandé par l'ECA.
 const CONTACT = "Adressez vos demandes par courrier ou par téléphone\nau 01 88 32 31 47 ou 48 (en indiquant votre nom)\nou par mail à ecapermanence@gmail.com";
+
+// Message fixe de l'ECA, repris de la liste papier : il ne dépend pas de la liste
+// (le champ « description » d'une liste est une note propre à celle-ci). Sa
+// dernière phrase est celle de la fin de liste (décembre 2026) : la version
+// d'origine disait « par téléphone » sans le numéro, qu'il fallait chercher à la
+// dernière page, et laissait l'adresse mail seule sur sa ligne.
+const NOTICE = `Chers adhérentes et adhérents,\nN'oubliez pas de consulter également notre nouveau site ECA : https://www.eca-aveugles.fr\n${CONTACT}`;
 
 export const CoupDeCoeurPDF = ({
     content,
