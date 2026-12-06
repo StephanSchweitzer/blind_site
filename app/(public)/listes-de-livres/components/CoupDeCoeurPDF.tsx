@@ -80,9 +80,8 @@ const s = StyleSheet.create({
 
     genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: 18, marginBottom: 10, lineHeight: LEADING },
 
-    book: { marginBottom: 15 },
-    // L'espace sous une notice coupée, posé sur son dernier texte (voir BookEntry).
-    bookEnd: { marginBottom: 15 },
+    // L'espace sous une notice : une vue à part, jamais une marge basse (voir NoticeGap).
+    noticeGap: { height: 15 },
     // Le titre posé mot à mot dans une rangée qui passe à la ligne (flexWrap), puis
     // l'auteur : l'auteur se range ainsi au bout de la DERNIÈRE ligne du titre,
     // calé à droite, et ne prend une ligne à lui que s'il n'y tient pas. Un titre
@@ -94,12 +93,18 @@ const s = StyleSheet.create({
     // marginLeft auto : l'auteur est poussé au bout de sa ligne, qu'il la partage
     // avec le titre ou non.
     author: { fontWeight: 'bold', marginLeft: 'auto', paddingLeft: 12, textAlign: 'right', lineHeight: LEADING },
+    // Le sous-titre, en romain sur sa ligne, sous le titre : comme dans la fiche du
+    // livre sur le site (BookModal). Imprimé depuis décembre 2026 — « Louisiane,
+    // tome 4 » ou « Journal d'un amour en deuil » disent ce que le titre tait.
+    bookSubtitle: { lineHeight: LEADING, marginTop: -1, marginBottom: 3 },
     // La ligne éditeur / année / pages / durée se lit avant le résumé, sous le
     // titre : on sait de quoi il s'agit (et combien ça dure) avant de lire.
     meta: { fontSize: META, lineHeight: '12pt', marginBottom: 4 },
     bookDesc: { lineHeight: LEADING },
     // La note de la liste, en italique juste après la présentation.
     bookNote: { fontStyle: 'italic', lineHeight: LEADING, marginTop: 2 },
+    // La même, dans le texte d'une présentation coupée (voir BookEntry).
+    bookNoteInline: { fontStyle: 'italic' },
 
     contact: { textAlign: 'center', marginTop: 22, lineHeight: LEADING },
     footer: { position: 'absolute', bottom: 20, left: 0, right: 0 },
@@ -109,10 +114,71 @@ const s = StyleSheet.create({
 // Espace insécable : « 11 h 53 » ou « 381 p. » ne se coupent jamais en fin de ligne.
 const NBSP = ' ';
 
+/**
+ * Le texte saisi au catalogue, remis au propre pour l'impression seulement — la
+ * fiche du livre n'est pas touchée (relu en décembre 2026, sur une liste de 51
+ * titres) :
+ * - les espaces doublées s'élargissaient en trous (« Voici  l'histoire ») ;
+ * - les espaces autour d'un retour à la ligne commençaient la ligne suivante ;
+ * - l'accent grave tapé pour une apostrophe (« d`une ») devient ’ ;
+ * - les guillemets droits, souvent saisis avec une espace dedans (« " Lily " »),
+ *   laissaient un guillemet seul en tête de ligne : voir frenchQuotes.
+ */
+const cleanText = (text: string) =>
+    frenchQuotes(
+        text
+            .trim()
+            .replace(/[ \t]+\n/g, '\n')
+            .replace(/\n[ \t]+/g, '\n')
+            .replace(/[ \t]{2,}/g, ' ')
+            .replace(/(\p{L})`(?=\p{L})/gu, '$1’'),
+    );
+
+const WORDLIKE = /[\p{L}\p{N}«“'’(]/u;
+
+/**
+ * Les guillemets droits en « » à espaces insécables, “ ” pour une citation dans
+ * une citation (« … cette "maison" qu'ils fréquentent… » : alterner bêtement
+ * ouvrait là où il fallait fermer). Chaque guillemet est lu à ses voisins : collé
+ * au mot qui suit, il ouvre ; collé à ce qui précède, il ferme ; entre deux
+ * espaces (« " Lily " »), il ouvre s'il n'y a rien d'ouvert, et ferme sinon. Si
+ * la lecture ne retombe pas juste — une fermeture sans ouverture, une ouverture
+ * jamais fermée —, le texte reste tel qu'il a été saisi : on ne devine pas.
+ */
+const frenchQuotes = (text: string) => {
+    if (!text.includes('"')) return text;
+    let out = '';
+    let depth = 0;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch !== '"') {
+            out += ch;
+            continue;
+        }
+        const before = text[i - 1];
+        const after = text[i + 1];
+        const spaceBefore = before === undefined || /[\s([]/.test(before);
+        const wordAfter = after !== undefined && WORDLIKE.test(after);
+        const opens = spaceBefore && wordAfter ? true : !spaceBefore ? false : depth === 0;
+        if (opens) {
+            out += depth === 0 ? `«${NBSP}` : '“';
+            depth++;
+            while (text[i + 1] === ' ' || text[i + 1] === '\t') i++;
+        } else {
+            if (depth === 0) return text;
+            depth--;
+            out = out.replace(/[ \t]+$/, '') + (depth === 0 ? `${NBSP}»` : '”');
+        }
+    }
+    return depth === 0 ? out : text;
+};
+
 /** « Éditions Hermann, 2011, 381 p., durée d'écoute : 11 h 53 » — vide si rien n'est connu. */
 const formatBookMeta = (book: PublicBook) => {
     const parts: string[] = [];
-    if (book.publisher) parts.push(book.publisher);
+    // Trimmé : « Gallimard , 2026 » quand l'éditeur a été saisi avec une espace finale.
+    const publisher = book.publisher && cleanText(book.publisher);
+    if (publisher) parts.push(publisher);
     // `publishedDate` arrive en chaîne ISO une fois passé par le JSON de l'API.
     if (book.publishedDate) {
         const year = new Date(book.publishedDate).getUTCFullYear();
@@ -129,9 +195,10 @@ const formatBookMeta = (book: PublicBook) => {
 
 // Pas de guillemets autour des présentations pour l'instant. Beaucoup de celles
 // saisies sur le site portent déjà les leurs : on les retire quand elles ouvrent
-// ET ferment la présentation, pour que toutes s'impriment pareil.
+// ET ferment la présentation, pour que toutes s'impriment pareil — les droits aussi,
+// passés en « » par cleanText.
 const unquoted = (description: string) => {
-    const text = description.trim();
+    const text = cleanText(description);
     return /^«/.test(text) && /»$/.test(text)
         ? text.replace(/^(?:«\s*)+/, '').replace(/(?:\s*»)+$/, '')
         : text;
@@ -146,8 +213,8 @@ type ListEntry = CoupDeCoeur['books'][number];
  * quelques lignes.
  *
  * Coupée, la notice est posée à plat dans la page — la tête (titre de genre,
- * titre, auteur, ligne éditeur) insécable, puis la présentation et la note en
- * textes libres — et non dans une vue : react-pdf ne respecte minPresenceAhead
+ * titre, auteur, sous-titre, ligne éditeur) insécable, puis la présentation,
+ * note comprise, en texte libre — et non dans une vue : react-pdf ne respecte minPresenceAhead
  * que sur un enfant direct de la page (sur le premier enfant d'une vue, il juge
  * qu'un saut « n'améliore rien », essayé). La tête exige ainsi deux lignes de
  * présentation sous elle, sinon elle passe à la page suivante : un titre ne
@@ -179,7 +246,7 @@ const bindPunctuation = (text: string) =>
  * ordinaires : une espace insécable (saisie, ou posée par bindPunctuation) lie
  * ses deux mots.
  */
-const titleWords = (title: string) => bindPunctuation(title.trim()).split(/[ \t\r\n]+/);
+const titleWords = (title: string) => bindPunctuation(cleanText(title)).split(/[ \t\r\n]+/);
 
 /**
  * Destination nommée d'une notice, pour l'aperçu de l'éditeur
@@ -199,10 +266,14 @@ const GenreTitle = ({ genre }: { genre: string }) => (
     <Text style={s.genreTitle} hyphenationCallback={noHyphenation}>{genre}</Text>
 );
 
-/** Titre, auteur et ligne éditeur / pages / durée. */
+// Sans la ponctuation laissée en fin de saisie (« Hors série, »).
+const cleanSubtitle = (subtitle: string | null) => subtitle && cleanText(subtitle).replace(/[\s,;:]+$/, '');
+
+/** Titre, auteur, sous-titre et ligne éditeur / pages / durée. */
 const BookHead = ({ book }: { book: ListEntry['book'] }) => {
     const meta = formatBookMeta(book);
     const words = titleWords(book.title);
+    const subtitle = cleanSubtitle(book.subtitle);
     return (
         <>
             <View style={s.bookHead}>
@@ -215,12 +286,22 @@ const BookHead = ({ book }: { book: ListEntry['book'] }) => {
                         {word}
                     </Text>
                 ))}
-                <Text style={s.author} hyphenationCallback={noHyphenation}>{book.author}</Text>
+                <Text style={s.author} hyphenationCallback={noHyphenation}>{bindPunctuation(cleanText(book.author))}</Text>
             </View>
+            {subtitle && <Text style={s.bookSubtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(subtitle)}</Text>}
             {meta && <Text style={s.meta} hyphenationCallback={noHyphenation}>{meta}</Text>}
         </>
     );
 };
+
+/**
+ * L'espace qui suit une notice. react-pdf compte la marge basse d'un élément
+ * dans la place qu'il lui faut : une présentation qui tenait juste en bas de
+ * page, mais pas sa marge, partait entière à la page suivante — et laissait sa
+ * tête seule en bas de page (« Mémé Anna », décembre 2026, à 3 pt du bas). Une
+ * vue à part, elle, déborde sans rien emporter.
+ */
+const NoticeGap = () => <View style={s.noticeGap} />;
 
 /**
  * Une notice, précédée du titre de son genre si c'est la première : le titre de
@@ -231,32 +312,39 @@ const BookEntry = ({ entry, genre, anchors }: { entry: ListEntry; genre?: string
     const { book, note } = entry;
     const id = anchors ? bookAnchorId(book.id) : undefined;
     const description = book.description && bindPunctuation(unquoted(book.description));
-    const noteText = note && bindPunctuation(note);
+    const noteText = note && bindPunctuation(cleanText(note));
 
     if (!splitsAcrossPages(entry)) {
         return (
-            <View style={s.book} wrap={false} id={id}>
-                {genre && <GenreTitle genre={genre} />}
-                <BookHead book={book} />
-                {description && <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{description}</Text>}
-                {noteText && <Text style={s.bookNote} hyphenationCallback={noHyphenation}>{noteText}</Text>}
-            </View>
+            <>
+                <View wrap={false} id={id}>
+                    {genre && <GenreTitle genre={genre} />}
+                    <BookHead book={book} />
+                    {description && <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{description}</Text>}
+                    {noteText && <Text style={s.bookNote} hyphenationCallback={noHyphenation}>{noteText}</Text>}
+                </View>
+                <NoticeGap />
+            </>
         );
     }
 
-    // À plat dans la page, pas dans une vue : voir splitsAcrossPages.
+    // À plat dans la page, pas dans une vue : voir splitsAcrossPages. La note est
+    // la dernière ligne de la présentation, pas un texte à elle : séparée, elle
+    // passait seule en tête de la page suivante quand la présentation finissait
+    // en bas de page ; dedans, la fin de texte minimale (widows) compte ses
+    // lignes et une de présentation, pour qu'elle n'en parte jamais seule.
+    const widows = noteText ? noteText.split('\n').length + 1 : 2;
     return (
         <>
             <View wrap={false} minPresenceAhead={HEAD_MIN_PRESENCE_AHEAD} id={id}>
                 {genre && <GenreTitle genre={genre} />}
                 <BookHead book={book} />
             </View>
-            <Text style={noteText ? s.bookDesc : [s.bookDesc, s.bookEnd]} hyphenationCallback={noHyphenation}>
+            <Text style={s.bookDesc} widows={Math.max(2, widows)} hyphenationCallback={noHyphenation}>
                 {description}
+                {noteText && <Text style={s.bookNoteInline}>{`\n${noteText}`}</Text>}
             </Text>
-            {noteText && (
-                <Text style={[s.bookNote, s.bookEnd]} hyphenationCallback={noHyphenation}>{noteText}</Text>
-            )}
+            <NoticeGap />
         </>
     );
 };
@@ -304,7 +392,7 @@ export const CoupDeCoeurPDF = ({
 
                 <Text style={s.notice} hyphenationCallback={noHyphenation}>{bindPunctuation(NOTICE)}</Text>
 
-                {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cdc.description)}</Text>}
+                {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cleanText(cdc.description))}</Text>}
 
                 {groupListByGenre(cdc.books).flatMap(([genre, entries]) =>
                     entries.map((entry, i) => (
