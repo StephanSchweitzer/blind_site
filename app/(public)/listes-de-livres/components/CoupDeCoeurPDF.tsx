@@ -64,12 +64,18 @@ const LOGO_RATIO = 750 / 381;
 const s = StyleSheet.create({
     page: { paddingTop: 52, paddingBottom: 56, paddingHorizontal: 60, fontFamily: SERIF, fontSize: BODY, color: '#000000' },
 
-    header: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
+    header: { flexDirection: 'row', alignItems: 'center' },
     logo: { width: LOGO_WIDTH, height: LOGO_WIDTH / LOGO_RATIO },
     headerText: { flex: 1, paddingLeft: 14, paddingRight: LOGO_WIDTH, alignItems: 'center' },
     title: { fontWeight: 'bold', fontSize: TITLE, textAlign: 'center', lineHeight: '19pt' },
-    subtitle: { textAlign: 'center', marginTop: 3, lineHeight: LEADING },
-    notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
+    // La description sous l'encadré, sur toute la largeur du texte (décembre 2026).
+    // Posée à côté du titre, entre le logo et la marge (~280 pt), elle doublait son
+    // nombre de lignes et serrait l'en-tête contre l'encadré. Elle vient après lui :
+    // l'encadré ne change jamais, comme le logo, alors que la description présente
+    // les livres de cette liste-ci — elle mène aux notices. 4 + 12 sous l'encadré :
+    // le même écart que de l'en-tête à l'encadré.
+    subtitle: { textAlign: 'center', marginTop: 4, lineHeight: LEADING },
+    notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
 
     genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: 18, marginBottom: 10, lineHeight: LEADING },
 
@@ -289,11 +295,12 @@ export const CoupDeCoeurPDF = ({
                     <Image src={logoSrc} style={s.logo} />
                     <View style={s.headerText}>
                         <Text style={s.title} hyphenationCallback={noHyphenation}>{bindPunctuation(cdc.title)}</Text>
-                        {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cdc.description)}</Text>}
                     </View>
                 </View>
 
                 <Text style={s.notice} hyphenationCallback={noHyphenation}>{bindPunctuation(NOTICE)}</Text>
+
+                {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cdc.description)}</Text>}
 
                 {groupListByGenre(cdc.books).flatMap(([genre, entries]) =>
                     entries.map((entry, i) => (
