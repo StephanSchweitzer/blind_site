@@ -7,9 +7,9 @@
  */
 
 /**
- * Une note s'imprime sous la présentation du livre, dans une notice que le PDF
- * garde d'un seul tenant (KEEP_TOGETHER_MAX_CHARS dans CoupDeCoeurPDF) : c'est
- * une précision, pas une seconde présentation.
+ * Une note s'imprime sous la présentation du livre, dans la même notice du PDF
+ * (BookEntry dans CoupDeCoeurPDF) : c'est une précision, pas une seconde
+ * présentation.
  */
 export const LIST_NOTE_MAX_LENGTH = 500;
 

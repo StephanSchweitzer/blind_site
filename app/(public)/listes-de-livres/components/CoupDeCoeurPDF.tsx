@@ -74,6 +74,8 @@ const s = StyleSheet.create({
     genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: 18, marginBottom: 10, lineHeight: LEADING },
 
     book: { marginBottom: 15 },
+    // L'espace sous une notice coupée, posé sur son dernier texte (voir BookEntry).
+    bookEnd: { marginBottom: 15 },
     // Le titre posé mot à mot dans une rangée qui passe à la ligne (flexWrap), puis
     // l'auteur : l'auteur se range ainsi au bout de la DERNIÈRE ligne du titre,
     // calé à droite, et ne prend une ligne à lui que s'il n'y tient pas. Un titre
@@ -130,14 +132,28 @@ const unquoted = (description: string) => {
 
 type ListEntry = CoupDeCoeur['books'][number];
 
-// wrap={false} : une notice ne se coupe pas entre deux pages, donc son titre ne
-// reste jamais seul en bas de page (minPresenceAhead, essayé, n'est pas respecté
-// sur une vue imbriquée). Sauf une présentation démesurée (une collection qui
-// énumère ses quarante volumes) : une vue insécable plus haute que la page ne
-// peut pas être posée, react-pdf la laisse déborder et laisse un trou avant elle.
-const KEEP_TOGETHER_MAX_CHARS = 1500;
-const keepsTogether = ({ book, note }: ListEntry) =>
-    (book.description?.length ?? 0) + (note?.length ?? 0) <= KEEP_TOGETHER_MAX_CHARS;
+/**
+ * Une présentation longue continue sur la page suivante plutôt que d'emporter
+ * toute sa notice et de laisser un blanc en bas de page (demandé en décembre
+ * 2026). Une notice courte reste d'un seul tenant : la couper ne gagnerait que
+ * quelques lignes.
+ *
+ * Coupée, la notice est posée à plat dans la page — la tête (titre de genre,
+ * titre, auteur, ligne éditeur) insécable, puis la présentation et la note en
+ * textes libres — et non dans une vue : react-pdf ne respecte minPresenceAhead
+ * que sur un enfant direct de la page (sur le premier enfant d'une vue, il juge
+ * qu'un saut « n'améliore rien », essayé). La tête exige ainsi deux lignes de
+ * présentation sous elle, sinon elle passe à la page suivante : un titre ne
+ * reste jamais seul en bas de page. La présentation se coupe avec au moins deux
+ * lignes de chaque côté (orphans / widows, 2 par défaut) ; d'où le seuil, plus
+ * de quatre lignes (~95 signes chacune), pour qu'elle ait toujours de quoi se
+ * couper — une présentation de trois lignes passerait entière à la page
+ * suivante et laisserait la tête seule.
+ */
+const SPLIT_MIN_CHARS = 400;
+const splitsAcrossPages = ({ book }: ListEntry) => (book.description?.length ?? 0) >= SPLIT_MIN_CHARS;
+// Deux lignes de présentation (LEADING), plus une marge d'arrondi.
+const HEAD_MIN_PRESENCE_AHEAD = 30;
 
 /**
  * La ponctuation haute (« ? », « ! », « : », « ; ») et le guillemet fermant ne
@@ -164,20 +180,24 @@ const titleWords = (title: string) => bindPunctuation(title.trim()).split(/[ \t\
  * la page et la hauteur où chaque livre commence. Invisible, et posée
  * seulement à sa demande (`anchors`) : l'impression et le site n'en ont pas.
  *
- * Le premier livre d'un genre la porte sur la vue qui le lie à son titre de
- * genre, pas sur sa notice : react-pdf note la hauteur d'une vue imbriquée par
- * rapport à sa vue parente, et toutes ces notices tombaient à la même hauteur
- * (celle du titre), quelle que soit leur place sur la page — l'aperçu remontait
+ * Toujours sur une vue posée directement dans la page (celle qui porte aussi le
+ * titre de genre du premier livre) : react-pdf note la hauteur d'une vue
+ * imbriquée par rapport à sa vue parente, et des notices tombaient toutes à la
+ * même hauteur, quelle que soit leur place sur la page — l'aperçu remontait
  * d'un coup puis redescendait en passant d'un genre au suivant.
  */
 export const bookAnchorId = (bookId: number) => `livre-${bookId}`;
 
-const BookEntry = ({ entry, anchors }: { entry: ListEntry; anchors: boolean }) => {
-    const { book, note } = entry;
+const GenreTitle = ({ genre }: { genre: string }) => (
+    <Text style={s.genreTitle} hyphenationCallback={noHyphenation}>{genre}</Text>
+);
+
+/** Titre, auteur et ligne éditeur / pages / durée. */
+const BookHead = ({ book }: { book: ListEntry['book'] }) => {
     const meta = formatBookMeta(book);
     const words = titleWords(book.title);
     return (
-        <View style={s.book} wrap={!keepsTogether(entry)} id={anchors ? bookAnchorId(book.id) : undefined}>
+        <>
             <View style={s.bookHead}>
                 {words.map((word, i) => (
                     <Text
@@ -191,13 +211,46 @@ const BookEntry = ({ entry, anchors }: { entry: ListEntry; anchors: boolean }) =
                 <Text style={s.author} hyphenationCallback={noHyphenation}>{book.author}</Text>
             </View>
             {meta && <Text style={s.meta} hyphenationCallback={noHyphenation}>{meta}</Text>}
-            {book.description && (
-                <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{bindPunctuation(unquoted(book.description))}</Text>
+        </>
+    );
+};
+
+/**
+ * Une notice, précédée du titre de son genre si c'est la première : le titre de
+ * genre ne se sépare jamais du premier livre. D'un seul tenant, ou coupée entre
+ * deux pages si sa présentation est longue (splitsAcrossPages).
+ */
+const BookEntry = ({ entry, genre, anchors }: { entry: ListEntry; genre?: string; anchors: boolean }) => {
+    const { book, note } = entry;
+    const id = anchors ? bookAnchorId(book.id) : undefined;
+    const description = book.description && bindPunctuation(unquoted(book.description));
+    const noteText = note && bindPunctuation(note);
+
+    if (!splitsAcrossPages(entry)) {
+        return (
+            <View style={s.book} wrap={false} id={id}>
+                {genre && <GenreTitle genre={genre} />}
+                <BookHead book={book} />
+                {description && <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{description}</Text>}
+                {noteText && <Text style={s.bookNote} hyphenationCallback={noHyphenation}>{noteText}</Text>}
+            </View>
+        );
+    }
+
+    // À plat dans la page, pas dans une vue : voir splitsAcrossPages.
+    return (
+        <>
+            <View wrap={false} minPresenceAhead={HEAD_MIN_PRESENCE_AHEAD} id={id}>
+                {genre && <GenreTitle genre={genre} />}
+                <BookHead book={book} />
+            </View>
+            <Text style={noteText ? s.bookDesc : [s.bookDesc, s.bookEnd]} hyphenationCallback={noHyphenation}>
+                {description}
+            </Text>
+            {noteText && (
+                <Text style={[s.bookNote, s.bookEnd]} hyphenationCallback={noHyphenation}>{noteText}</Text>
             )}
-            {note && (
-                <Text style={s.bookNote} hyphenationCallback={noHyphenation}>{bindPunctuation(note)}</Text>
-            )}
-        </View>
+        </>
     );
 };
 
@@ -242,19 +295,11 @@ export const CoupDeCoeurPDF = ({
 
                 <Text style={s.notice} hyphenationCallback={noHyphenation}>{bindPunctuation(NOTICE)}</Text>
 
-                {groupListByGenre(cdc.books).flatMap(([genre, [firstEntry, ...rest]]) => [
-                    // Le titre de section et sa première notice sont inséparables : s'ils
-                    // ne tiennent pas, les deux passent à la page suivante.
-                    <View
-                        key={`genre-${genre}`}
-                        wrap={!keepsTogether(firstEntry)}
-                        id={anchors ? bookAnchorId(firstEntry.book.id) : undefined}
-                    >
-                        <Text style={s.genreTitle} minPresenceAhead={60} hyphenationCallback={noHyphenation}>{genre}</Text>
-                        <BookEntry entry={firstEntry} anchors={false} />
-                    </View>,
-                    ...rest.map(entry => <BookEntry key={entry.book.id} entry={entry} anchors={anchors} />),
-                ])}
+                {groupListByGenre(cdc.books).flatMap(([genre, entries]) =>
+                    entries.map((entry, i) => (
+                        <BookEntry key={entry.book.id} entry={entry} genre={i === 0 ? genre : undefined} anchors={anchors} />
+                    )),
+                )}
 
                 <Text style={s.contact} hyphenationCallback={noHyphenation}>
                     {CONTACT}
