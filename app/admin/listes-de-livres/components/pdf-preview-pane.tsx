@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -188,26 +188,12 @@ function editorPosition(): EditorPosition | null {
     return { kind: 'after' };
 }
 
-/** Ce que l'éditeur sait de l'aperçu : s'il se dessine, et la version qu'il montre. */
-export interface PdfPreviewStatus {
-    rendering: boolean;
-    /** `revision` de la version affichée ; null avant le premier rendu. */
-    revision: string | null;
-}
-
-/** Pour le bouton de la barre d'enregistrement, qui actualise aussi l'aperçu. */
-export interface PdfPreviewHandle {
-    refresh: () => void;
-}
-
 interface PdfPreviewPaneProps {
     id: string;
     input: PdfPreviewInput;
     /** Change à chaque modification de ce que le PDF montre. */
     revision: string;
     onClose: () => void;
-    onStatus?: (status: PdfPreviewStatus) => void;
-    ref?: React.Ref<PdfPreviewHandle>;
 }
 
 /**
@@ -218,7 +204,7 @@ interface PdfPreviewPaneProps {
  * défilement de l'éditeur, livre par livre ; le faire défiler à la main le
  * détache jusqu'au prochain défilement de l'éditeur.
  */
-export function PdfPreviewPane({ id, input, revision, onClose, onStatus, ref }: PdfPreviewPaneProps) {
+export function PdfPreviewPane({ id, input, revision, onClose }: PdfPreviewPaneProps) {
     const [preview, setPreview] = useState<RenderedPreview | null>(null);
     const [renderedRevision, setRenderedRevision] = useState<string | null>(null);
     const [isRendering, setIsRendering] = useState(true);
@@ -228,12 +214,10 @@ export function PdfPreviewPane({ id, input, revision, onClose, onStatus, ref }: 
     const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
     const detached = useRef(false);
     // Le dernier état de l'éditeur, lu au moment d'actualiser.
-    const latest = useRef({ input, revision, onStatus });
+    const latest = useRef({ input, revision });
     useLayoutEffect(() => {
-        latest.current = { input, revision, onStatus };
+        latest.current = { input, revision };
     });
-    // La version affichée, pour la redire à l'éditeur quand un rendu échoue.
-    const shownRevision = useRef<string | null>(null);
 
     // Le rendu en cours : abandonné si le volet se ferme avant la fin.
     const current = useRef<RenderToken | null>(null);
@@ -253,22 +237,18 @@ export function PdfPreviewPane({ id, input, revision, onClose, onStatus, ref }: 
                 setRenderedRevision(snapshotRevision);
                 setError(null);
                 setIsRendering(false);
-                shownRevision.current = snapshotRevision;
-                latest.current.onStatus?.({ rendering: false, revision: snapshotRevision });
             },
             (err: unknown) => {
                 if (token.cancelled) return;
                 console.error("Échec de l'aperçu PDF de la liste :", err);
                 setError(err instanceof Error ? err.message : "L'aperçu n'a pas pu être généré.");
                 setIsRendering(false);
-                latest.current.onStatus?.({ rendering: false, revision: shownRevision.current });
             },
         );
     }, []);
 
     // Premier rendu à l'ouverture du volet.
     useEffect(() => {
-        latest.current.onStatus?.({ rendering: true, revision: null });
         void run();
         return () => {
             if (current.current) current.current.cancelled = true;
@@ -278,10 +258,8 @@ export function PdfPreviewPane({ id, input, revision, onClose, onStatus, ref }: 
     const refresh = useCallback(() => {
         if (isRendering) return;
         setIsRendering(true);
-        latest.current.onStatus?.({ rendering: true, revision: shownRevision.current });
         void run();
     }, [isRendering, run]);
-    useImperativeHandle(ref, () => ({ refresh }), [refresh]);
 
     /** Position d'un livre dans le volet, en pixels depuis le haut du document. */
     const offsetOf = useCallback(

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, AudioLines, FileText, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
@@ -31,7 +31,7 @@ import { extensionForMimeType } from '@/lib/audio-file-extension';
 import { parisDate } from '@/lib/paris-day';
 import BooksSection from './books-section';
 import { ListBook, ListFeatured, ListNotes, ListStatusBadge, orderedListBooks } from './list-book';
-import { PdfPreviewHandle, PdfPreviewPane, PdfPreviewStatus } from './pdf-preview-pane';
+import { PdfPreviewPane } from './pdf-preview-pane';
 
 export interface ListeDeLivresValues {
     title: string;
@@ -149,12 +149,6 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
         () => JSON.stringify([title, description, customOrder, orderedListBooks(books, customOrder, featured), notes]),
         [title, description, customOrder, books, notes, featured]
     );
-    const previewPane = useRef<PdfPreviewHandle>(null);
-    const [previewStatus, setPreviewStatus] = useState<PdfPreviewStatus>({ rendering: true, revision: null });
-    // Le bouton de la barre le redit aussi : un rappel de plus, à portée sur
-    // toute la liste, qu'un « Actualiser » montrera les dernières modifications.
-    const previewStale =
-        previewOpen && !previewStatus.rendering && previewStatus.revision !== null && previewStatus.revision !== previewRevision;
 
     const isDirty = useMemo(() => {
         // Les livres et leur note : la note d'un livre retiré de la liste ne compte pas.
@@ -342,6 +336,28 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     </div>
                     {!isNew && (
                         <div className="flex items-center gap-2">
+                            {/* Le PDF tel qu'il s'imprimerait, modifications non enregistrées
+                                comprises : c'est ce que reçoivent les auditeurs, et ses sauts
+                                de page ne se voient nulle part ailleurs. À côté de « Imprimer »
+                                plutôt que dans la barre d'enregistrement : là, entre « Fermer »
+                                et « Enregistrer », il passait pour une façon de plus de
+                                quitter l'éditeur ; ici son voisin dit de quel PDF il s'agit.
+                                Ouvert, le volet porte lui-même « Actualiser », son point
+                                orange et sa croix, et suit la liste : on ne revient en haut
+                                que pour l'ouvrir. */}
+                            {wide && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    aria-expanded={previewOpen}
+                                    aria-controls={previewOpen ? previewId : undefined}
+                                    onClick={() => togglePreview(!previewOpen)}
+                                    className={`flex items-center gap-2 border-border text-foreground hover:bg-muted ${previewOpen ? 'bg-muted' : 'bg-card'}`}
+                                >
+                                    <FileText className="h-4 w-4" />
+                                    Aperçu PDF
+                                </Button>
+                            )}
                             <CoupDeCoeurPDFButton coupDeCoeurId={listId} unsaved={isDirty} />
                             <Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                                 <PopoverTrigger asChild>
@@ -517,8 +533,6 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     input={{ listId, title, description, books, notes, customOrder, featured }}
                     revision={previewRevision}
                     onClose={() => togglePreview(false)}
-                    onStatus={setPreviewStatus}
-                    ref={previewPane}
                 />
             )}
             </div>
@@ -554,34 +568,6 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     )}
                 </div>
                 <div className="ml-auto flex gap-2">
-                    {/* Le PDF tel qu'il s'imprimerait, modifications non enregistrées
-                        comprises : c'est ce que reçoivent les auditeurs, et ses sauts de
-                        page ne se voient nulle part ailleurs. Dans la barre collante
-                        plutôt qu'en haut de la page : il reste à portée sur une longue
-                        liste, comme « Enregistrer ». */}
-                    {/* Aperçu en retard sur l'éditeur : le même bouton l'actualise, avec
-                        le point orange du volet (la croix du volet le ferme toujours).
-                        Un seul bouton plutôt que deux échangés : le focus clavier y
-                        reste, et le volet reste annoncé ouvert. */}
-                    {!isNew && wide && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            aria-expanded={previewOpen}
-                            aria-controls={previewOpen ? previewId : undefined}
-                            onClick={() => (previewStale ? previewPane.current?.refresh() : togglePreview(!previewOpen))}
-                            className={previewOpen && !previewStale ? 'bg-muted' : undefined}
-                        >
-                            {previewStale ? (
-                                <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
-                            ) : previewOpen && previewStatus.rendering ? (
-                                <Loader2 className="animate-spin" />
-                            ) : (
-                                <FileText />
-                            )}
-                            {previewStale ? "Actualiser l'aperçu" : 'Aperçu PDF'}
-                        </Button>
-                    )}
                     <Button type="button" variant="outline" onClick={leave} disabled={isSaving || isDeleting}>
                         {/* Rien à annuler une fois tout enregistré : le bouton ne fait plus que sortir. */}
                         {isDirty || isNew ? 'Annuler' : 'Fermer'}
