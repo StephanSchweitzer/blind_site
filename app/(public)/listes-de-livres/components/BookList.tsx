@@ -151,14 +151,21 @@ export const BookList: React.FC<BookListProps> = ({ books, onBookClick }) => {
                     {/* Each entry was a `div` with an onClick: the only way to open a
                         book's details on this page was a mouse click. The title is now
                         a real button, and the card keeps its click target on top. */}
-                    <ul className="space-y-3 list-none p-0">
+                    {/* Two columns from md, as the site's other grids of text cards
+                        (contact, nous-rejoindre). When the cards were stacked on every
+                        screen, each <li> was held to 75ch by the public text rule
+                        (app/globals.css): on a desktop the cards stopped about two
+                        thirds of the way across while the genre rule above ran to the
+                        edge. One of two columns is narrower than that cap, and the
+                        excerpt inside keeps a readable line. */}
+                    <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 list-none p-0">
                         {books.map(({ book, note }, index) => (
                             <li key={book.id}>
                             <article
                                 style={{ animationDelay: `${(genreIndex * 100) + (index * 50)}ms` }}
                                 // A 2 px lift on hover, as in the catalogue: this opens.
                                 // The spine repeats the section's.
-                                className="group relative cursor-pointer overflow-hidden rounded-xl border border-border bg-card py-4 pl-6 pr-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-within:border-primary"
+                                className="group relative h-full cursor-pointer overflow-hidden rounded-xl border border-border bg-card py-4 pl-6 pr-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-within:border-primary"
                                 onClick={() => onBookClick(book)}
                             >
                                 <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${sectionSpine(genreIndex)}`} />
