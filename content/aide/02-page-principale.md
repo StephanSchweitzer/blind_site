@@ -83,6 +83,8 @@ Cliquez sur une ligne pour ouvrir la liste correspondante, déjà filtrée sur c
 
 Sous « En ce moment », la partie « **Post-its** » réunit les notes de l'équipe : ce qu'il faut garder en tête et qu'aucune page ne dit — « studio fermé jeudi », « rappeler l'imprimeur lundi ». Tous les permanents voient les mêmes post-its. On les retrouve aussi sur la page Post-its, par la carte « Post-its » de la section Gestion ou par le menu Gestion.
 
+Pour masquer les post-its du tableau de bord, cliquez sur le titre « **Post-its** » ou sur la flèche à côté ; cliquez de nouveau pour les afficher. Masqués, le titre indique combien il y en a (« Post-its · 3 »). Si vous les laissez masqués, ils le seront encore à votre prochaine visite, sur le même ordinateur.
+
 Pour en écrire un, cliquez sur « **Ajouter un post-it** ». Seul le texte est obligatoire (1 000 caractères au plus). Deux champs facultatifs le complètent :
 
 - **Rappel le** : ce jour-là, le post-it passe en tête du tableau, sa date en bleu. Avant, il reste à sa place, la date affichée en petit.

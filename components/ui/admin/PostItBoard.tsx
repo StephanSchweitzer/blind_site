@@ -67,6 +67,7 @@ export function PostItBoard({
     page = 1,
     limit = 25,
     headingLevel = 'h3',
+    onTotalChange,
 }: {
     initialItems: PostItItem[];
     initialTotal: number;
@@ -76,6 +77,8 @@ export function PostItBoard({
     limit?: number;
     /** Le niveau des titres (cachés) des cartes, sous celui de la section. */
     headingLevel?: 'h2' | 'h3';
+    /** Le nombre après chaque rechargement — le titre replié du tableau de bord l’affiche. */
+    onTotalChange?: (total: number) => void;
 }) {
     const [items, setItems] = useState(initialItems);
     const [total, setTotal] = useState(initialTotal);
@@ -97,7 +100,8 @@ export function PostItBoard({
         const data = await res.json();
         setItems(data.items);
         setTotal(data.total);
-    }, [mode, page, limit]);
+        onTotalChange?.(data.total);
+    }, [mode, page, limit, onTotalChange]);
 
     const run = useCallback(async (id: number, what: string, action: () => Promise<unknown>) => {
         setBusyId(id);

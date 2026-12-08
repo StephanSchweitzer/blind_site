@@ -20,8 +20,7 @@ import { lateBillsWhere } from '@/lib/billing';
 import { getOpenAssignmentsWithUploadedAudio } from '@/lib/assignments/audioDeposee';
 import { parisDate } from '@/lib/paris-day';
 import { listOpenPostIts } from '@/lib/post-its/postIts';
-import { PostItBoard } from '@/admin/PostItBoard';
-import { AideLink } from '@/components/ui/admin/AideLink';
+import { DashboardPostIts } from '@/components/ui/admin/DashboardPostIts';
 
 /**
  * One line of the « À traiter » band for one stage of the délais (lib/orders/delais.ts):
@@ -256,14 +255,9 @@ export default async function Dashboard() {
 
             {/* Les post-its de l'équipe, juste sous ce qui attend : ce qu'aucune
                 page ne dit (« studio fermé jeudi »). Ouverts seulement — les
-                terminés ont leur onglet sur /admin/post-its. */}
-            <section className="mb-10" aria-labelledby="dashboard-post-its">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-1">
-                    <h2 id="dashboard-post-its" className="text-lg font-semibold text-foreground">Post-its</h2>
-                    <AideLink section="page-principale" anchor="post-its" />
-                </div>
-                <PostItBoard initialItems={postIts.items} initialTotal={postIts.total} mode="dashboard" />
-            </section>
+                terminés ont leur onglet sur /admin/post-its. La flèche du titre
+                les masque ou les affiche (components/ui/admin/DashboardPostIts.tsx). */}
+            <DashboardPostIts initialItems={postIts.items} initialTotal={postIts.total} />
 
             <section className="mb-10" aria-labelledby="dashboard-livres">
                 <h2 id="dashboard-livres" className="text-lg font-semibold text-foreground mb-4 px-1">Livres</h2>
