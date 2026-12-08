@@ -133,8 +133,10 @@ export function isSecretField(field: string): boolean {
  * `searchKey` too: a trigger rewrites it from the name columns on every write
  * (see User.searchKey), so it only ever repeats, folded, a change the diff
  * already shows.
+ *
+ * `updatedById` (BookListLayout) only ever repeats the event's own actor.
  */
-const NOISE_FIELDS = new Set(['updatedAt', 'lastUpdated', 'lastSeenAt', 'audioCheckedAt', 'searchKey']);
+const NOISE_FIELDS = new Set(['updatedAt', 'lastUpdated', 'lastSeenAt', 'audioCheckedAt', 'searchKey', 'updatedById']);
 
 export function isNoiseField(field: string): boolean {
     return NOISE_FIELDS.has(field);

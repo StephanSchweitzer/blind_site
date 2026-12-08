@@ -4,11 +4,13 @@ import React, { useId, useState } from 'react';
 import { ChevronDown, Star } from 'lucide-react';
 import type { PublicBook } from '@/lib/books/publicBook';
 import { sectionSpine } from '@/lib/books/genreFamily';
-import { FEATURED_SECTION, groupListByGenre } from '@/lib/books/listGenres';
+import { FEATURED_SECTION, groupListByGenre, sectionTitle } from '@/lib/books/listGenres';
 
 interface BookListProps {
     books: { book: PublicBook; note?: string | null; position?: number | null; featured?: boolean | null }[];
     onBookClick: (book: PublicBook) => void;
+    /** Le titre que la liste donne à sa section « À la une », s'il y en a un. */
+    featuredTitle?: string | null;
 }
 
 // Simple truncated description
@@ -104,7 +106,7 @@ const GenreShortcuts: React.FC<{ genres: [string, number][] }> = ({ genres }) =>
     );
 };
 
-export const BookList: React.FC<BookListProps> = ({ books, onBookClick }) => {
+export const BookList: React.FC<BookListProps> = ({ books, onBookClick, featuredTitle }) => {
     if (!books || books.length === 0) {
         return (
             <div className="text-center py-8 px-4 rounded-xl bg-gray-100/50 dark:bg-gray-700/30 border border-gray-300 dark:border-gray-600/30">
@@ -122,7 +124,7 @@ export const BookList: React.FC<BookListProps> = ({ books, onBookClick }) => {
             {/* Shortcuts to each genre: a list of thirty books is otherwise read,
                 or tabbed through, from the top to reach the one genre wanted. */}
             {groups.length >= GENRE_SHORTCUTS_FROM && (
-                <GenreShortcuts genres={groups.map(([genre, entries]) => [genre, entries.length])} />
+                <GenreShortcuts genres={groups.map(([genre, entries]) => [sectionTitle(genre, featuredTitle), entries.length])} />
             )}
             {groups.map(([genre, books], genreIndex) => (
                 <section
@@ -140,7 +142,7 @@ export const BookList: React.FC<BookListProps> = ({ books, onBookClick }) => {
                             {/* Les livres mis en avant : l'étoile n'est qu'un repère pour l'œil,
                                 le nom de la section le dit déjà. */}
                             {genre === FEATURED_SECTION && <Star aria-hidden="true" className="h-5 w-5 shrink-0 fill-current text-amber-500" />}
-                            {genre}
+                            {sectionTitle(genre, featuredTitle)}
                         </h3>
                         <div aria-hidden="true" className="h-0.5 flex-1 bg-border"></div>
                         {/* nowrap: on a phone a long genre name squeezed it onto two lines. */}

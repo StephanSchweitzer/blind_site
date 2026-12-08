@@ -5,6 +5,8 @@ export interface CoupDeCoeur {
     title: string;
     description: string | null;
     audioPath: string | null;
+    /** Le titre de sa section « À la une », s'il en a choisi un (lib/books/listGenres.ts, sectionTitle). */
+    featuredTitle?: string | null;
     books: {
         book: PublicBook;
         /** Note propre à ce livre dans cette liste, affichée après sa présentation. */

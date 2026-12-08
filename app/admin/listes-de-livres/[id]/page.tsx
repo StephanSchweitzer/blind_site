@@ -13,6 +13,7 @@ interface LoadedList {
     description: string | null;
     audioPath: string | null;
     active: boolean;
+    featuredTitle: string | null;
     createdAt: string;
     books: { book: ListBook; note: string | null; position: number | null; featured: boolean }[];
 }
@@ -49,6 +50,7 @@ export default function ModifierListeDeLivresPage() {
                         ),
                         customOrder: !isAlphabeticalOrder(data.books),
                         featured: new Set(data.books.filter((entry) => entry.featured).map((entry) => entry.book.id)),
+                        featuredTitle: data.featuredTitle ?? '',
                     },
                 });
             })

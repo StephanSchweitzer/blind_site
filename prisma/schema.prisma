@@ -226,6 +226,8 @@ model CoupsDeCoeur {
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   active      Boolean             @default(true)
+  /// Le titre de la section « À la une » pour cette liste (« En hommage à… ») ; null = « À la une ».
+  featuredTitle String?
   addedById   Int
   addedBy     User                @relation(fields: [addedById], references: [id])
   books       CoupsDeCoeurBooks[]
@@ -264,6 +266,14 @@ model BookListLayout {
   spaceBetweenBooks Int      @default(15)
   /// Entre deux genres : « none » (rien) ou « rule » (trait court centré).
   genreSeparator    String   @default("none")
+  /// Le message de l'encadré, en tête de liste ; null = celui d'origine (lib/books/listLayout.ts).
+  noticeText        String?
+  /// « Adressez vos demandes… » : repris à la fin de l'encadré et en fin de liste ; null = celui d'origine.
+  contactText       String?
+  /// Qui a enregistré la mise en page en dernier : elle vaut pour toutes les listes, et le
+  /// journal ne garde que 14 jours. Un id sans relation, lu à part par la route : une relation
+  /// réalignerait tout le modèle User pour un seul nom affiché.
+  updatedById       Int?
   updatedAt         DateTime @updatedAt
 }
 

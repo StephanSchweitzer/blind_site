@@ -2,7 +2,8 @@ import React, { useId, useState } from 'react';
 import { DragControls, Reorder, useDragControls } from 'framer-motion';
 import { ChevronDown, ChevronRight, ChevronUp, GripVertical, Star } from 'lucide-react';
 import { sectionSpine } from '@/lib/books/genreFamily';
-import { FEATURED_SECTION } from '@/lib/books/listGenres';
+import { Input } from '@/components/ui/input';
+import { FEATURED_SECTION, FEATURED_TITLE_MAX, sectionTitle } from '@/lib/books/listGenres';
 import { cn } from '@/lib/utils';
 import { ListBook, ListFeatured } from './list-book';
 import { LIST_BOOK_ROW_ATTR } from './pdf-preview-pane';
@@ -18,6 +19,9 @@ interface ListOrderEditorProps {
     /** Les sections dans l'ordre du site : « À la une » s'il y en a, puis les genres. */
     groups: [string, ListBook[]][];
     featured: ListFeatured;
+    /** Le titre de la section « À la une » pour cette liste ; vide : « À la une ». */
+    featuredTitle: string;
+    onFeaturedTitleChange: (title: string) => void;
     customOrder: boolean;
     onReorderSections: (names: string[]) => void;
     onReorderBooks: (section: string, ids: number[]) => void;
@@ -51,6 +55,8 @@ interface ListOrderEditorProps {
 export function ListOrderEditor({
     groups,
     featured,
+    featuredTitle,
+    onFeaturedTitleChange,
     customOrder,
     onReorderSections,
     onReorderBooks,
@@ -117,6 +123,8 @@ export function ListOrderEditor({
                         expanded={expanded.has(name)}
                         onToggle={() => toggle(name)}
                         featured={featured}
+                        featuredTitle={featuredTitle}
+                        onFeaturedTitleChange={onFeaturedTitleChange}
                         onReorderBooks={(ids) => onReorderBooks(name, ids)}
                         onMoveSection={(step, focusKey) => onMoveSection(name, step, focusKey)}
                         onMoveBook={(id, step, focusKey) => onMoveBook(name, id, step, focusKey)}
@@ -136,6 +144,8 @@ function SectionItem({
     expanded,
     onToggle,
     featured,
+    featuredTitle,
+    onFeaturedTitleChange,
     onReorderBooks,
     onMoveSection,
     onMoveBook,
@@ -148,6 +158,8 @@ function SectionItem({
     expanded: boolean;
     onToggle: () => void;
     featured: ListFeatured;
+    featuredTitle: string;
+    onFeaturedTitleChange: (title: string) => void;
     onReorderBooks: (ids: number[]) => void;
     onMoveSection: (step: -1 | 1, focusKey: string) => void;
     onMoveBook: (id: number, step: -1 | 1, focusKey: string) => void;
@@ -155,7 +167,10 @@ function SectionItem({
 }) {
     const controls = useDragControls();
     const listId = useId();
+    const titleId = useId();
     const isFeatured = name === FEATURED_SECTION;
+    // Le nom affiché ; la section reste FEATURED_SECTION pour le rangement.
+    const shown = sectionTitle(name, featuredTitle);
 
     return (
         <Reorder.Item
@@ -176,7 +191,7 @@ function SectionItem({
                 <Handle
                     controls={controls}
                     handleKey={sectionHandleKey(name)}
-                    label={`Déplacer la section « ${name} », ${rang(index + 1)} sur ${sectionCount}`}
+                    label={`Déplacer la section « ${shown} », ${rang(index + 1)} sur ${sectionCount}`}
                     enabled={sectionCount > 1}
                     onMove={onMoveSection}
                 />
@@ -193,7 +208,7 @@ function SectionItem({
                     />
                     <span aria-hidden="true" className={`block h-4 w-1.5 shrink-0 rounded-[1px] ${sectionSpine(index)}`} />
                     {isFeatured && <Star aria-hidden="true" className="h-4 w-4 shrink-0 fill-current text-amber-500" />}
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{shown}</span>
                     <span className="shrink-0 text-sm text-muted-foreground">
                         {books.length} {books.length === 1 ? 'livre' : 'livres'}
                     </span>
@@ -201,7 +216,7 @@ function SectionItem({
                 {sectionCount > 1 && (
                     <MoveArrows
                         handleKey={sectionHandleKey(name)}
-                        subject={`la section « ${name} »`}
+                        subject={`la section « ${shown} »`}
                         canUp={index > 0}
                         canDown={index < sectionCount - 1}
                         onMove={onMoveSection}
@@ -212,6 +227,26 @@ function SectionItem({
                 {sectionCount > 1 && <span aria-hidden="true" className="block w-11 shrink-0" />}
             </div>
 
+            {/* Son titre, propre à la liste (« En hommage à… ») : sur le site et dans
+                le PDF, la section porte ce nom ; vide, « À la une ». Ici plutôt que
+                dans les informations de la liste : il n'a de sens qu'avec des
+                livres à la une, et se relit à côté d'eux. */}
+            {expanded && isFeatured && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border px-4 py-2.5">
+                    <label htmlFor={titleId} className="text-sm font-medium text-foreground">
+                        Titre de la section
+                    </label>
+                    <Input
+                        id={titleId}
+                        value={featuredTitle}
+                        onChange={(event) => onFeaturedTitleChange(event.target.value)}
+                        maxLength={FEATURED_TITLE_MAX}
+                        placeholder={FEATURED_SECTION}
+                        className="min-w-0 flex-1 bg-field border-border text-foreground placeholder:text-muted-foreground"
+                    />
+                </div>
+            )}
+
             {expanded && (
                 <Reorder.Group
                     as="ol"
@@ -220,7 +255,7 @@ function SectionItem({
                     values={books.map((book) => book.id)}
                     onReorder={onReorderBooks}
                     className="border-t border-border py-1"
-                    aria-label={`Livres de « ${name} »`}
+                    aria-label={`Livres de « ${shown} »`}
                 >
                     {books.map((book, bookIndex) => (
                         <BookItem

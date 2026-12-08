@@ -19,7 +19,8 @@
 
 export type GenreSeparator = 'none' | 'rule';
 
-export interface ListLayout {
+/** Les réglages à menu : chacun n'accepte que ses valeurs proposées (LIST_LAYOUT_OPTIONS). */
+export interface ListLayoutSettings {
     /** Corps du texte, en points. */
     bodySize: number;
     /** Interligne, en centièmes du corps. */
@@ -33,6 +34,30 @@ export interface ListLayout {
     genreSeparator: GenreSeparator;
 }
 
+/**
+ * Les deux textes fixes de la liste imprimée, réglés avec la mise en page
+ * (décembre 2026) : un numéro de téléphone qui change ne passe plus par le code.
+ * Communs à toutes les listes, comme le reste — c'est le message de l'ECA, pas
+ * celui d'une liste (celui-là, c'est la description).
+ */
+export interface ListLayout extends ListLayoutSettings {
+    /** Le message de l'encadré, en tête de liste ; vide, l'encadré ne garde que contactText. */
+    noticeText: string;
+    /** « Adressez vos demandes… » : la fin de l'encadré, et la fin de la liste. Jamais vide. */
+    contactText: string;
+}
+
+/**
+ * Le message repris de la liste papier. Sa suite dans l'encadré est
+ * ORIGINAL_CONTACT_TEXT (décembre 2026) : la version d'origine disait « par
+ * téléphone » sans le numéro, qu'il fallait chercher à la dernière page.
+ */
+export const ORIGINAL_NOTICE_TEXT = "Chers adhérentes et adhérents,\nN'oubliez pas de consulter également notre nouveau site ECA : https://www.eca-aveugles.fr";
+
+/** La fin de liste, coupée en trois lignes comme demandé par l'ECA. */
+export const ORIGINAL_CONTACT_TEXT =
+    'Adressez vos demandes par courrier ou par téléphone\nau 01 88 32 31 47 ou 48 (en indiquant votre nom)\nou par mail à ecapermanence@gmail.com';
+
 /** La présentation de décembre 2026, celle d'avant les réglages. */
 export const DEFAULT_LIST_LAYOUT: ListLayout = {
     bodySize: 11,
@@ -41,7 +66,31 @@ export const DEFAULT_LIST_LAYOUT: ListLayout = {
     spaceAfterGenre: 10,
     spaceBetweenBooks: 15,
     genreSeparator: 'none',
+    noticeText: ORIGINAL_NOTICE_TEXT,
+    contactText: ORIGINAL_CONTACT_TEXT,
 };
+
+export type ListLayoutText = 'noticeText' | 'contactText';
+
+export const LIST_LAYOUT_TEXT_FIELDS: ListLayoutText[] = ['noticeText', 'contactText'];
+
+/** Assez pour quelques lignes ; un encadré plus long repousserait les livres d'une page. */
+export const LIST_LAYOUT_TEXT_MAX: Record<ListLayoutText, number> = { noticeText: 400, contactText: 300 };
+
+/**
+ * Un texte fixe tel qu'il s'enregistre et s'imprime : fins de ligne unifiées,
+ * espaces de bord de ligne retirées, au plus une ligne vide de suite. Pas pendant
+ * la frappe (on ne pourrait plus taper d'espace en fin de ligne) : à la
+ * comparaison et à l'enregistrement.
+ */
+export const normalizeLayoutText = (text: string) =>
+    text
+        .replace(/\r\n?/g, '\n')
+        .split('\n')
+        .map((line) => line.trim())
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
 
 interface LayoutOption<T> {
     value: T;
@@ -66,18 +115,27 @@ export const LIST_LAYOUT_OPTIONS = {
         { value: 'none', label: 'Aucun' },
         { value: 'rule', label: 'Un trait court' },
     ],
-} satisfies { [K in keyof ListLayout]: LayoutOption<ListLayout[K]>[] };
+} satisfies { [K in keyof ListLayoutSettings]: LayoutOption<ListLayoutSettings[K]>[] };
 
-export const LIST_LAYOUT_FIELDS = Object.keys(DEFAULT_LIST_LAYOUT) as (keyof ListLayout)[];
+export const LIST_LAYOUT_FIELDS = Object.keys(LIST_LAYOUT_OPTIONS) as (keyof ListLayoutSettings)[];
 
 /** Ce que lit le menu d'un réglage : sa valeur, « (d'origine) » pour celle d'avant les réglages. */
-export function layoutOptionLabel<K extends keyof ListLayout>(field: K, option: LayoutOption<ListLayout[K]>): string {
+export function layoutOptionLabel<K extends keyof ListLayoutSettings>(field: K, option: LayoutOption<ListLayoutSettings[K]>): string {
     return option.value === DEFAULT_LIST_LAYOUT[field] ? `${option.label} (d'origine)` : option.label;
 }
 
+/** Ce qui empêche d'enregistrer un texte fixe, en mots ; null s'il convient. */
+export function layoutTextProblem(field: ListLayoutText, text: string): string | null {
+    const clean = normalizeLayoutText(text);
+    if (field === 'contactText' && !clean) return 'Ce texte ne peut pas rester vide.';
+    if (clean.length > LIST_LAYOUT_TEXT_MAX[field]) return `${LIST_LAYOUT_TEXT_MAX[field]} caractères au plus.`;
+    return null;
+}
+
 /**
- * Le corps d'un enregistrement, réduit aux réglages connus. Null si une valeur
- * manque ou sort des valeurs proposées : on ne devine pas.
+ * Le corps d'un enregistrement, réduit aux réglages connus, ses textes remis au
+ * propre. Null si une valeur manque ou sort des valeurs proposées, ou si un
+ * texte ne convient pas : on ne devine pas.
  */
 export function parseListLayout(input: unknown): ListLayout | null {
     if (typeof input !== 'object' || input === null) return null;
@@ -87,6 +145,11 @@ export function parseListLayout(input: unknown): ListLayout | null {
         const allowed = (LIST_LAYOUT_OPTIONS[field] as LayoutOption<unknown>[]).map((option) => option.value);
         if (!allowed.includes(body[field])) return null;
         out[field] = body[field];
+    }
+    for (const field of LIST_LAYOUT_TEXT_FIELDS) {
+        const text = body[field];
+        if (typeof text !== 'string' || layoutTextProblem(field, text)) return null;
+        out[field] = normalizeLayoutText(text);
     }
     return out as ListLayout;
 }
@@ -102,10 +165,21 @@ export function toListLayout(row: Partial<Record<keyof ListLayout, unknown>> | n
         const allowed = (LIST_LAYOUT_OPTIONS[field] as LayoutOption<unknown>[]).map((option) => option.value);
         if (allowed.includes(row[field])) out[field] = row[field];
     }
+    // En base, null veut dire « le texte d'origine » ; un contact vide aussi.
+    for (const field of LIST_LAYOUT_TEXT_FIELDS) {
+        const text = row[field];
+        if (typeof text === 'string' && (text || field === 'noticeText')) out[field] = text;
+    }
     return out as ListLayout;
 }
 
-export const sameListLayout = (a: ListLayout, b: ListLayout) => LIST_LAYOUT_FIELDS.every((field) => a[field] === b[field]);
+/** Ce que la base garde d'un texte fixe : null tant qu'il est celui d'origine. */
+export const storedLayoutText = (field: ListLayoutText, text: string): string | null =>
+    text === DEFAULT_LIST_LAYOUT[field] ? null : text;
+
+export const sameListLayout = (a: ListLayout, b: ListLayout) =>
+    LIST_LAYOUT_FIELDS.every((field) => a[field] === b[field]) &&
+    LIST_LAYOUT_TEXT_FIELDS.every((field) => normalizeLayoutText(a[field]) === normalizeLayoutText(b[field]));
 
 /** L'interligne en points, arrondi au demi-point (11 pt × 1,32 → 14,5 pt, la valeur d'origine). */
 export const layoutLeading = (layout: ListLayout, size = layout.bodySize) => Math.round(((size * layout.lineSpacing) / 100) * 2) / 2;

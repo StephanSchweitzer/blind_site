@@ -33,6 +33,8 @@ export const getCoupsDeCoeurPage = unstable_cache(
                     title: true,
                     description: true,
                     audioPath: true,
+                    // Le titre choisi pour la section « À la une » (lib/books/listGenres.ts).
+                    featuredTitle: true,
                     books: {
                         // Nested relation filter: the global soft-delete extension
                         // (lib/prisma.ts) only patches direct `book.*` calls, so
@@ -67,7 +69,7 @@ export const getCoupsDeCoeurPage = unstable_cache(
 
         return { items, total };
     },
-    ['coups-de-coeur-page-v6'],
+    ['coups-de-coeur-page-v7'],
     { tags: [CACHE_TAGS.coupsDeCoeur], revalidate: 86400 },
 );
 
@@ -97,6 +99,6 @@ export const getActiveListTitles = unstable_cache(
  */
 export const getListLayout = unstable_cache(
     async () => toListLayout(await prisma.bookListLayout.findUnique({ where: { id: 1 } })),
-    ['list-layout-v1'],
+    ['list-layout-v2'],
     { tags: [CACHE_TAGS.coupsDeCoeur], revalidate: 86400 },
 );

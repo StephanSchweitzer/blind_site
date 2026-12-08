@@ -25,6 +25,22 @@ const NO_GENRE = 'Sans genre';
 /** La section des livres mis en avant, sur le site, dans le PDF et dans l'éditeur. */
 export const FEATURED_SECTION = 'À la une';
 
+/** Le plus long titre qu'une liste peut donner à sa section « À la une ». */
+export const FEATURED_TITLE_MAX = 80;
+
+/**
+ * Le nom d'une section tel qu'il s'affiche : une liste peut renommer sa section
+ * « À la une » (CoupsDeCoeur.featuredTitle — « En hommage à… », octobre 2026).
+ * Seul l'affichage change : la section reste FEATURED_SECTION pour le
+ * rangement, l'étoile et l'éditeur, quel que soit son titre.
+ */
+export const sectionTitle = (section: string, featuredTitle?: string | null): string =>
+    section === FEATURED_SECTION ? featuredTitle?.trim() || FEATURED_SECTION : section;
+
+/** Le titre reçu par les routes de la liste : ses espaces retirées, borné ; vide ou absent, null (« À la une »). */
+export const parseFeaturedTitle = (value: unknown): string | null =>
+    typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, FEATURED_TITLE_MAX) || null : null;
+
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
 interface GenreLike {

@@ -2,7 +2,7 @@
 import { Document, Page, View, Text, Image, StyleSheet, Font } from '@react-pdf/renderer';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import type { PublicBook } from '@/lib/books/publicBook';
-import { groupListByGenre } from '@/lib/books/listGenres';
+import { groupListByGenre, sectionTitle } from '@/lib/books/listGenres';
 import { DEFAULT_LIST_LAYOUT, layoutLeading, type ListLayout } from '@/lib/books/listLayout';
 
 /**
@@ -401,15 +401,15 @@ const BookEntry = ({ entry, genre, firstGenre = false, anchors, p }: { entry: Li
     );
 };
 
-// Fin de liste, coupée en trois lignes comme demandé par l'ECA.
-const CONTACT = "Adressez vos demandes par courrier ou par téléphone\nau 01 88 32 31 47 ou 48 (en indiquant votre nom)\nou par mail à ecapermanence@gmail.com";
-
-// Message fixe de l'ECA, repris de la liste papier : il ne dépend pas de la liste
-// (le champ « description » d'une liste est une note propre à celle-ci). Sa
-// dernière phrase est celle de la fin de liste (décembre 2026) : la version
-// d'origine disait « par téléphone » sans le numéro, qu'il fallait chercher à la
-// dernière page, et laissait l'adresse mail seule sur sa ligne.
-const NOTICE = `Chers adhérentes et adhérents,\nN'oubliez pas de consulter également notre nouveau site ECA : https://www.eca-aveugles.fr\n${CONTACT}`;
+/**
+ * L'encadré : le message de l'ECA, puis la fin de liste (« Adressez vos
+ * demandes… »), pour qu'on ait le numéro sans chercher la dernière page. Les
+ * deux textes viennent de la mise en page commune (lib/books/listLayout.ts),
+ * réglée par les permanents ; un message vidé laisse le seul contact. Ni l'un ni
+ * l'autre ne dépend de la liste : sa note à elle, c'est la description.
+ */
+const noticeText = (layout: ListLayout) =>
+    [layout.noticeText, layout.contactText].map((text) => cleanText(text)).filter(Boolean).join('\n');
 
 export const CoupDeCoeurPDF = ({
     content,
@@ -447,19 +447,26 @@ export const CoupDeCoeurPDF = ({
                     </View>
                 </View>
 
-                <Text style={s.notice} hyphenationCallback={noHyphenation}>{bindPunctuation(NOTICE)}</Text>
+                <Text style={s.notice} hyphenationCallback={noHyphenation}>{bindPunctuation(noticeText(layout))}</Text>
 
                 {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cleanText(cdc.description))}</Text>}
                 {cdc.description && <View style={s.subtitleRule} />}
 
                 {groupListByGenre(cdc.books).flatMap(([genre, entries], g) =>
                     entries.map((entry, i) => (
-                        <BookEntry key={entry.book.id} entry={entry} genre={i === 0 ? genre : undefined} firstGenre={g === 0} anchors={anchors} p={p} />
+                        <BookEntry
+                            key={entry.book.id}
+                            entry={entry}
+                            genre={i === 0 ? sectionTitle(genre, cdc.featuredTitle) : undefined}
+                            firstGenre={g === 0}
+                            anchors={anchors}
+                            p={p}
+                        />
                     )),
                 )}
 
                 <Text style={s.contact} hyphenationCallback={noHyphenation}>
-                    {CONTACT}
+                    {bindPunctuation(cleanText(layout.contactText))}
                 </Text>
 
             </Page>

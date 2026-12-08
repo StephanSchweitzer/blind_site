@@ -32,7 +32,7 @@ import { ListRef } from './list-membership';
 import { BookBadges, ListBook, ListFeatured, ListNotes, listBookGroups, orderedListBooks } from './list-book';
 import { LIST_BOOK_ROW_ATTR } from './pdf-preview-pane';
 import { sectionSpine } from '@/lib/books/genreFamily';
-import { FEATURED_SECTION, listGenreOf } from '@/lib/books/listGenres';
+import { FEATURED_SECTION, FEATURED_TITLE_MAX, listGenreOf, sectionTitle } from '@/lib/books/listGenres';
 import { ListNoteDialog } from './list-note-dialog';
 import { ListOrderEditor, rang } from './list-order-editor';
 import { RecentBooksControl, RecentBooksDialog, useRecentWindow } from './recent-books-picker';
@@ -47,6 +47,9 @@ interface BooksSectionProps {
     /** Les livres mis « À la une » : sortis de leur genre, dans une section à part. */
     featured: ListFeatured;
     setFeatured: (featured: ListFeatured) => void;
+    /** Le titre de cette section pour la liste ; vide : « À la une ». Réglé dans « Réorganiser ». */
+    featuredTitle: string;
+    setFeaturedTitle: (title: string) => void;
     /** Enregistre aussitôt la note d'un livre déjà enregistré dans la liste, sinon la garde pour « Enregistrer ». */
     onSaveNote: (bookId: number, note: string | null) => Promise<void>;
     savesNoteNow: (bookId: number) => boolean;
@@ -78,6 +81,8 @@ export default function BooksSection({
     setCustomOrder,
     featured,
     setFeatured,
+    featuredTitle,
+    setFeaturedTitle,
     onSaveNote,
     savesNoteNow,
     listId,
@@ -392,6 +397,8 @@ export default function BooksSection({
                     <ListOrderEditor
                         groups={groups}
                         featured={featured}
+                        featuredTitle={featuredTitle}
+                        onFeaturedTitleChange={setFeaturedTitle}
                         customOrder={customOrder}
                         onReorderSections={reorderSections}
                         onReorderBooks={reorderBooks}
@@ -504,10 +511,20 @@ export default function BooksSection({
                                                     {genre === FEATURED_SECTION && (
                                                         <Star aria-hidden="true" className="h-4 w-4 shrink-0 fill-current text-amber-500" />
                                                     )}
-                                                    <span className="text-sm font-semibold text-foreground">{genre}</span>
-                                                    <span className="text-sm text-muted-foreground">
-                                                        {group.length} {group.length === 1 ? 'livre' : 'livres'}
-                                                    </span>
+                                                    {genre === FEATURED_SECTION ? (
+                                                        <FeaturedSectionTitle
+                                                            title={featuredTitle}
+                                                            count={group.length}
+                                                            onRename={setFeaturedTitle}
+                                                        />
+                                                    ) : (
+                                                        <>
+                                                            <span className="text-sm font-semibold text-foreground">{genre}</span>
+                                                            <span className="text-sm text-muted-foreground">
+                                                                {group.length} {group.length === 1 ? 'livre' : 'livres'}
+                                                            </span>
+                                                        </>
+                                                    )}
                                                 </div>
                                             </TableCell>
                                         </TableRow>
@@ -681,6 +698,89 @@ interface SearchBooksDialogProps {
  * Recherche dans tout le catalogue, disponible ou non. Reste ouverte après un
  * ajout : on cherche rarement un seul livre.
  */
+/**
+ * Le bandeau de la section « À la une » dans le tableau : son titre, et
+ * « Renommer la section » au bout, petit et gris comme « Ajouter une note ».
+ * Le champ « Titre de la section » de « Réorganiser » ne se trouvait qu'une
+ * fois un livre mis à la une et le mode changé ; ici on renomme la section
+ * là où on la voit. Le titre suit le reste de la liste : il part avec
+ * « Enregistrer ».
+ *
+ * Entrée valide, Échap annule — sans laisser Entrée envoyer le formulaire de
+ * la liste, qui l'enregistrerait d'un coup.
+ */
+function FeaturedSectionTitle({ title, count, onRename }: { title: string; count: number; onRename: (title: string) => void }) {
+    const [editing, setEditing] = useState(false);
+    const [value, setValue] = useState(title);
+    const linkRef = useRef<HTMLButtonElement>(null);
+    // Le focus revient au lien une fois le champ refermé, pas au début de la page.
+    const refocus = useRef(false);
+    useEffect(() => {
+        if (!editing && refocus.current) {
+            refocus.current = false;
+            linkRef.current?.focus();
+        }
+    }, [editing]);
+
+    const close = (keep: boolean) => {
+        if (keep) onRename(value.replace(/\s+/g, ' ').trim());
+        refocus.current = true;
+        setEditing(false);
+    };
+
+    const shown = sectionTitle(FEATURED_SECTION, title);
+    const books = `${count} ${count === 1 ? 'livre' : 'livres'}`;
+
+    if (editing) {
+        return (
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <Input
+                    autoFocus
+                    aria-label="Titre de la section"
+                    value={value}
+                    maxLength={FEATURED_TITLE_MAX}
+                    placeholder={FEATURED_SECTION}
+                    onChange={(event) => setValue(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            close(true);
+                        } else if (event.key === 'Escape') {
+                            event.preventDefault();
+                            close(false);
+                        }
+                    }}
+                    className="h-8 min-w-0 max-w-sm flex-1 bg-field border-border text-foreground placeholder:text-muted-foreground"
+                />
+                <Button type="button" size="sm" variant="outline" onClick={() => close(true)}>
+                    Valider
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => close(false)}>
+                    Annuler
+                </Button>
+            </span>
+        );
+    }
+
+    return (
+        <>
+            <span className="text-sm font-semibold text-foreground">{shown}</span>
+            <span className="text-sm text-muted-foreground">{books}</span>
+            <button
+                ref={linkRef}
+                type="button"
+                className="ml-auto rounded-sm text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                onClick={() => {
+                    setValue(title);
+                    setEditing(true);
+                }}
+            >
+                Renommer la section
+            </button>
+        </>
+    );
+}
+
 function SearchBooksDialog({ onClose, inListIds, membership, onAdd }: SearchBooksDialogProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm] = useDebounce(searchTerm, 400);

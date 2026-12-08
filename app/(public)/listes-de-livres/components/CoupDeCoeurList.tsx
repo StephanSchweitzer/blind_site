@@ -54,6 +54,7 @@ export const CoupDeCoeurList: React.FC<CoupDeCoeurListProps> = ({
 
                 <BookList
                     books={content[0].books}
+                    featuredTitle={content[0].featuredTitle}
                     onBookClick={onBookClick}
                 />
             </div>

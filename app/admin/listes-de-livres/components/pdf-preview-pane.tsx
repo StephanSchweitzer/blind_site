@@ -1,16 +1,16 @@
 'use client';
 
-import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { Loader2, RefreshCw, X } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { ChevronRight, Loader2, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { loadOnDemand } from '@/lib/load-on-demand';
 import { visibleListEntries } from '@/lib/books/listEntries';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import { ListBook, ListFeatured, ListNotes, orderedListBooks } from './list-book';
-import { ListLayoutPanel } from './list-layout-panel';
+import { ListLayoutPanel, layoutSaverOf, type ListLayoutSaver } from './list-layout-panel';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
-import { LIST_LAYOUT_URL, sameListLayout, toListLayout, type ListLayout } from '@/lib/books/listLayout';
+import { LIST_LAYOUT_FIELDS, LIST_LAYOUT_URL, sameListLayout, toListLayout, type ListLayout } from '@/lib/books/listLayout';
 
 /**
  * Posé sur chaque ligne de livre de l'éditeur (BooksSection) : l'aperçu y lit
@@ -26,6 +26,47 @@ export const LIST_BOOK_ROW_ATTR = 'data-list-book-id';
 const GLIDE_MS = 350;
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
+/**
+ * Le livre sous un clic dans l'aperçu : celui dont la notice commence le plus
+ * bas avant le point cliqué (`page` : l'index de la page, `y` : la hauteur sur
+ * elle, de 0 à 1). Null au-dessus de la première notice — l'en-tête, l'encadré.
+ */
+function bookAt(anchors: Map<number, BookAnchor>, page: number, y: number): number | null {
+    const clicked = page + y;
+    let found: number | null = null;
+    let best = -1;
+    for (const [bookId, anchor] of anchors) {
+        const at = anchor.page + anchor.y;
+        if (at <= clicked && at > best) {
+            best = at;
+            found = bookId;
+        }
+    }
+    return found;
+}
+
+/**
+ * Amène au milieu de l'écran la ligne d'un livre de l'éditeur, et l'éclaire un
+ * instant pour qu'on la trouve. On relit la liste sur l'aperçu : ce qu'on y
+ * voit à reprendre, on le clique, plutôt que de le chercher dans le tableau. Le
+ * volet suit ensuite le défilement de l'éditeur et se cale sur ce même livre.
+ * Rien si la ligne n'est pas à l'écran (un genre replié dans « Réorganiser »).
+ */
+function revealEditorRow(bookId: number): void {
+    const row = document.querySelector<HTMLElement>(`[${LIST_BOOK_ROW_ATTR}="${bookId}"]`);
+    if (!row) return;
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    row.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    // Une teinte du bleu d'action qui s'efface : sans classe à ajouter puis
+    // retirer, ni état à garder dans le tableau.
+    row.animate([{ backgroundColor: 'hsl(var(--primary) / 0.18)' }, { backgroundColor: 'hsl(var(--primary) / 0)' }], {
+        duration: reduced ? 1200 : 1800,
+        delay: reduced ? 0 : 250,
+        easing: 'ease-out',
+        fill: 'backwards',
+    });
+}
+
 export interface PdfPreviewInput {
     listId?: number;
     title: string;
@@ -34,6 +75,7 @@ export interface PdfPreviewInput {
     notes: ListNotes;
     customOrder: boolean;
     featured: ListFeatured;
+    featuredTitle: string;
 }
 
 interface RenderedPage {
@@ -112,6 +154,7 @@ async function renderPreview(input: PdfPreviewInput, layout: ListLayout, width: 
             id: input.listId ?? 0,
             title: input.title.trim(),
             description: input.description.trim() || null,
+            featuredTitle: input.featuredTitle.trim() || null,
             audioPath: null,
             books: visible,
         },
@@ -207,6 +250,10 @@ interface PdfPreviewPaneProps {
     layoutOpen: boolean;
     /** L'id de ces réglages, pour l'aria-controls du bouton qui les ouvre. */
     layoutPanelId: string;
+    /** Ouvre ou referme les réglages — la barre du volet, comme le bouton de l'en-tête (qui demande avant de perdre des réglages non enregistrés). */
+    onToggleLayout: () => void;
+    /** Ouverts depuis le bouton de l'en-tête : le focus rejoint les réglages. */
+    layoutFocus: boolean;
     ref?: Ref<PdfPreviewPaneHandle>;
 }
 
@@ -224,7 +271,8 @@ interface PdfPreviewPaneProps {
  * « Actualiser ». Des réglages dans une fenêtre à part auraient caché les pages
  * qu'ils règlent.
  */
-export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layoutPanelId, ref }: PdfPreviewPaneProps) {
+export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layoutPanelId, onToggleLayout, layoutFocus, ref }: PdfPreviewPaneProps) {
+    const layoutBarId = useId();
     const [preview, setPreview] = useState<RenderedPreview | null>(null);
     const [renderedRevision, setRenderedRevision] = useState<string | null>(null);
     const [isRendering, setIsRendering] = useState(true);
@@ -233,6 +281,7 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
     // La mise en page commune des listes (lib/books/listLayout.ts) : celle qui est
     // enregistrée, et celle que l'aperçu montre pendant qu'on la règle.
     const [layout, setLayout] = useState<{ saved: ListLayout; draft: ListLayout } | null>(null);
+    const [saver, setSaver] = useState<ListLayoutSaver>({ savedBy: null, savedAt: null });
     const layoutDirty = layout !== null && !sameListLayout(layout.draft, layout.saved);
     const layoutDiscard = useDiscardGuard({
         dirty: layoutDirty,
@@ -288,11 +337,14 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
         fetch(LIST_LAYOUT_URL)
             .then(async (res) => {
                 if (!res.ok) throw new Error();
-                return toListLayout(await res.json());
+                return res.json();
             })
             .then(
-                (saved) => {
-                    if (!cancelled) setLayout({ saved, draft: saved });
+                (data) => {
+                    if (cancelled) return;
+                    const saved = toListLayout(data);
+                    setLayout({ saved, draft: saved });
+                    setSaver(layoutSaverOf(data));
                 },
                 () => {
                     if (cancelled) return;
@@ -309,11 +361,17 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
     // Premier rendu dès la mise en page connue, puis un nouveau à chaque réglage
     // changé : c'est tout l'intérêt de régler depuis l'aperçu. Un court délai
     // regroupe des changements faits coup sur coup ; le rendu en cours est
-    // abandonné au profit du suivant (run).
+    // abandonné au profit du suivant (run). Un texte fixe (message de l'encadré,
+    // contact) attend un peu plus : on le tape, et chaque rendu coûte une
+    // seconde ou deux.
     const firstRender = useRef(true);
+    const renderedDraft = useRef<ListLayout | null>(null);
     useEffect(() => {
         if (!draft) return;
-        const delay = firstRender.current ? 0 : 300;
+        const previous = renderedDraft.current;
+        renderedDraft.current = draft;
+        const textOnly = previous !== null && LIST_LAYOUT_FIELDS.every((field) => previous[field] === draft[field]);
+        const delay = firstRender.current ? 0 : textOnly ? 800 : 300;
         firstRender.current = false;
         const timer = setTimeout(() => {
             setIsRendering(true);
@@ -455,6 +513,16 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
         stopGlide();
     };
 
+    // Un clic sur une page : le livre qui s'y trouve, retrouvé dans l'éditeur.
+    const goToClickedBook = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (!preview || event.button !== 0) return;
+        const page = (event.target as HTMLElement).closest<HTMLImageElement>('img[data-page]');
+        if (!page) return;
+        const rect = page.getBoundingClientRect();
+        const bookId = bookAt(preview.anchors, Number(page.dataset.page), (event.clientY - rect.top) / rect.height);
+        if (bookId !== null) revealEditorRow(bookId);
+    };
+
     // Refermer les réglages (ou tout le volet) sans les enregistrer : la question
     // d'abord, puis l'aperçu revient à la mise en page enregistrée. Les boutons
     // sont dans l'en-tête de l'éditeur, la mise en page en cours ici.
@@ -523,14 +591,43 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
                 )}
             </div>
 
+            {/* La barre « Mise en page » : le volet reste à l'écran quand la liste
+                défile, pas l'en-tête de la page. On ouvre et referme les réglages
+                ici, à côté des pages qu'ils règlent, sans remonter jusqu'au
+                bouton du haut (qui reste, et fait la même chose). Elle est aussi
+                le titre des réglages ouverts. */}
+            {/* Ouverte, sans trait dessous : les réglages sont sa suite, et le volet les ferme d'un trait. */}
+            <h3 className={layoutOpen && layout ? undefined : 'border-b border-border'}>
+                <button
+                    id={layoutBarId}
+                    type="button"
+                    aria-expanded={layoutOpen}
+                    aria-controls={layoutOpen ? layoutPanelId : undefined}
+                    onClick={onToggleLayout}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                    <ChevronRight
+                        aria-hidden="true"
+                        className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${layoutOpen ? 'rotate-90' : ''}`}
+                    />
+                    Mise en page de toutes les listes
+                </button>
+            </h3>
+
             {layoutOpen && layout && (
                 <ListLayoutPanel
                     id={layoutPanelId}
+                    labelledBy={layoutBarId}
+                    focusOnOpen={layoutFocus}
                     saved={layout.saved}
                     draft={layout.draft}
+                    saver={saver}
                     onDraftChange={(next) => setLayout((prev) => prev && { ...prev, draft: next })}
                     // Le même dessin : l'aperçu n'a pas à se refaire.
-                    onSaved={(saved) => setLayout((prev) => ({ saved, draft: prev && sameListLayout(prev.draft, saved) ? prev.draft : saved }))}
+                    onSaved={(saved, by) => {
+                        setSaver(by);
+                        setLayout((prev) => ({ saved, draft: prev && sameListLayout(prev.draft, saved) ? prev.draft : saved }));
+                    }}
                 />
             )}
 
@@ -546,6 +643,9 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
                 onTouchStart={detach}
                 onPointerDown={detach}
                 onKeyDown={detach}
+                // À la souris seulement, en plus : au clavier, la ligne du livre est
+                // déjà dans l'éditeur, et l'aperçu la suit.
+                onClick={goToClickedBook}
                 // Atteignable au clavier : les flèches font défiler les pages.
                 tabIndex={0}
                 role="region"
@@ -563,9 +663,11 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
                                     pageRefs.current[index] = el;
                                 }}
                                 src={page.src}
+                                data-page={index}
                                 alt={`Page ${index + 1} sur ${pageCount}`}
+                                title="Cliquez sur un livre pour le retrouver dans la liste"
                                 style={{ aspectRatio: `1 / ${page.ratio}` }}
-                                className="block w-full bg-white shadow-sm"
+                                className="block w-full cursor-pointer bg-white shadow-sm"
                             />
                         ))}
                     </div>

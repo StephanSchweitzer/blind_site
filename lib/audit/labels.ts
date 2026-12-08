@@ -21,7 +21,20 @@ import {
 } from '@/lib/user-enums';
 import { formatDay } from '@/lib/users/activityStatus';
 import { newsTypeLabels } from '@/types/news';
-import { GENRE_SEPARATOR_LABELS } from '@/lib/books/listLayout';
+import { DEFAULT_LIST_LAYOUT, GENRE_SEPARATOR_LABELS } from '@/lib/books/listLayout';
+import { FEATURED_SECTION } from '@/lib/books/listGenres';
+
+/**
+ * Les colonnes où null ne veut pas dire « rien » mais « la valeur d'origine » :
+ * un texte fixe de la liste imprimée resté celui du code, une section « À la
+ * une » sans titre à elle. Le journal écrit ce que la liste imprimait alors —
+ * « — » laissait croire que le texte était vide avant la première retouche.
+ */
+const NULL_MEANS_DEFAULT: Record<string, string> = {
+    'BookListLayout.noticeText': DEFAULT_LIST_LAYOUT.noticeText,
+    'BookListLayout.contactText': DEFAULT_LIST_LAYOUT.contactText,
+    'CoupsDeCoeur.featuredTitle': FEATURED_SECTION,
+};
 
 export type AuditOperationValue = 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE';
 
@@ -312,6 +325,10 @@ const FIELD_LABELS: Record<string, string> = {
     spaceAfterGenre: 'Espace sous un genre',
     spaceBetweenBooks: 'Espace entre deux livres',
     genreSeparator: 'Entre deux genres',
+    noticeText: 'Message de l’encadré',
+    contactText: 'Pour adresser une demande',
+    // Liste de livres : le titre donné à sa section « À la une ».
+    featuredTitle: 'Titre de la section « À la une »',
 };
 
 /** Reserved keys the extension writes instead of a real column. */
@@ -482,7 +499,7 @@ export function formatAuditValue(
     model?: string,
     field?: string
 ): string {
-    if (value === null) return '—';
+    if (value === null) return NULL_MEANS_DEFAULT[`${model}.${field}`] ?? '—';
     if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
     if (typeof value === 'number') return String(value);
 

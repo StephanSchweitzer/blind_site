@@ -4,6 +4,7 @@ import { CACHE_TAGS } from '@/lib/cache-tags';
 import { prisma } from '@/lib/prisma';
 import { withAdmin } from '@/lib/auth/guards';
 import { parseListEntries } from '@/lib/books/listEntries';
+import { parseFeaturedTitle } from '@/lib/books/listGenres';
 
 // Pas de GET ici. Il y en avait un, ouvert sans session et sans plus aucun
 // appelant depuis que /listes-de-livres est un composant serveur
@@ -32,6 +33,7 @@ export const POST = withAdmin(async (req, { me }) => {
                 description: description || null,
                 audioPath: audioPath || null,
                 active: active ?? true,
+                featuredTitle: parseFeaturedTitle(body.featuredTitle),
                 addedById: me.id,
                 books: {
                     create: entries.map(({ bookId, note, position, featured }) => ({

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { withAdmin } from '@/lib/auth/guards';
 import { isRecordNotFound, notFoundResponse } from '@/lib/api-errors';
 import { parseListEntries } from '@/lib/books/listEntries';
+import { parseFeaturedTitle } from '@/lib/books/listGenres';
 // Back-office only. The public /listes-de-livres page reads the active list
 // through `/api/listes-de-livres` (and /preview, /position), which stay open;
 // this route is the editor's view of a single entry.
@@ -69,6 +70,8 @@ export const PUT = withAdmin(async (req, { params }) => {
                     description: description || null,
                     audioPath: audioPath || null,
                     active: active ?? true,
+                    // Absent (un appelant qui ne l'envoie pas) : inchangé.
+                    ...(body.featuredTitle !== undefined && { featuredTitle: parseFeaturedTitle(body.featuredTitle) }),
                 }
             });
 

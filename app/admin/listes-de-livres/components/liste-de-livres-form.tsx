@@ -44,6 +44,8 @@ export interface ListeDeLivresValues {
     customOrder: boolean;
     /** Les livres mis « À la une ». */
     featured: ListFeatured;
+    /** Le titre de leur section ; vide : « À la une » (lib/books/listGenres.ts, sectionTitle). */
+    featuredTitle: string;
 }
 
 export interface ListeDeLivresPayload {
@@ -51,6 +53,7 @@ export interface ListeDeLivresPayload {
     description: string | null;
     audioPath: string | null;
     active: boolean;
+    featuredTitle: string | null;
     /** Dans l'ordre affiché ; `position` null partout pour l'ordre alphabétique. */
     books: { bookId: number; note: string | null; position: number | null; featured: boolean }[];
 }
@@ -124,6 +127,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     const [notes, setNotes] = useState<ListNotes>(initialValues.notes);
     const [customOrder, setCustomOrder] = useState(initialValues.customOrder);
     const [featured, setFeatured] = useState<ListFeatured>(initialValues.featured);
+    const [featuredTitle, setFeaturedTitle] = useState(initialValues.featuredTitle);
     // La liste telle qu'enregistrée, à laquelle « Modifications non
     // enregistrées » se compare. Elle avance à chaque enregistrement — on reste
     // sur la page — et à chaque note posée seule (saveNote).
@@ -148,6 +152,8 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     // avec ceux du PDF ; la mise en page en cours vit dans le volet, qui demande
     // avant de la perdre (requestCloseLayout).
     const [layoutWanted, setLayoutWanted] = useState(false);
+    // Ouverts depuis le bouton de l'en-tête (le focus les rejoint) ou depuis la barre du volet (il y reste).
+    const [layoutFromHeader, setLayoutFromHeader] = useState(false);
     const layoutOpen = previewOpen && layoutWanted;
     const layoutPanelId = useId();
     const paneRef = useRef<PdfPreviewPaneHandle>(null);
@@ -160,16 +166,17 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 setLayoutWanted(false);
             });
     };
-    const toggleLayout = () => {
+    const toggleLayout = (fromHeader: boolean) => {
         if (!layoutOpen) {
             setPreviewWanted(true);
             setLayoutWanted(true);
+            setLayoutFromHeader(fromHeader);
         } else closeLayoutThen(() => setLayoutWanted(false));
     };
     // Tout ce que le PDF imprime : l'aperçu se dit « pas à jour » dès que cela change.
     const previewRevision = useMemo(
-        () => JSON.stringify([title, description, customOrder, orderedListBooks(books, customOrder, featured), notes]),
-        [title, description, customOrder, books, notes, featured]
+        () => JSON.stringify([title, description, featuredTitle.trim(), customOrder, orderedListBooks(books, customOrder, featured), notes]),
+        [title, description, featuredTitle, customOrder, books, notes, featured]
     );
 
     const isDirty = useMemo(() => {
@@ -190,13 +197,14 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             title !== saved.title ||
             description !== saved.description ||
             active !== saved.active ||
+            featuredTitle.trim() !== saved.featuredTitle.trim() ||
             audioPath !== saved.audioPath ||
             tempAudioBlob !== null ||
             entries(books, notes) !== entries(saved.books, saved.notes) ||
             order(books, customOrder, featured) !== order(saved.books, saved.customOrder, saved.featured) ||
             featuredIds(books, featured) !== featuredIds(saved.books, saved.featured)
         );
-    }, [title, description, active, audioPath, tempAudioBlob, books, notes, customOrder, featured, saved]);
+    }, [title, description, active, featuredTitle, audioPath, tempAudioBlob, books, notes, customOrder, featured, saved]);
 
     // Un livre déjà enregistré dans la liste a sa ligne en base : sa note s'y
     // enregistre aussitôt. Un livre ajouté depuis, ou une liste pas encore
@@ -262,6 +270,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 description: description.trim() || null,
                 audioPath: finalAudioPath || null,
                 active,
+                featuredTitle: featuredTitle.trim() || null,
                 books: ordered.map((book, index) => ({
                     bookId: book.id,
                     note: notes[book.id] ?? null,
@@ -293,9 +302,11 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 ),
                 customOrder,
                 featured: new Set(ordered.filter((book) => featured.has(book.id)).map((book) => book.id)),
+                featuredTitle: payload.featuredTitle ?? '',
             };
             setBooks(ordered);
             setFeatured(next.featured);
+            setFeaturedTitle(next.featuredTitle);
             setTitle(next.title);
             setDescription(next.description);
             setAudioPath(next.audioPath);
@@ -386,7 +397,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                                     variant="outline"
                                     aria-expanded={layoutOpen}
                                     aria-controls={layoutOpen ? layoutPanelId : undefined}
-                                    onClick={toggleLayout}
+                                    onClick={() => toggleLayout(true)}
                                     className={`flex items-center gap-2 border-border text-foreground hover:bg-muted ${layoutOpen ? 'bg-muted' : 'bg-card'}`}
                                 >
                                     <SlidersHorizontal className="h-4 w-4" />
@@ -555,6 +566,8 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 setCustomOrder={setCustomOrder}
                 featured={featured}
                 setFeatured={setFeatured}
+                featuredTitle={featuredTitle}
+                setFeaturedTitle={setFeaturedTitle}
                 onSaveNote={saveNote}
                 savesNoteNow={savesNoteNow}
                 listId={listId}
@@ -565,11 +578,13 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             {previewOpen && (
                 <PdfPreviewPane
                     id={previewId}
-                    input={{ listId, title, description, books, notes, customOrder, featured }}
+                    input={{ listId, title, description, books, notes, customOrder, featured, featuredTitle }}
                     revision={previewRevision}
                     onClose={() => togglePreview(false)}
                     layoutOpen={layoutOpen}
                     layoutPanelId={layoutPanelId}
+                    onToggleLayout={() => toggleLayout(false)}
+                    layoutFocus={layoutFromHeader}
                     ref={paneRef}
                 />
             )}
