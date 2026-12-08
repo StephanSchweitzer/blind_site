@@ -47,7 +47,7 @@ Font.register({
     fonts: [
         { src: '/fonts/LiberationSerif-Regular.ttf' },
         { src: '/fonts/LiberationSerif-Bold.ttf', fontWeight: 'bold' },
-        // Pour la note d'un livre propre à la liste, seul texte en italique.
+        // Pour le sous-titre d'un livre et sa note propre à la liste, les seuls textes en italique.
         { src: '/fonts/LiberationSerif-Italic.ttf', fontStyle: 'italic' },
     ],
 });
@@ -89,8 +89,8 @@ const makeStyles = (layout: ListLayout) => {
         // Du même corps qu'une présentation de livre, elle se lisait comme une notice de
         // plus (l'hommage de la liste du 20 octobre 2026) : deux points au-dessus du texte
         // (13 pt pour 11), sous le titre (16), sur une mesure resserrée, puis un trait court qui ferme
-        // l'introduction avant le premier titre de genre. Ni italique (la note d'un
-        // livre), ni gras (titres), ni cadre (l'encadré juste au-dessus).
+        // l'introduction avant le premier titre de genre. Ni italique (le sous-titre et
+        // la note d'un livre), ni gras (titres), ni cadre (l'encadré juste au-dessus).
         subtitle: { textAlign: 'center', fontSize: BODY + 2, marginTop: 6, marginBottom: 0, marginHorizontal: 40, lineHeight: `${leading + 3}pt` },
         subtitleRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: 14, marginBottom: 6 },
         notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
@@ -119,10 +119,14 @@ const makeStyles = (layout: ListLayout) => {
         // marginLeft auto : l'auteur est poussé au bout de sa ligne, qu'il la partage
         // avec le titre ou non.
         author: { fontWeight: 'bold', marginLeft: 'auto', paddingLeft: 12, textAlign: 'right', lineHeight: LEADING },
-        // Le sous-titre, en romain sur sa ligne, sous le titre : comme dans la fiche du
-        // livre sur le site (BookModal). Imprimé depuis décembre 2026 — « Louisiane,
-        // tome 4 » ou « Journal d'un amour en deuil » disent ce que le titre tait.
-        bookSubtitle: { lineHeight: LEADING, marginTop: -1, marginBottom: 3 },
+        // Le sous-titre, sur sa ligne sous le titre, comme dans la fiche du livre sur le
+        // site (BookModal). Imprimé depuis décembre 2026 — « Louisiane, tome 4 » ou
+        // « Journal d'un amour en deuil » disent ce que le titre tait. En romain du
+        // corps du texte, il se lisait comme la première ligne de la présentation :
+        // en italique, un point plus petit et collé au titre (la marge sous le titre
+        // reprise), il se range avec lui. La note de la liste, l'autre italique, ne
+        // s'y confond pas : elle est au corps du texte, et à l'autre bout de la notice.
+        bookSubtitle: { fontStyle: 'italic', fontSize: BODY - 1, lineHeight: `${layoutLeading(layout, BODY - 1)}pt`, marginTop: -3, marginBottom: 3 },
         // La ligne éditeur / année / pages / durée se lit avant le résumé, sous le
         // titre : on sait de quoi il s'agit (et combien ça dure) avant de lire.
         meta: { fontSize: META, lineHeight: `${layoutLeading(layout, META)}pt`, marginBottom: 4 },
