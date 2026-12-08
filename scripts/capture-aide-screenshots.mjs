@@ -313,10 +313,36 @@ const SPECS = [
         clip: '.rounded-lg.border',
         why: 'des demandes à suivre : fond orange clair, et la mention « À relancer » sous le statut',
     },
+    // ── Attributions ─────────────────────────────────────────────────────────
+    // Toutes prises ici depuis decembre 2026. Les captures 02 a 16 d'origine
+    // etaient faites a la main, noms masques au rectangle noir et fleches au
+    // feutre, et montraient un formulaire disparu (menu « Statut », carte
+    // « Cliquez pour reattribuer »). Numerotees dans l'ordre du texte de
+    // 07-attributions.md ; les numeros des reperes reprennent ses paragraphes.
+    {
+        name: 'attributions-01.jpg',
+        viewport: { width: 1440, height: 1500 },
+        url: '/admin/assignments',
+        waitFor: 'table tbody tr',
+        sleep: 1200,
+        clip: '.rounded-lg.border',
+        annotations: [
+            { n: 1, selector: 'table' },
+            { n: 2, selector: 'input[placeholder^="Rechercher par livre"]' },
+            // Pastilles a droite et `rangee` : meme rangee de filtres
+            // etiquetes que demandes-03.
+            { n: 3, label: 'Livre', coin: 'hd', rangee: true },
+            { n: 4, label: 'Statut', coin: 'hd', rangee: true },
+            { n: 5, label: 'Suivi', coin: 'hd', rangee: true },
+            { n: 6, label: 'Audio déposé', self: true, coin: 'hd' },
+            { n: 7, label: 'Ajouter une attribution', self: true },
+        ],
+        why: 'tableau, recherche, les quatre filtres et « Ajouter une attribution »',
+    },
     {
         // Des livres chez le lecteur depuis plus de 90 jours, depuis la ligne
-        // « Chez les lecteurs » du tableau de bord : que 07-attributions.md decrit.
-        name: 'attributions-17.jpg',
+        // « Chez les lecteurs » du tableau de bord.
+        name: 'attributions-02.jpg',
         viewport: { width: 1440, height: 1500 },
         url: '/admin/assignments?statusId=2&retard=true',
         waitFor: 'table tbody tr',
@@ -325,22 +351,85 @@ const SPECS = [
         why: 'des attributions à suivre : fond orange clair, et la mention « À relancer » sous le statut',
     },
     {
-        name: 'attributions-01.jpg',
-        viewport: { width: 1440, height: 1500 },
+        name: 'attributions-03.jpg',
         url: '/admin/assignments',
         waitFor: 'table tbody tr',
-        sleep: 1200,
-        clip: '.rounded-lg.border',
-        // Les numeros reprennent ceux du paragraphe de 07-attributions.md.
+        steps: [{ clickText: 'Ajouter une attribution' }, { waitFor: '[role="dialog"] form' }, { sleep: 900 }],
+        clip: '[role="dialog"]',
         annotations: [
-            { n: 1, selector: 'table' },
-            { n: 2, selector: 'input[placeholder^="Rechercher par livre"]' },
-            // Par leur texte : les deux champs sont des `role="combobox"`, et
-            // seul leur libelle les distingue l'un de l'autre.
-            { n: 3, label: 'Filtrer par livre' },
-            { n: 4, label: 'Tous les statuts' },
+            { n: 1, label: 'Lecteur *', within: '[role="dialog"]' },
+            { n: 2, label: 'Demande', within: '[role="dialog"]' },
+            { n: 3, label: "Créer l'attribution", self: true, within: '[role="dialog"]' },
         ],
-        why: 'tableau, recherche, filtre par livre, filtre par statut',
+        why: 'le formulaire vide : lecteur, demande, et le bouton toujours visible en bas',
+    },
+    {
+        // Le prenom tape doit retrouver les lignes affichees : voir prenomFictif.
+        name: 'attributions-04.jpg',
+        viewport: { width: 1440, height: 1000 },
+        url: '/admin/assignments',
+        waitFor: 'table tbody tr',
+        steps: [
+            { clickText: 'Ajouter une attribution' }, { waitFor: '[role="dialog"] form' }, { sleep: 900 },
+            { clickText: 'Sélectionner un lecteur…' }, { waitFor: '[data-radix-popper-content-wrapper] input' },
+            { typeIn: { selector: '[data-radix-popper-content-wrapper] input', value: 'Martine' } },
+            { waitFor: '[data-radix-popper-content-wrapper] button[data-index="0"]' }, { sleep: 800 },
+        ],
+        prenomFictif: { reel: 'Martine', fictif: 'Sylvie' },
+        // Le modal ET la liste qui en deborde : tous deux sont des role="dialog".
+        clip: '[role="dialog"]',
+        clipUnion: true,
+        annotations: [
+            { n: 1, selector: '[data-radix-popper-content-wrapper] input' },
+            { n: 2, selector: '[data-radix-popper-content-wrapper] button[data-index="0"]' },
+        ],
+        why: 'la recherche d’un lecteur : nom, courriel et numéro de chaque personne',
+    },
+    {
+        name: 'attributions-05.jpg',
+        viewport: { width: 1440, height: 1000 },
+        url: '/admin/assignments',
+        waitFor: 'table tbody tr',
+        steps: [
+            { clickText: 'Ajouter une attribution' }, { waitFor: '[role="dialog"] form' }, { sleep: 900 },
+            { clickText: 'Sélectionner une demande...' },
+            { waitFor: '[data-radix-popper-content-wrapper] button[data-index="0"]' }, { sleep: 800 },
+        ],
+        clip: '[role="dialog"]',
+        clipUnion: true,
+        annotations: [
+            { n: 1, label: 'Demande', within: '[role="dialog"]' },
+            { n: 2, selector: '[data-radix-popper-content-wrapper] button[data-index="0"]' },
+        ],
+        why: 'les demandes d’enregistrement récentes qui attendent encore leur lecteur',
+    },
+    {
+        // Un lecteur actif, sous son plafond d'attributions : choisi par son
+        // numero, il n'ouvre ni l'avertissement « Personne inactive » ni
+        // « Nombre maximum d'attributions atteint », qui masqueraient le
+        // formulaire. Puis la premiere demande attribuable de la liste.
+        name: 'attributions-06.jpg',
+        viewport: { width: 1440, height: 1000 },
+        url: '/admin/assignments',
+        waitFor: 'table tbody tr',
+        steps: [
+            { clickText: 'Ajouter une attribution' }, { waitFor: '[role="dialog"] form' }, { sleep: 900 },
+            { clickText: 'Sélectionner un lecteur…' }, { waitFor: '[data-radix-popper-content-wrapper] input' },
+            { typeIn: { selector: '[data-radix-popper-content-wrapper] input', value: '2325' } },
+            { waitFor: '[data-radix-popper-content-wrapper] button[data-index="0"]' }, { sleep: 600 },
+            { clickSelector: '[data-radix-popper-content-wrapper] button[data-index="0"]' }, { sleep: 1500 },
+            { clickText: 'Sélectionner une demande...' },
+            { waitFor: '[data-radix-popper-content-wrapper] button[data-index="0"]' }, { sleep: 600 },
+            { clickSelector: '[data-radix-popper-content-wrapper] button[data-index]' }, { sleep: 1200 },
+        ],
+        clip: '[role="dialog"]',
+        annotations: [
+            { n: 1, label: 'Lecteur *', within: '[role="dialog"]' },
+            { n: 2, label: 'Demande', within: '[role="dialog"]' },
+            { n: 3, label: 'Livre *', within: '[role="dialog"]' },
+            { n: 4, label: 'Date de réception', within: '[role="dialog"]' },
+        ],
+        why: 'lecteur et demande choisis : le livre et la date de réception suivent la demande',
     },
     {
         name: 'demandes-07.jpg',
@@ -433,7 +522,7 @@ const SPECS = [
         why: 'la case « Tarifer à la page (pour les revues) », ses quatre champs et le coût calculé',
     },
     {
-        name: 'attributions-10.jpg',
+        name: 'attributions-07.jpg',
         url: '/admin/assignments',
         waitFor: 'table tbody tr',
         steps: [
@@ -448,6 +537,53 @@ const SPECS = [
             { n: 3, label: 'Date de retour aux ECA' },
         ],
         why: 'les trois dates, dans leur ordre',
+    },
+    // 08 et 09 : une attribution « En cours » deja reattribuee une fois, pour
+    // que « Lecteurs precedents » ait quelque chose a montrer.
+    {
+        name: 'attributions-08.jpg',
+        viewport: { width: 1440, height: 1000 },
+        url: '/admin/assignments?assignment=16535',
+        waitFor: '[role="dialog"] form',
+        sleep: 2200,
+        clip: '[role="dialog"]',
+        annotations: [{ n: 1, label: 'Changer de lecteur', self: true, within: '[role="dialog"]' }],
+        why: 'le haut du modal de modification : le lecteur en place et « Changer de lecteur »',
+    },
+    {
+        name: 'attributions-09.jpg',
+        viewport: { width: 1440, height: 1000 },
+        url: '/admin/assignments?assignment=16535',
+        waitFor: '[role="dialog"] form',
+        sleep: 2200,
+        steps: [{ clickText: 'Changer de lecteur' }, { sleep: 800 }],
+        clip: '[role="dialog"]',
+        annotations: [
+            { n: 1, label: 'Sélectionner un nouveau lecteur…', self: true, within: '[role="dialog"]' },
+            { n: 2, label: 'Réattribuer', self: true, within: '[role="dialog"]' },
+            { n: 3, selector: '[role="dialog"] input[placeholder="Raison de la réattribution (optionnel)"]' },
+            // Un h5, que la recherche par libelle ne parcourt pas.
+            { n: 4, selector: '[role="dialog"] h5' },
+        ],
+        why: 'le cadre « Réattribuer à un autre lecteur », et les lecteurs précédents',
+    },
+    {
+        // Une attribution « Terminé » : la seule qui porte « Rouvrir
+        // l'attribution » et l'impression de l'etiquette d'adresse.
+        name: 'attributions-10.jpg',
+        viewport: { width: 1440, height: 1100 },
+        url: '/admin/assignments?assignment=16438',
+        waitFor: '[role="dialog"] form',
+        sleep: 2200,
+        steps: [{ scrollToText: 'Notes' }, { sleep: 500 }],
+        clip: '[role="dialog"]',
+        annotations: [
+            { n: 1, label: "Rouvrir l'attribution", self: true, within: '[role="dialog"]' },
+            { n: 2, label: "Imprimer l'étiquette d'adresse", self: true, within: '[role="dialog"]' },
+            { n: 3, label: "Mettre à jour l'attribution", self: true, within: '[role="dialog"]' },
+            { n: 4, label: "Supprimer l'attribution", self: true, within: '[role="dialog"]' },
+        ],
+        why: 'le bas du modal d’une attribution terminée : rouvrir, étiquette, enregistrer, supprimer',
     },
     {
         name: 'paiements-04.jpg',
@@ -855,18 +991,38 @@ const SPECS = [
         annotations: [{ n: 1, selector: 'table tbody tr:first-child td:nth-child(5) button', self: true }],
         why: 'le bouton de l’éditeur audio, dans la colonne Audio',
     },
-    // 19 a 22 etaient prises a la main, fleches dessinees comprises, et avaient
-    // perdu le fil : ni « Remplacer » ni la zone d'envoi au-dessus de la liste.
-    // Meme livre que les originales. Une fenetre plus basse pour 20 a 22 : le
-    // modal (88dvh) n'y montre que le haut, ce que ces trois paragraphes commentent.
+    // ── Éditeur audio (03b-editeur-audio.md) ────────────────────────────────────
+    // 01 a 04 s'appelaient catalogue-19 a 22, du temps ou l'editeur etait une
+    // partie du Catalogue. Prises a la main a l'origine, fleches dessinees
+    // comprises, elles avaient perdu le fil : ni « Remplacer » ni la zone
+    // d'envoi au-dessus de la liste. Meme livre que les originales. Une fenetre
+    // plus basse pour 02 a 04 : le modal (88dvh) n'y montre que le haut, ce que
+    // ces trois paragraphes commentent.
     ...[
         {
-            name: 'catalogue-19.jpg',
+            name: 'editeur-audio-01.jpg',
             viewport: { width: 1440, height: 1100 },
             why: 'l’éditeur audio tel qu’il s’ouvre',
         },
         {
-            name: 'catalogue-20.jpg',
+            // La confirmation, jamais validee : la capture s'arrete avant
+            // « Deplacer dans la corbeille », rien ne bouge dans le stockage.
+            name: 'editeur-audio-05.jpg',
+            viewport: { width: 1440, height: 900 },
+            steps: [
+                { clickSelector: 'table tbody tr:first-child td:nth-child(5) button' },
+                { waitFor: '[role="dialog"] button[aria-label^="Écouter "]' },
+                { sleep: 800 },
+                { clickSelector: '[role="dialog"] button[aria-label^="Supprimer "]' },
+                { waitFor: '#confirm-order' }, { sleep: 600 },
+            ],
+            clip: '[role="dialog"]:has(#confirm-order)',
+            // Etroite : voir `densite` dans main().
+            densite: 2,
+            why: 'la confirmation d’une suppression : réversible pendant 14 jours',
+        },
+        {
+            name: 'editeur-audio-02.jpg',
             viewport: { width: 1440, height: 640 },
             annotations: [
                 { n: 1, label: 'Tout télécharger (ZIP)', self: true },
@@ -875,7 +1031,7 @@ const SPECS = [
             why: '« Tout télécharger (ZIP) » et « Tout supprimer »',
         },
         {
-            name: 'catalogue-21.jpg',
+            name: 'editeur-audio-03.jpg',
             viewport: { width: 1440, height: 640 },
             annotations: [
                 { n: 1, label: 'Ajouter des fichiers', self: true },
@@ -884,7 +1040,7 @@ const SPECS = [
             why: 'le cadre d’envoi, au-dessus de la liste des pistes',
         },
         {
-            name: 'catalogue-22.jpg',
+            name: 'editeur-audio-04.jpg',
             viewport: { width: 1440, height: 640 },
             // Les libelles accessibles embarquent le nom de la piste : selecteurs.
             annotations: [
@@ -909,6 +1065,38 @@ const SPECS = [
         remplacer: { 'dirt/2026/57000 EXEMPLEVILLE/': 'dirt/2026/17780 Mondo et autres histoires/' },
         ...spec,
     })),
+    {
+        // Un livre dont la corbeille tient des pistes que rien dans le dossier
+        // ne recouvre (d'autres noms) : sur la plupart des autres, une nouvelle
+        // version porte le meme nom et chaque ligne se couvre de l'avertissement
+        // « Une piste du dossier porte aujourd'hui ce nom ».
+        name: 'editeur-audio-06.jpg',
+        viewport: { width: 1440, height: 900 },
+        url: '/admin/books?search=Le%20diable%20est%20un%20menteur',
+        waitFor: 'table tbody tr',
+        steps: [
+            { clickSelector: 'table tbody tr:first-child td:nth-child(5) button' },
+            { waitFor: '[role="dialog"] button[aria-label^="Écouter "]' },
+            { sleep: 800 },
+            { clickText: 'Corbeille (' }, { sleep: 1200 },
+        ],
+        clip: '[role="dialog"]',
+        // La base de developpement est une copie arretee : la purge de nuit n'y
+        // passe pas, et toutes ses lignes disent « purge automatique
+        // imminente », date depassee. On montre ce qu'affiche la production
+        // pour une piste supprimee le 06/10 a 15:11 : sa date de purge, quatorze
+        // jours plus tard. Le nombre de jours est celui d'un 11/10.
+        remplacer: {
+            'purge automatique imminente': 'purge automatique dans 9 jours (20/10/2026 15:11)',
+            // Comme pour Mondo : le chemin du dossier n'est pas une donnee personnelle.
+            'dirt/2026/57000 EXEMPLEVILLE/': 'dirt/2026/17776 Le diable est un menteur/',
+        },
+        annotations: [
+            { n: 1, label: 'Corbeille (16)', self: true, within: '[role="dialog"]' },
+            { n: 2, selector: '[role="dialog"] .rounded-md.border.bg-field button', self: true },
+        ],
+        why: 'l’onglet Corbeille de l’éditeur : qui a supprimé, quand, la date de la purge, « Restaurer »',
+    },
     {
         name: 'page-principale-05.jpg',
         url: '/admin',
@@ -1837,12 +2025,21 @@ async function chargerNomsReels() {
         // dire : c'est ainsi qu'un nom reel s'est retrouve dans une capture.
         const liste = Array.isArray(j) ? j : (j.users ?? j.data ?? []);
         return liste
-            .filter((u) => u.firstName && u.lastName)
-            .map((u) => [String(u.firstName).trim(), String(u.lastName).trim()]);
+            .filter((u) => u.firstName || u.lastName)
+            .map((u) => [String(u.firstName ?? '').trim(), String(u.lastName ?? '').trim()]);
     })()`);
 
     const noms = new Set();
     for (const [prenom, nom] of paires ?? []) {
+        // Le nom entier saisi dans UN seul champ (« Catherine Porte » en
+        // prenom, nom vide) : l'ecran l'affiche tel quel, au journal comme dans
+        // la corbeille audio. Deux mots au moins, pour la meme raison qu'on
+        // ignore les prenoms seuls (voir plus haut).
+        if (!prenom || !nom) {
+            const entier = (prenom || nom).replace(/\s+/g, ' ');
+            if (entier.split(' ').length >= 2 && entier.length >= 5) noms.add(entier);
+            continue;
+        }
         if (prenom.length + nom.length < 5) continue;
         noms.add(`${prenom} ${nom}`);
         noms.add(`${nom} ${prenom}`);

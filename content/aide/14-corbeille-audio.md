@@ -6,7 +6,9 @@ order: 14
 
 # Corbeille audio
 
-Un fichier audio supprimé n'est pas effacé tout de suite : il passe d'abord par la corbeille, d'où il peut être restauré pendant 14 jours. Cette page montre tous les fichiers de la corbeille, pour l'ensemble du catalogue.
+Un fichier audio supprimé n'est pas effacé tout de suite : il passe d'abord par la corbeille, d'où il peut être restauré pendant **14 jours**, comptés depuis sa suppression. Passé ce délai, la purge automatique, qui passe chaque nuit, l'efface définitivement du stockage, et il ne peut plus revenir.
+
+Chaque livre a sa propre corbeille, dans l'onglet « Corbeille » de son [éditeur audio](/admin/aide/editeur-audio#la-corbeille-et-les-14-jours). Cette page-ci rassemble les corbeilles de tout le catalogue, y compris celles des livres supprimés : c'est d'ici qu'on restaure tous les fichiers d'un livre d'un coup, ou qu'on supprime définitivement un fichier sans attendre la fin des 14 jours.
 
 L'URL de cette page est https://eca-aveugles.fr/admin/audio-corbeille
 
@@ -20,7 +22,7 @@ L'URL de cette page est https://eca-aveugles.fr/admin/audio-corbeille
 
 Les suppressions les plus récentes apparaissent en premier, dans tous les onglets.
 
-La barre de recherche permet de retrouver un fichier par son nom ou par le titre du livre.
+La barre de recherche permet de retrouver un fichier par son nom, par le titre du livre ou par le numéro du livre.
 
 ## Un groupe par livre
 

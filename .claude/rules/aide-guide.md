@@ -28,12 +28,13 @@ Concretely, when a change touches any of these, open the matching file:
 | order cost/pricing, statuses, deletion rules | `06-demandes.md` |
 | assignment dates, guards, réattribution | `07-attributions.md` |
 | payment types, methods, required client | `09-paiements.md` |
-| book form, genres, audio editor | `03-catalogue.md`, `04-genres.md` |
+| book form, book deletion/restoration, genres | `03-catalogue.md`, `04-genres.md` |
+| audio editor (upload, rename, replace, delete, its corbeille tab) | `03b-editeur-audio.md` |
 | listes de livres, nouveautés window | `05-liste-de-livres.md` |
 | member types, access levels, dossier, statuts | `10-membres.md` |
 | availability, calendrier, reader load | `11-disponibilites.md` |
 | doublons / fusion, audio orphelin | `12-doublons.md`, `13-audio-orphelin.md` |
-| audio corbeille, purge, restauration | `14-corbeille-audio.md` |
+| audio corbeille, purge, 14-day retention, restauration | `14-corbeille-audio.md`, `03b-editeur-audio.md` (`#la-corbeille-et-les-14-jours`) |
 | public site content (news, contact, équipe…) | `15-pages-publiques.md` |
 | stats, journal des modifications | `16-statistiques.md` |
 | profile, own unavailability, own activity | `17-mon-compte.md` |
