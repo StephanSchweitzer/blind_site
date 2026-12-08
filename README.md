@@ -451,6 +451,12 @@ pnpm prisma db seed         # optional
 pnpm dev                    # http://localhost:3000
 ```
 
+Run one dev server at a time. If something already answers on port 3000, that is the dev
+server: use it instead of starting another. A second `next dev` fights the first over `.next/`
+and ends up on another port, or doesn't start at all. `next dev` reloads edits by itself, so a
+code change doesn't need a restart. The one known exception: a Tailwind class used for the first
+time while it runs gets no CSS until the next start.
+
 ## 16. Environment variables
 
 ```bash

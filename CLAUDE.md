@@ -14,8 +14,8 @@ process and the code wins for facts.
 
 ## Commands
 
-- `pnpm dev` — local dev server (`next dev`) — **but see the dev-server rules below; start it
-  through `preview_start`, never through Bash**
+- `pnpm dev` — local dev server (`next dev`) — **but see the dev-server rules below: reuse the
+  one on port 3000; start one only if none is running, through `preview_start`, never Bash**
 - `pnpm build` — production build (`prisma generate && next build`)
 - `pnpm start` — serve the production build (`next start`)
 - `pnpm lint` — ESLint (`eslint . --ext .js,.jsx,.ts,.tsx`)
@@ -89,7 +89,8 @@ window, add a high-volume log table, or store blobs in Postgres without checking
 Stephan (repo owner) authorizes Claude to use `/admin` on the local dev server. Don't report
 the admin section as unreachable.
 
-1. `preview_start` the `dev` config (see the dev-server rules below).
+1. Use the dev server already on port 3000; start one only if none answers (see the dev-server
+   rules below).
 2. Navigate to http://localhost:3000/auth/dev-signin. It signs you in automatically as the local
    dev account `claude@eca.test` (`super_admin` / `informaticien`) and redirects to `/admin`.
    No password is needed.
@@ -106,20 +107,28 @@ The audio bucket is the **real** one even on dev. The dev server refuses every b
 (upload, rename, corbeille, restore, purge) unless `AUDIO_DEV_BUCKET_WRITES=1` — never set it
 yourself; listing, playing and measuring still work.
 
-## Always stop the dev server when you are done (IMPORTANT)
+## One dev server, on port 3000 — reuse it, don't restart it (IMPORTANT)
 
 Only **one** dev server should ever run here — a live `next dev` locks `.next/`, so a second one
-fails or silently falls back to another port, leaving stale servers and split state.
+fails or falls back to another port. Starting and stopping servers is the thing to avoid: a
+server already on port 3000 is the one to use, whoever started it.
 
-1. **Reuse the running server.** `preview_list` first; if a `dev` server is up, `preview_start`
-   the `dev` config again (it reuses the process) or just `navigate` to it. Never another port.
-2. **Never start it through Bash/PowerShell** (`pnpm dev`, `next dev`, `start-process`…) — always
-   `preview_start`, so the process is tracked and can be stopped.
-3. **Stop it once your changes are verified**: `preview_stop { serverId }` for every id
-   `preview_list` reports, at the end of the task, before you report back.
+1. **Check port 3000 first.** `navigate` to http://localhost:3000. If it answers, that is the dev
+   server: work in it. A server missing from `preview_list` is not an orphan — Stephan or an
+   earlier session may have started it. Don't stop it, don't kill it, don't start another.
+2. **Start one only if nothing answers on 3000**, with `preview_start` on the `dev` config —
+   never through Bash/PowerShell (`pnpm dev`, `next dev`, `start-process`…). The config has
+   `autoPort: false`, so it fails rather than opening a second server on 3001 if 3000 is busy.
+3. **Leave it running when you are done.** Don't stop a server at the end of a task, between
+   turns or before re-checking a change: `next dev` picks up edits by itself. Stop it only
+   when Stephan asks.
+4. **A change that seems not to apply is not a reason to restart.** Reload the page first.
+   Restart only when the server really needs it (a Tailwind class used for the first time
+   during `next dev` has no CSS until the next start), and say so before doing it.
 
-If a lock survives (`EPERM`/`EBUSY` on `.next`, or port 3000 busy with nothing in `preview_list`),
-an orphaned node process holds it — kill it, then delete `.next` (regenerated on the next run):
+If port 3000 is held but nothing answers there, or `.next` is locked (`EPERM`/`EBUSY`), a node
+process may be stuck. **Tell Stephan before killing anything** — it may be his own server. With
+his go-ahead, kill it and delete `.next` (regenerated on the next run):
 
 ```powershell
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*next*dev*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
