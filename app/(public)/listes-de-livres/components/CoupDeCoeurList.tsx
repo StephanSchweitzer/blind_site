@@ -45,8 +45,8 @@ export const CoupDeCoeurList: React.FC<CoupDeCoeurListProps> = ({
                 )}
 
                 {content[0].description && (
-                    <div className="mb-8 p-5 rounded-xl bg-gray-100 dark:bg-gray-700/30 border border-gray-300 dark:border-gray-600/30 shadow-sm">
-                        <p className="text-gray-800 dark:text-gray-200 leading-relaxed text-base">
+                    <div className="mb-8 max-w-3xl">
+                        <p className="text-gray-900 dark:text-gray-100 leading-relaxed text-lg sm:text-xl">
                             {content[0].description}
                         </p>
                     </div>

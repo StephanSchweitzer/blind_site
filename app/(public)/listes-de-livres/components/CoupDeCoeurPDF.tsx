@@ -72,10 +72,14 @@ const s = StyleSheet.create({
     // Posée à côté du titre, entre le logo et la marge (~280 pt), elle doublait son
     // nombre de lignes et serrait l'en-tête contre l'encadré. Elle vient après lui :
     // l'encadré ne change jamais, comme le logo, alors que la description présente
-    // les livres de cette liste-ci — elle mène aux notices. 4 + 12 sous l'encadré :
-    // le même écart que de l'en-tête à l'encadré. Dessous, 10 + les 18 du titre de
-    // genre : centrés et du même corps, les deux se lisaient d'un seul bloc.
-    subtitle: { textAlign: 'center', marginTop: 4, marginBottom: 10, lineHeight: LEADING },
+    // les livres de cette liste-ci — elle mène aux notices.
+    // Du même corps qu'une présentation de livre, elle se lisait comme une notice de
+    // plus (l'hommage de la liste du 20 octobre 2026) : 13 pt, entre le texte (11) et
+    // le titre (16), sur une mesure resserrée, puis un trait court qui ferme
+    // l'introduction avant le premier titre de genre. Ni italique (la note d'un
+    // livre), ni gras (titres), ni cadre (l'encadré juste au-dessus).
+    subtitle: { textAlign: 'center', fontSize: 13, marginTop: 6, marginBottom: 0, marginHorizontal: 40, lineHeight: '17.5pt' },
+    subtitleRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: 14, marginBottom: 6 },
     notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
 
     genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: 18, marginBottom: 10, lineHeight: LEADING },
@@ -393,6 +397,7 @@ export const CoupDeCoeurPDF = ({
                 <Text style={s.notice} hyphenationCallback={noHyphenation}>{bindPunctuation(NOTICE)}</Text>
 
                 {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cleanText(cdc.description))}</Text>}
+                {cdc.description && <View style={s.subtitleRule} />}
 
                 {groupListByGenre(cdc.books).flatMap(([genre, entries]) =>
                     entries.map((entry, i) => (
