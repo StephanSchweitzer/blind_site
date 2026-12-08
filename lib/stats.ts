@@ -45,6 +45,21 @@ export interface MetricSource {
 /** NULL performer → actor 0, rendered as "Système". */
 const orSystem = (column: Prisma.Sql) => Prisma.sql`COALESCE(${column}, 0)`;
 
+/**
+ * The Doublons decisions that still stand: no UNDO_FUSION, and no FUSION that a
+ * later UNDO_FUSION of the same pair took back. Written against the bare table
+ * name, which is how every metric query reads its source (no alias). Exported
+ * for the detail drawer, whose list must match the count.
+ */
+export const REVIEW_EVENTS_COUNTED = Prisma.sql`
+    AND "BookReviewEvent"."action" <> 'UNDO_FUSION'
+    AND NOT ("BookReviewEvent"."action" = 'FUSION' AND EXISTS (
+        SELECT 1 FROM "BookReviewEvent" u
+        WHERE u."action" = 'UNDO_FUSION'
+          AND u."bookId" = "BookReviewEvent"."bookId"
+          AND u."otherBookId" = "BookReviewEvent"."otherBookId"
+          AND u."createdAt" > "BookReviewEvent"."createdAt"))`;
+
 export const METRIC_SOURCES: Record<TrendMetric, MetricSource> = {
     books: {
         table: Prisma.sql`"Book"`,
@@ -113,10 +128,14 @@ export const METRIC_SOURCES: Record<TrendMetric, MetricSource> = {
         // flips needsReview — so without its own log that work was invisible
         // here. BookReviewEvent is not an audited model, so it does not overlap
         // auditEvents either, and belongs in the « Tous » total.
+        //
+        // A manual fusion can be undone (lib/books/fusionUndo.ts): the fusion
+        // then no longer counts, and neither does its undo — together they
+        // treated nothing. The UNDO_FUSION row repeats the pair, later in time.
         table: Prisma.sql`"BookReviewEvent"`,
         dateColumn: Prisma.sql`"createdAt"`,
         actorExpr: orSystem(Prisma.sql`"performedById"`),
-        extraWhere: Prisma.empty,
+        extraWhere: REVIEW_EVENTS_COUNTED,
         typeColumn: Prisma.sql`"action"`,
     },
     auditEvents: {

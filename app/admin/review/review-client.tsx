@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { announceNavigation } from '@/components/NavigationFeedback';
 import {
@@ -16,6 +16,7 @@ import {
     Replace,
     X,
     MoreHorizontal,
+    RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -58,7 +59,8 @@ import {
 } from '@/lib/audio-enums';
 import { BookSearchCombobox, bookLabel } from '@/admin/BookSearchCombobox';
 import { formatCalendarDate } from '@/lib/calendar-date';
-import { fuseBooks, deleteBook, dismissReview, escalateReview, type ActionResult } from './actions';
+import { fuseBooks, deleteBook, dismissReview, escalateReview, undoFusion, type ActionResult } from './actions';
+import type { UndoableFusion } from '@/lib/books/fusionUndo';
 import { parisDate } from '@/lib/paris-day';
 import { AideLink } from '@/components/ui/admin/AideLink';
 import { AdminPageHeader } from "@/components/ui/admin/AdminPageHeader";
@@ -100,7 +102,19 @@ export interface ReviewPair {
     candidates: ReviewBook[];
 }
 
+export type ReviewTab = 'a-traiter' | 'fusions';
+
+const TAB_LABELS: Record<ReviewTab, string> = {
+    'a-traiter': 'À traiter',
+    fusions: 'Fusions manuelles',
+};
+
 interface Props {
+    tab: ReviewTab;
+    /** Les fusions manuelles récentes encore annulables (onglet « Fusions manuelles »). */
+    fusions: UndoableFusion[];
+    /** Toute la file, sans la recherche : le nombre de l'onglet « À traiter ». */
+    queueCount: number;
     pairs: ReviewPair[];
     /** Page courante, taille, et le total : les résultats de la recherche, ou toute la file. */
     pagination: PageInfo;
@@ -158,9 +172,19 @@ type Pending =
           pulledLabels: string[];
           /** Ce que l'import proposait, pour que la trace dise qui a choisi. */
           proposedMatchId: number | null;
+          /** Venue de « Fusionner deux livres » : le panneau se ferme après. */
+          fromPanel?: boolean;
       }
     | { kind: 'delete'; bookId: number; title: string }
+    | { kind: 'undo'; fusion: UndoableFusion }
     | null;
+
+/**
+ * Le couple vient du permanent, pas de l'import — même règle que `manual` dans
+ * fuseBooks. Une telle fusion s'annule ; celle d'un couple de l'import non.
+ */
+const isManualFusion = (p: { removedId: number; proposedMatchId: number | null }) =>
+    p.proposedMatchId !== p.removedId;
 
 /** The pair being handed over, while the note is being written. */
 interface EscalationTarget {
@@ -171,11 +195,13 @@ interface EscalationTarget {
     audioConflict: boolean;
 }
 
-export default function ReviewClient({ pairs, pagination, search, searchSuggestions }: Props) {
+export default function ReviewClient({ tab, fusions, queueCount, pairs, pagination, search, searchSuggestions }: Props) {
     const total = pagination.total;
     const router = useRouter();
     const [searchTerm, setSearchTerm] = useState(search);
     const [pending, setPending] = useState<Pending>(null);
+    /** « Fusionner deux livres » ouvert en tête de liste. */
+    const [manualOpen, setManualOpen] = useState(false);
     /** Pair being handed over to Stéphan, and the note that goes with it. */
     const [escalation, setEscalation] = useState<EscalationTarget | null>(null);
     const [note, setNote] = useState('');
@@ -250,11 +276,21 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
             run(
                 () =>
                     fuseBooks(pending.survivorId, pending.removedId, pending.overrides, pending.proposedMatchId),
-                undefined,
+                pending.fromPanel ? () => setManualOpen(false) : undefined,
                 `Doublons : fusionner #${pending.removedId} dans #${pending.survivorId}`,
+            );
+        else if (pending.kind === 'undo')
+            run(
+                () => undoFusion(pending.fusion.eventId),
+                undefined,
+                `Doublons : annuler la fusion de #${pending.fusion.removed.id} dans #${pending.fusion.survivor.id}`,
             );
         else run(() => deleteBook(pending.bookId), undefined, `Doublons : supprimer #${pending.bookId}`);
     };
+
+    const selectTab = (t: ReviewTab) =>
+        // Un onglet repart de la première page, sans la recherche de l'autre.
+        startNav(() => router.push(t === 'fusions' ? '/admin/review?tab=fusions' : '/admin/review'));
 
     // Barre de pages : un clic simple navigue dans la transition de navigation.
     const goHref = (href: string) => startNav(() => router.push(href, { scroll: false }));
@@ -286,9 +322,41 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
                         title="Doublons"
                         section="Doublons"
                         aide={<AideLink section="doublons" />}
-                        description={!search && total === 0 && 'Aucun livre en attente de révision.'}
+                        description={
+                            tab === 'fusions'
+                                ? 'Les fusions faites à la main, les plus récentes d’abord. Une fusion plus ancienne s’annule depuis la fiche du livre absorbé.'
+                                : !search && total === 0 && 'Aucun livre en attente de révision.'
+                        }
+                        actions={
+                            <Button
+                                className="w-full sm:w-auto bg-primary hover:bg-primary/90"
+                                disabled={busy || manualOpen}
+                                onClick={() => setManualOpen(true)}
+                            >
+                                <ArrowLeftRight className="mr-2 h-4 w-4" />
+                                Fusionner deux livres
+                            </Button>
+                        }
                     />
 
+                    {/* Même rangée d'onglets qu'Audio orphelin : la file, et ce qui a
+                        été traité à la main et peut encore se défaire. */}
+                    <div className="flex flex-wrap gap-2">
+                        {(Object.keys(TAB_LABELS) as ReviewTab[]).map((t) => (
+                            <Button
+                                key={t}
+                                type="button"
+                                size="sm"
+                                variant={tab === t ? 'default' : 'outline'}
+                                disabled={busy}
+                                onClick={() => selectTab(t)}
+                            >
+                                {TAB_LABELS[t]} ({t === 'fusions' ? fusions.length : queueCount})
+                            </Button>
+                        ))}
+                    </div>
+
+                    {tab === 'a-traiter' && (
                     <div className="flex gap-2">
                         <AdminSearchField
                             id="review-search"
@@ -309,9 +377,41 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
                             Rechercher
                         </Button>
                     </div>
+                    )}
                 </CardHeader>
             </Card>
 
+            {manualOpen && (
+                <ManualFusePanel
+                    busy={busy}
+                    onRequestFuse={(p) => setPending({ kind: 'fuse', ...p, fromPanel: true })}
+                    onClose={() => setManualOpen(false)}
+                    onListen={setAudioBook}
+                />
+            )}
+
+            {tab === 'fusions' && (
+                <div className="space-y-4">
+                    {fusions.length === 0 ? (
+                        <Card>
+                            <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                                Aucune fusion manuelle à annuler.
+                            </CardContent>
+                        </Card>
+                    ) : (
+                        fusions.map((f) => (
+                            <FusionCard
+                                key={f.eventId}
+                                fusion={f}
+                                busy={busy}
+                                onUndo={() => setPending({ kind: 'undo', fusion: f })}
+                            />
+                        ))
+                    )}
+                </div>
+            )}
+
+            {tab === 'a-traiter' && (
             <AdminPaginatedList
                 info={pagination}
                 noun={{ one: 'livre', many: 'livres' }}
@@ -363,12 +463,17 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
 
             </div>
             </AdminPaginatedList>
+            )}
 
             <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            {pending?.kind === 'fuse' ? 'Confirmer la fusion' : 'Confirmer la suppression'}
+                            {pending?.kind === 'fuse'
+                                ? 'Confirmer la fusion'
+                                : pending?.kind === 'undo'
+                                  ? 'Annuler cette fusion ?'
+                                  : 'Confirmer la suppression'}
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>
                             <div className="space-y-2">
@@ -380,7 +485,28 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
                                                 ? 'La fiche fusionnée conserve ses valeurs actuelles.'
                                                 : `Valeurs reprises de l’autre version : ${pending.pulledLabels.join(', ')}.`}
                                         </p>
-                                        <p className="text-destructive">Cette action est irréversible.</p>
+                                        {isManualFusion(pending) ? (
+                                            <p>
+                                                La fiche absorbée est retirée du catalogue. Vous pourrez annuler la
+                                                fusion depuis l’onglet « Fusions manuelles ».
+                                            </p>
+                                        ) : (
+                                            <p className="text-destructive">Cette action est irréversible.</p>
+                                        )}
+                                    </>
+                                )}
+                                {pending?.kind === 'undo' && (
+                                    <>
+                                        <p>
+                                            <strong>« {pending.fusion.removed.title} »</strong> (#{pending.fusion.removed.id})
+                                            revient au catalogue, avec les demandes, attributions, genres, listes et
+                                            l’enregistrement que la fusion avait passés sur « {pending.fusion.survivor.title} ».
+                                        </p>
+                                        <p>
+                                            Les valeurs reprises sur « {pending.fusion.survivor.title} » retrouvent leur
+                                            valeur d’avant, sauf celles modifiées depuis. Ce qui y a été ajouté depuis la
+                                            fusion y reste.
+                                        </p>
                                     </>
                                 )}
                                 {pending?.kind === 'delete' && (
@@ -396,16 +522,25 @@ export default function ReviewClient({ pairs, pagination, search, searchSuggesti
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isPending}>Annuler</AlertDialogCancel>
+                        {/* « Annuler » à côté d'« Annuler la fusion » se lirait comme
+                            le même geste. */}
+                        <AlertDialogCancel disabled={isPending}>
+                            {pending?.kind === 'undo' ? 'Garder la fusion' : 'Annuler'}
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             onClick={(e) => {
                                 e.preventDefault();
                                 confirm();
                             }}
                             disabled={isPending}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            // Annuler une fusion rend une fiche : rien de destructeur.
+                            className={
+                                pending?.kind === 'undo'
+                                    ? undefined
+                                    : 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                            }
                         >
-                            {isPending ? 'En cours…' : 'Confirmer'}
+                            {isPending ? 'En cours…' : pending?.kind === 'undo' ? 'Annuler la fusion' : 'Confirmer'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -520,8 +655,6 @@ function PairCard({
     onListen: (book: ReviewBook) => void;
 }) {
     const [mode, setMode] = useState<'collapsed' | 'fuse' | 'distinct'>('collapsed');
-    // Fields to pull FROM the matched (Access import) record onto the kept site book.
-    const [overrides, setOverrides] = useState<Set<string>>(new Set());
     /**
      * Le livre que le permanent a mis en face, à la place de celui que l'import
      * proposait. Le rapprochement de l'import est un indice, pas un verdict : il
@@ -536,8 +669,9 @@ function PairCard({
     // Changer de livre en face invalide les cases cochées : elles désignaient des
     // champs de l'ancienne fiche.
     const chooseMatch = (book: ReviewBook | null) => {
+        // Les cases cochées vivent dans FuseComparison, remonté (key) quand le
+        // livre en face change.
         setChosenMatch(book);
-        setOverrides(new Set());
         setPicking(false);
         setMode(book ? 'fuse' : 'collapsed');
     };
@@ -596,40 +730,6 @@ function PairCard({
     // case the fusion succeeds and the card was merely pessimistic.
     const audioConflict = isDoubleRecording(flagged, matched);
     const diffCount = FIELDS.filter((f) => f.overridable && differs(f, flagged, matched)).length;
-
-    // Always keep the flagged book — it's the live site catalogue entry that already
-    // carries the orders/attributions; the matched record (the Access import) is deleted.
-    const survivor = flagged;
-    const removed = matched;
-    // Mirrors resolveAudioSide: the folder that actually holds tracks is the one
-    // the fused fiche keeps, not simply the survivor's.
-    const resultingAudio = bookHoldsTracks(survivor)
-        ? survivor.audio_filepath
-        : bookHoldsTracks(removed)
-          ? removed.audio_filepath
-          : (survivor.audio_filepath ?? removed.audio_filepath);
-
-    const toggleField = (key: string, takeFromRemoved: boolean) => {
-        setOverrides((prev) => {
-            const next = new Set(prev);
-            if (takeFromRemoved) next.add(key);
-            else next.delete(key);
-            return next;
-        });
-    };
-
-    const startFuse = () => {
-        const pulledLabels = FIELDS.filter((f) => overrides.has(String(f.key))).map((f) => f.label);
-        onRequestFuse({
-            survivorId: survivor.id,
-            removedId: removed.id,
-            overrides: [...overrides],
-            pulledLabels,
-            proposedMatchId: proposed?.id ?? null,
-        });
-    };
-
-    const diffFields = FIELDS.filter((f) => differs(f, flagged, matched));
 
     // The card's secondary ways out, in one menu next to its main button rather
     // than three buttons scattered over it. Escalation is in there on every
@@ -747,114 +847,26 @@ function PairCard({
                 )}
 
                 {mode === 'fuse' && (
-                    <div className="space-y-4">
-                        <p className="text-sm text-muted-foreground">
-                            Pour chaque champ différent, cochez la valeur à garder dans la fiche fusionnée.
-                        </p>
-
-                        {diffFields.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">
-                                Aucune différence à arbitrer. Le livre conservé garde toutes ses valeurs.
-                            </p>
-                        ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full border-collapse text-sm">
-                                    <thead>
-                                        <tr className="border-b border-border text-left">
-                                            <th className="py-2 pr-4 font-medium text-muted-foreground w-40">Champ divergent</th>
-                                            <ColHeader book={flagged} />
-                                            <ColHeader book={matched} />
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {diffFields.map((f) => {
-                                            const key = String(f.key);
-                                            const selectable = f.overridable;
-                                            // For auto/forced fields, the value that survives is locked:
-                                            // audio → whichever side actually has a file; otherwise the survivor.
-                                            const forcedKeptId = selectable
-                                                ? null
-                                                : f.key === 'audio_filepath'
-                                                  ? hasAudio(survivor)
-                                                      ? survivor.id
-                                                      : hasAudio(removed)
-                                                        ? removed.id
-                                                        : null
-                                                  : survivor.id;
-                                            return (
-                                                <tr key={key} className="border-b border-border/60 align-top">
-                                                    <td className="py-2 pr-4 text-muted-foreground">{f.label}</td>
-                                                    {[flagged, matched].map((book) => {
-                                                        const isSurvivorCol = book.id === survivor.id;
-                                                        const checked = isSurvivorCol ? !overrides.has(key) : overrides.has(key);
-                                                        return (
-                                                            <td key={book.id} className="py-2 px-3">
-                                                                {selectable ? (
-                                                                    <label className="flex items-start gap-2 cursor-pointer">
-                                                                        <Checkbox
-                                                                            checked={checked}
-                                                                            disabled={busy}
-                                                                            onCheckedChange={() =>
-                                                                                toggleField(key, !isSurvivorCol)
-                                                                            }
-                                                                            className="mt-0.5"
-                                                                        />
-                                                                        <span className={checked ? 'font-medium' : 'text-muted-foreground'}>
-                                                                            {f.render(book)}
-                                                                        </span>
-                                                                    </label>
-                                                                ) : (
-                                                                    <label className="flex items-start gap-2">
-                                                                        <Checkbox
-                                                                            checked={book.id === forcedKeptId}
-                                                                            disabled
-                                                                            className="mt-0.5"
-                                                                        />
-                                                                        <span
-                                                                            className={
-                                                                                book.id === forcedKeptId
-                                                                                    ? 'font-medium'
-                                                                                    : 'text-muted-foreground'
-                                                                            }
-                                                                        >
-                                                                            {f.key === 'audio_filepath' && hasAudio(book) ? (
-                                                                                <span className="inline-flex items-center gap-1">
-                                                                                    <FileAudio className="h-3.5 w-3.5" />
-                                                                                    {f.render(book)}
-                                                                                </span>
-                                                                            ) : (
-                                                                                f.render(book)
-                                                                            )}
-                                                                        </span>
-                                                                    </label>
-                                                                )}
-                                                            </td>
-                                                        );
-                                                    })}
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-
-                        <p className="text-sm text-muted-foreground inline-flex items-center gap-1">
-                            <FileAudio className="h-3.5 w-3.5" />
-                            Fichier audio conservé : <span className="font-medium">{fmtText(resultingAudio)}</span>
-                        </p>
-
-                        <div className="flex flex-wrap gap-2 pt-1">
-                            {/* The audio conflict blocks the merge itself, never the comparison. */}
-                            <Button size="sm" disabled={busy || audioConflict} onClick={startFuse}>
-                                <ArrowLeftRight className="h-4 w-4" /> Fusionner les deux fiches
-                            </Button>
-                            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setMode('collapsed')}>
-                                Annuler
-                            </Button>
-                            {moreActions}
-                        </div>
-                    </div>
+                    <FuseComparison
+                        key={matched.id}
+                        // Always keep the flagged book — it's the live site catalogue
+                        // entry that already carries the orders/attributions; the
+                        // matched record (the Access import) is absorbed.
+                        survivor={flagged}
+                        removed={matched}
+                        busy={busy}
+                        onFuse={(fieldOverrides, pulledLabels) =>
+                            onRequestFuse({
+                                survivorId: flagged.id,
+                                removedId: matched.id,
+                                overrides: fieldOverrides,
+                                pulledLabels,
+                                proposedMatchId: proposed?.id ?? null,
+                            })
+                        }
+                        onCancel={() => setMode('collapsed')}
+                        extraActions={moreActions}
+                    />
                 )}
 
                 {mode === 'distinct' && (
@@ -935,6 +947,351 @@ function PairCard({
                         Signalé le {fmtDate(flagged.escalatedAt)} — traitement manuel en attente.
                     </p>
                 )}
+            </CardContent>
+        </Card>
+    );
+}
+
+/**
+ * Le tableau des champs qui diffèrent, une case par valeur à garder, et le
+ * bouton qui demande la fusion. Partagé par les cartes de la file et par
+ * « Fusionner deux livres » : une seule façon de choisir ce que garde la fiche
+ * fusionnée. Remonté (key) quand l'une des deux fiches change, ce qui remet les
+ * cases à zéro — elles désignaient des champs de l'ancienne fiche.
+ */
+function FuseComparison({
+    survivor,
+    removed,
+    busy,
+    onFuse,
+    onCancel,
+    extraActions,
+}: {
+    /** Toujours la fiche conservée : celle de la file, ou la « Fiche conservée » choisie. */
+    survivor: ReviewBook;
+    removed: ReviewBook;
+    busy: boolean;
+    onFuse: (overrides: string[], pulledLabels: string[]) => void;
+    onCancel: () => void;
+    extraActions?: ReactNode;
+}) {
+    // Fields to pull FROM the removed record onto the kept book.
+    const [overrides, setOverrides] = useState<Set<string>>(new Set());
+
+    const audioConflict = isDoubleRecording(survivor, removed);
+    // Mirrors resolveAudioSide: the folder that actually holds tracks is the one
+    // the fused fiche keeps, not simply the survivor's.
+    const resultingAudio = bookHoldsTracks(survivor)
+        ? survivor.audio_filepath
+        : bookHoldsTracks(removed)
+          ? removed.audio_filepath
+          : (survivor.audio_filepath ?? removed.audio_filepath);
+
+    const toggleField = (key: string, takeFromRemoved: boolean) => {
+        setOverrides((prev) => {
+            const next = new Set(prev);
+            if (takeFromRemoved) next.add(key);
+            else next.delete(key);
+            return next;
+        });
+    };
+
+    const startFuse = () => {
+        const pulledLabels = FIELDS.filter((f) => overrides.has(String(f.key))).map((f) => f.label);
+        onFuse([...overrides], pulledLabels);
+    };
+
+    const diffFields = FIELDS.filter((f) => differs(f, survivor, removed));
+
+    return (
+        <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+                Pour chaque champ différent, cochez la valeur à garder dans la fiche fusionnée.
+            </p>
+
+            {diffFields.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                    Aucune différence à arbitrer. Le livre conservé garde toutes ses valeurs.
+                </p>
+            ) : (
+                <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-sm">
+                        <thead>
+                            <tr className="border-b border-border text-left">
+                                <th className="py-2 pr-4 font-medium text-muted-foreground w-40">Champ divergent</th>
+                                <ColHeader book={survivor} />
+                                <ColHeader book={removed} />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {diffFields.map((f) => {
+                                const key = String(f.key);
+                                const selectable = f.overridable;
+                                // For auto/forced fields, the value that survives is locked:
+                                // audio → whichever side actually has a file; otherwise the survivor.
+                                const forcedKeptId = selectable
+                                    ? null
+                                    : f.key === 'audio_filepath'
+                                      ? hasAudio(survivor)
+                                          ? survivor.id
+                                          : hasAudio(removed)
+                                            ? removed.id
+                                            : null
+                                      : survivor.id;
+                                return (
+                                    <tr key={key} className="border-b border-border/60 align-top">
+                                        <td className="py-2 pr-4 text-muted-foreground">{f.label}</td>
+                                        {[survivor, removed].map((book) => {
+                                            const isSurvivorCol = book.id === survivor.id;
+                                            const checked = isSurvivorCol ? !overrides.has(key) : overrides.has(key);
+                                            return (
+                                                <td key={book.id} className="py-2 px-3">
+                                                    {selectable ? (
+                                                        <label className="flex items-start gap-2 cursor-pointer">
+                                                            <Checkbox
+                                                                checked={checked}
+                                                                disabled={busy}
+                                                                onCheckedChange={() =>
+                                                                    toggleField(key, !isSurvivorCol)
+                                                                }
+                                                                className="mt-0.5"
+                                                            />
+                                                            <span className={checked ? 'font-medium' : 'text-muted-foreground'}>
+                                                                {f.render(book)}
+                                                            </span>
+                                                        </label>
+                                                    ) : (
+                                                        <label className="flex items-start gap-2">
+                                                            <Checkbox
+                                                                checked={book.id === forcedKeptId}
+                                                                disabled
+                                                                className="mt-0.5"
+                                                            />
+                                                            <span
+                                                                className={
+                                                                    book.id === forcedKeptId
+                                                                        ? 'font-medium'
+                                                                        : 'text-muted-foreground'
+                                                                }
+                                                            >
+                                                                {f.key === 'audio_filepath' && hasAudio(book) ? (
+                                                                    <span className="inline-flex items-center gap-1">
+                                                                        <FileAudio className="h-3.5 w-3.5" />
+                                                                        {f.render(book)}
+                                                                    </span>
+                                                                ) : (
+                                                                    f.render(book)
+                                                                )}
+                                                            </span>
+                                                        </label>
+                                                    )}
+                                                </td>
+                                            );
+                                        })}
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            <p className="text-sm text-muted-foreground inline-flex items-center gap-1">
+                <FileAudio className="h-3.5 w-3.5" />
+                Fichier audio conservé : <span className="font-medium">{fmtText(resultingAudio)}</span>
+            </p>
+
+            <div className="flex flex-wrap gap-2 pt-1">
+                {/* The audio conflict blocks the merge itself, never the comparison. */}
+                <Button size="sm" disabled={busy || audioConflict} onClick={startFuse}>
+                    <ArrowLeftRight className="h-4 w-4" /> Fusionner les deux fiches
+                </Button>
+                <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
+                    Annuler
+                </Button>
+                {extraActions}
+            </div>
+        </div>
+    );
+}
+
+/**
+ * « Fusionner deux livres » : deux fiches que la file ne rapproche pas — l'import
+ * ne les a pas signalées, ou pas ensemble. Le permanent les choisit toutes les
+ * deux, et dit laquelle garder : sans signalement, aucune n'est « la fiche du
+ * site » d'office, d'où le choix explicite et « Inverser ». Le reste — tableau,
+ * confirmation, règle du double enregistrement — est celui de la file.
+ *
+ * Une telle fusion s'annule (onglet « Fusions manuelles ») : voir
+ * lib/books/fusionUndo.ts.
+ */
+function ManualFusePanel({
+    busy,
+    onRequestFuse,
+    onClose,
+    onListen,
+}: {
+    busy: boolean;
+    onRequestFuse: (p: FusePayload) => void;
+    onClose: () => void;
+    onListen: (book: ReviewBook) => void;
+}) {
+    const [kept, setKept] = useState<ReviewBook | null>(null);
+    const [absorbed, setAbsorbed] = useState<ReviewBook | null>(null);
+    const keptLabelId = useId();
+    const absorbedLabelId = useId();
+
+    const same = !!kept && !!absorbed && kept.id === absorbed.id;
+    const ready = !!kept && !!absorbed && !same;
+    const audioConflict = ready && isDoubleRecording(kept, absorbed);
+
+    const swap = () => {
+        setKept(absorbed);
+        setAbsorbed(kept);
+    };
+
+    const pickerValue = (b: ReviewBook) => `#${b.id} — ${bookLabel(b)} · ${b.author}`;
+
+    return (
+        <Card>
+            <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
+                <div className="space-y-1.5">
+                    <CardTitle as="h2" className="text-base">
+                        Fusionner deux livres
+                    </CardTitle>
+                    <CardDescription>
+                        Pour deux fiches qui décrivent le même livre, même si la file ne les a pas rapprochées. La
+                        fiche conservée reçoit les demandes, attributions, genres et listes de l’autre, qui est
+                        retirée du catalogue. Une fusion faite ici peut être annulée.
+                    </CardDescription>
+                </div>
+                <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
+                    <X className="h-4 w-4" /> Fermer
+                </Button>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
+                    <div className="min-w-0 space-y-1">
+                        <Label id={keptLabelId}>Fiche conservée</Label>
+                        <BookSearchCombobox<ReviewBook>
+                            value={kept}
+                            onSelect={(b) => setKept(b)}
+                            labelledBy={keptLabelId}
+                            renderValue={pickerValue}
+                            placeholder="Titre, auteur, ISBN ou numéro…"
+                            viewHref={(b) => `/admin/books?book=${b.id}`}
+                        />
+                    </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy || (!kept && !absorbed)}
+                        onClick={swap}
+                        aria-label="Inverser la fiche conservée et la fiche absorbée"
+                    >
+                        <ArrowLeftRight className="h-4 w-4" /> Inverser
+                    </Button>
+                    <div className="min-w-0 space-y-1">
+                        <Label id={absorbedLabelId}>Fiche absorbée</Label>
+                        <BookSearchCombobox<ReviewBook>
+                            value={absorbed}
+                            onSelect={(b) => setAbsorbed(b)}
+                            labelledBy={absorbedLabelId}
+                            renderValue={pickerValue}
+                            placeholder="Titre, auteur, ISBN ou numéro…"
+                            viewHref={(b) => `/admin/books?book=${b.id}`}
+                        />
+                    </div>
+                </div>
+
+                {same && (
+                    <p className="text-sm text-destructive">
+                        Les deux champs désignent la même fiche : choisissez deux livres différents.
+                    </p>
+                )}
+
+                {ready && (
+                    <div className="space-y-4 border-t border-border/60 pt-4">
+                        <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
+                            <BookHead book={kept} onListen={onListen} />
+                            <ArrowLeftRight className="mx-auto hidden h-5 w-5 text-muted-foreground sm:block" />
+                            <BookHead book={absorbed} align="right" onListen={onListen} />
+                        </div>
+
+                        {audioConflict && (
+                            <div className="flex items-start gap-2 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                                <span>
+                                    Double enregistrement audio : les deux fiches ont chacune un enregistrement. La
+                                    fusion est impossible, aucun des deux ne doit être perdu.
+                                </span>
+                            </div>
+                        )}
+
+                        <FuseComparison
+                            key={`${kept.id}-${absorbed.id}`}
+                            survivor={kept}
+                            removed={absorbed}
+                            busy={busy}
+                            onFuse={(fieldOverrides, pulledLabels) =>
+                                onRequestFuse({
+                                    survivorId: kept.id,
+                                    removedId: absorbed.id,
+                                    overrides: fieldOverrides,
+                                    pulledLabels,
+                                    // Aucun rapprochement de l'import : la trace dira « manuel ».
+                                    proposedMatchId: null,
+                                })
+                            }
+                            onCancel={onClose}
+                        />
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
+/**
+ * Une fusion manuelle encore annulable. Même forme que les « Écartés »
+ * d'Audio orphelin : ce qui a été fait, quand, et le geste qui le défait.
+ */
+function FusionCard({ fusion, busy, onUndo }: { fusion: UndoableFusion; busy: boolean; onUndo: () => void }) {
+    const { survivor, removed } = fusion;
+    return (
+        <Card>
+            <CardHeader className="space-y-0">
+                <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
+                    <div>
+                        <div className="text-sm text-muted-foreground">Fiche conservée</div>
+                        <div className="font-semibold">
+                            {survivor.title}{' '}
+                            <CopyIdButton id={survivor.id} label="du livre" className="font-normal text-muted-foreground" />
+                        </div>
+                        <div className="text-sm text-muted-foreground">{survivor.author}</div>
+                    </div>
+                    <ArrowLeftRight className="mx-auto hidden h-5 w-5 text-muted-foreground sm:block" />
+                    <div className="sm:text-right">
+                        <div className="text-sm text-muted-foreground">Fiche absorbée</div>
+                        <div className="font-semibold">
+                            {removed.title}{' '}
+                            <CopyIdButton id={removed.id} label="du livre" className="font-normal text-muted-foreground" />
+                        </div>
+                        <div className="text-sm text-muted-foreground">{removed.author}</div>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-field p-3">
+                    <p className="text-sm text-muted-foreground">
+                        Fusionnées le {fmtDate(fusion.at)}
+                        {fusion.by ? ` par ${fusion.by}` : ''}.
+                    </p>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={onUndo}>
+                        <RotateCcw className="h-4 w-4" /> Annuler la fusion
+                    </Button>
+                </div>
             </CardContent>
         </Card>
     );

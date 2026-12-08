@@ -13,6 +13,7 @@ import {
     parseDateParam,
     parseGranularityParam,
     parseMetricFilterParam,
+    REVIEW_EVENTS_COUNTED,
 } from '@/lib/stats';
 import { newsTypeLabels, type NewsType } from '@/types/news';
 import type {
@@ -246,6 +247,9 @@ async function loadItems(
             // Raw SQL on purpose: a fusion's removed book and a deleted one are
             // gone or soft-deleted, and the soft-delete extension would hide the
             // very books these decisions were about.
+            // The rows are those the count reads (REVIEW_EVENTS_COUNTED, which
+            // names the bare table — hence the subquery): an undone fusion is in
+            // neither.
             const rows = await prisma.$queryRaw<Array<{
                 id: number; action: string; bookId: number; bookTitle: string | null;
                 bookAuthor: string | null; bookDeleted: boolean | null;
@@ -256,7 +260,7 @@ async function loadItems(
                        b."deletedAt" IS NOT NULL AS "bookDeleted",
                        e."otherBookId", o.title AS "otherTitle",
                        ${isoUtc(Prisma.sql`e."createdAt"`)} AS at
-                FROM "BookReviewEvent" e
+                FROM (SELECT * FROM "BookReviewEvent" WHERE TRUE ${REVIEW_EVENTS_COUNTED}) e
                 LEFT JOIN "Book" b ON b.id = e."bookId"
                 LEFT JOIN "Book" o ON o.id = e."otherBookId"
                 WHERE ${actorCondition(Prisma.sql`e."performedById"`, actorId)}

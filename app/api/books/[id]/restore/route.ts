@@ -5,6 +5,8 @@ import { withAdmin } from '@/lib/auth/guards';
 import { revalidateChangedBooks, snapshotPublicBooks, type PublicBooksSnapshot } from '@/lib/revalidate-public';
 import { restoreTracksByIds } from '@/lib/audio/trash';
 import { isbnConflictMessage, readBookRestorePreview } from '@/lib/books/restorePreview';
+import { readAbsorbingFusion } from '@/lib/books/fusionUndo';
+import { parisDate } from '@/lib/paris-day';
 
 /**
  * Undo a soft deletion — the counterpart of DELETE /api/books/[id].
@@ -40,6 +42,14 @@ import { isbnConflictMessage, readBookRestorePreview } from '@/lib/books/restore
  *
  * Il n'est unique que parmi les fiches vivantes. Refus nommant la fiche qui le
  * porte, plutôt que l'erreur de contrainte de la base en 500.
+ *
+ * ## Une fiche absorbée par une fusion manuelle ne se restaure pas seule
+ *
+ * Ses demandes, attributions, genres et listes sont passés sur la fiche
+ * conservée : la ramener seule rendrait une fiche vide à côté d'une fiche qui
+ * garde tout. GET dit quelle fusion l'a absorbée (`fusion`), pour que la fenêtre
+ * propose « Annuler la fusion » à la place ; POST refuse. Voir
+ * lib/books/fusionUndo.ts.
  */
 export const maxDuration = 45;
 
@@ -79,11 +89,14 @@ export const GET = withAdmin(async (_request, { params }) => {
     }
 
     try {
-        const preview = await readBookRestorePreview(bookId);
+        const [preview, fusion] = await Promise.all([readBookRestorePreview(bookId), readAbsorbingFusion(bookId)]);
         if (!preview) return NextResponse.json({ message: 'Livre introuvable' }, { status: 404 });
         return NextResponse.json({
             ...preview,
-            isbnConflict: preview.isbnHolder ? isbnConflictMessage(preview.isbnHolder) : null,
+            // L'ISBN que la fusion a repris est celui de la fiche conservée :
+            // l'annulation le lui retire d'abord, ce n'est pas un conflit à montrer.
+            isbnConflict: preview.isbnHolder && !fusion ? isbnConflictMessage(preview.isbnHolder) : null,
+            fusion,
         });
     } catch (error) {
         return unexpectedErrorResponse({
@@ -159,6 +172,20 @@ export const POST = withAdmin(async (request, { params, me }) => {
                 restoredId: bookId,
                 alreadyActive: true,
             });
+        }
+
+        const fusion = await readAbsorbingFusion(bookId);
+        if (fusion) {
+            return NextResponse.json(
+                {
+                    message:
+                        `« ${book.title} » a été fusionné dans « ${fusion.survivor.title} » (n°${fusion.survivor.id}) ` +
+                        `le ${parisDate(new Date(fusion.at))} : ses demandes et attributions y sont passées. ` +
+                        'Annulez la fusion plutôt que de restaurer la fiche seule.',
+                    fusion,
+                },
+                { status: 409 },
+            );
         }
 
         if (preview.isbnHolder) {

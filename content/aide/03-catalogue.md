@@ -131,6 +131,8 @@ Les fichiers non cochés restent dans la [corbeille audio](/admin/aide/corbeille
 
 Si un autre livre porte aujourd'hui le même ISBN, la restauration est refusée et la fenêtre indique lequel. C'est souvent le même livre, saisi de nouveau : gardez alors cette autre fiche.
 
+Si le livre a été absorbé par une fusion faite à la main, ses demandes et attributions sont sur l'autre fiche : la fenêtre ne le restaure pas seul, elle propose « **Annuler la fusion** », qui lui rend tout. Voir [Annuler une fusion](/admin/aide/doublons#annuler-une-fusion).
+
 ## Éditeur audio
 
 Lorsque vous cliquez sur la pastille audio du catalogue ou sur « Ouvrir l'éditeur audio » dans le modal « Modifier le livre », le modal de « L'éditeur audio » s'ouvre. Pour cet exemple, j'utilise un livre qui est déjà disponible en version audio.

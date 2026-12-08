@@ -7,6 +7,7 @@ import ReviewClient, { type ReviewBook, type ReviewPair } from './review-client'
 import { pageInfo, pageSkip, parsePageParam, redirectPastLastPage } from '@/lib/pagination';
 import { bookReviewIdClauses, buildBookReviewSearchWhere } from '@/lib/search';
 import { rescueEmptySearch, RESCUE_CANDIDATES } from '@/lib/search-rescue';
+import { listUndoableFusions } from '@/lib/books/fusionUndo';
 
 export const metadata = { title: 'Doublons' };
 
@@ -16,6 +17,13 @@ export const revalidate = 0;
 // Fixé, sans « Lignes par page » : chaque carte de cette file coûte ses
 // propres requêtes (voir resizable, components/ui/admin/AdminPagination.tsx).
 const PER_PAGE = 10;
+
+/**
+ * « Fusions manuelles » : les plus récentes encore annulables. Une plus ancienne
+ * s'annule depuis la fiche absorbée (fenêtre « Restaurer ») — l'onglet sert à
+ * rattraper vite une erreur, pas à tenir l'historique.
+ */
+const RECENT_FUSIONS = 20;
 
 /** Past a handful the list stops being a shortlist; the search box takes over. */
 const MAX_CANDIDATES = 5;
@@ -80,6 +88,27 @@ export default async function AdminReviewPage({ searchParams }: PageProps) {
     const params = await searchParams;
     const page = parsePageParam(params.page);
     const q = (Array.isArray(params.q) ? params.q[0] : params.q) || '';
+    const tab = params.tab === 'fusions' ? 'fusions' : 'a-traiter';
+
+    // Les deux onglets affichent les deux nombres : la file entière (sans la
+    // recherche) et les fusions annulables.
+    const [fusions, queueCount] = await Promise.all([
+        listUndoableFusions(RECENT_FUSIONS),
+        prisma.book.count({ where: { needsReview: true } }),
+    ]);
+
+    if (tab === 'fusions') {
+        return (
+            <ReviewClient
+                tab="fusions"
+                fusions={fusions}
+                queueCount={queueCount}
+                pairs={[]}
+                pagination={pageInfo(1, PER_PAGE, 0)}
+                search=""
+            />
+        );
+    }
 
     const searchWhere = buildSearchWhere(q);
     const where: Prisma.BookWhereInput = { needsReview: true, ...(searchWhere ?? {}) };
@@ -193,6 +222,9 @@ export default async function AdminReviewPage({ searchParams }: PageProps) {
 
     return (
         <ReviewClient
+            tab="a-traiter"
+            fusions={fusions}
+            queueCount={queueCount}
             searchSuggestions={searchSuggestions}
             pairs={pairs}
             pagination={pagination}

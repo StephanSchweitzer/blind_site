@@ -170,7 +170,7 @@ export const METRIC_HINTS: Partial<Record<TrendMetric, string>> = {
     orders: 'Création, clôture, réouverture et changements de statut — quel que soit le chemin emprunté.',
     assignments: 'Création, clôture, réouverture et changements de statut — quel que soit le chemin emprunté.',
     audioEvents: 'Envoi, renommage, suppression et restauration de pistes.',
-    reviewEvents: 'Fusions, « pas un doublon » et suppressions faites depuis la file Doublons.',
+    reviewEvents: 'Fusions, « pas un doublon » et suppressions faites depuis la file Doublons. Une fusion annulée ne compte plus.',
     // Both windows, because the shorter one applies on its own once the table
     // passes its soft limit (lib/audit/retention.ts) — a hard-coded « 14 jours »
     // is simply wrong on the days that matter most.

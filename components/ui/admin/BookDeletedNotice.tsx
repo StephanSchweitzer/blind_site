@@ -20,7 +20,8 @@ import { ToastAction } from '@/components/ui/toast';
 import { parisDateTimeDisplay } from '@/lib/paris-day';
 import { formatSizeKb } from '@/lib/pricing';
 import { ApiErrorMessage, apiErrorToast } from '@/admin/ApiErrorMessage';
-import { toUserFacingError, userErrorFromResponse, type UserFacingError } from '@/lib/user-error';
+import { UserFacingError, toUserFacingError, userErrorFromResponse } from '@/lib/user-error';
+import { undoFusion } from '@/app/admin/review/actions';
 
 /**
  * La « cette fiche est supprimée » de la fiche livre — même rôle et même forme
@@ -32,6 +33,11 @@ import { toUserFacingError, userErrorFromResponse, type UserFacingError } from '
  * La confirmation demande quoi faire de l'audio resté en corbeille, en deux
  * groupes — parti avec la suppression (coché) ou retiré avant (décoché) : voir
  * lib/books/restorePreview.ts pour pourquoi ce n'est plus automatique.
+ *
+ * Une fiche absorbée par une fusion manuelle ne se restaure pas seule — ses
+ * demandes et attributions sont sur la fiche conservée, et la route refuse :
+ * la fenêtre propose alors « Annuler la fusion », qui lui rend tout. Voir
+ * lib/books/fusionUndo.ts.
  */
 
 interface BookDeletedNoticeProps {
@@ -49,10 +55,20 @@ interface RestorableTrack {
     deletedAt: string;
 }
 
+interface AbsorbingFusion {
+    eventId: number;
+    at: string;
+    by: string | null;
+    survivor: { id: number; title: string };
+    /** Pourquoi l'annulation est impossible pour l'instant, ou null. */
+    blocker: { message: string } | null;
+}
+
 interface RestorePreview {
     isbnConflict: string | null;
     isbnHolder: { id: number; title: string } | null;
     audio: { withDeletion: RestorableTrack[]; earlier: RestorableTrack[] };
+    fusion: AbsorbingFusion | null;
 }
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
@@ -243,7 +259,33 @@ export default function BookDeletedNotice({
         ...(earlierChecked ? earlier : []),
     ];
     const hasAudio = withDeletion.length + earlier.length > 0;
-    const blocked = !preview || !!preview.isbnConflict;
+    const fusion = preview?.fusion ?? null;
+    const blocked = !preview || (fusion ? !!fusion.blocker : !!preview.isbnConflict);
+
+    const handleUndoFusion = async () => {
+        if (!fusion) return;
+        setIsRestoring(true);
+        try {
+            const result = await undoFusion(fusion.eventId);
+            if (!result.ok) {
+                throw new UserFacingError(result.message, result.unexpected ? 'unexpected' : 'known', {
+                    ref: result.ref,
+                });
+            }
+            toast({ title: 'Fusion annulée', description: result.message });
+            setConfirmOpen(false);
+            onRestored();
+        } catch (error) {
+            toast(
+                apiErrorToast(error, {
+                    title: 'Annulation impossible',
+                    action: `Annuler la fusion du livre #${bookId} dans #${fusion.survivor.id}`,
+                }),
+            );
+        } finally {
+            setIsRestoring(false);
+        }
+    };
 
     const handleRestore = async () => {
         setIsRestoring(true);
@@ -331,7 +373,9 @@ export default function BookDeletedNotice({
             <AlertDialog open={confirmOpen} onOpenChange={(open) => !isRestoring && setConfirmOpen(open)}>
                 <AlertDialogContent className="max-w-lg">
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Restaurer « {title} » ?</AlertDialogTitle>
+                        <AlertDialogTitle>
+                            {fusion ? `Annuler la fusion de « ${title} » ?` : `Restaurer « ${title} » ?`}
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
                             La fiche redeviendra visible partout aux ECA : listes, recherches et
                             menus déroulants.
@@ -354,6 +398,28 @@ export default function BookDeletedNotice({
                         </p>
                     )}
 
+                    {fusion && (
+                        <div className="space-y-2 rounded-md border border-border bg-field p-3 text-sm">
+                            <p>
+                                Cette fiche a été fusionnée dans « {fusion.survivor.title} » (n°{fusion.survivor.id}) le{' '}
+                                {parisDateTimeDisplay(fusion.at)}
+                                {fusion.by ? ` par ${fusion.by}` : ''}. Ses demandes, attributions, genres et listes y
+                                sont passés : restaurée seule, elle reviendrait vide. Annuler la fusion lui rend tout.
+                            </p>
+                            <IntentLink
+                                href={`/admin/books?book=${fusion.survivor.id}`}
+                                className="inline-block font-medium underline underline-offset-2"
+                            >
+                                Voir la fiche « {fusion.survivor.title} »
+                            </IntentLink>
+                            {fusion.blocker && (
+                                <p role="alert" className="text-amber-900 dark:text-amber-200">
+                                    {fusion.blocker.message}
+                                </p>
+                            )}
+                        </div>
+                    )}
+
                     {preview?.isbnConflict && (
                         <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                             <AlertTriangle size={16} className="mt-0.5 shrink-0" />
@@ -371,14 +437,14 @@ export default function BookDeletedNotice({
                         </div>
                     )}
 
-                    {preview && !preview.isbnConflict && !hasAudio && (
+                    {preview && !fusion && !preview.isbnConflict && !hasAudio && (
                         <p className="text-sm text-muted-foreground">
                             Aucune piste de ce livre n’est en corbeille : son dossier audio revient
                             tel quel.
                         </p>
                     )}
 
-                    {preview && !preview.isbnConflict && hasAudio && (
+                    {preview && !fusion && !preview.isbnConflict && hasAudio && (
                         <div className="space-y-2">
                             <p className="text-sm font-medium text-foreground">Audio en corbeille</p>
                             {withDeletion.length > 0 && (
@@ -423,18 +489,23 @@ export default function BookDeletedNotice({
                     </div>
 
                     <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isRestoring}>Annuler</AlertDialogCancel>
+                        {/* « Annuler » à côté d'« Annuler la fusion » se lirait comme le même geste. */}
+                        <AlertDialogCancel disabled={isRestoring}>
+                            {fusion ? 'Garder la fusion' : 'Annuler'}
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             onClick={(e) => {
                                 // Keep the dialog up while the request runs, so the
                                 // action cannot be fired twice on a slow network.
                                 e.preventDefault();
-                                void handleRestore();
+                                void (fusion ? handleUndoFusion() : handleRestore());
                             }}
                             disabled={isRestoring || blocked}
                         >
                             {isRestoring && <Loader2 size={14} className="mr-1.5 animate-spin" />}
-                            {chosen.length > 0
+                            {fusion
+                                ? 'Annuler la fusion'
+                                : chosen.length > 0
                                 ? `Restaurer la fiche et ${tracksLabel(chosen.length)}`
                                 : hasAudio
                                     ? 'Restaurer la fiche seule'

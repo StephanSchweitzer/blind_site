@@ -765,6 +765,10 @@ enum BookReviewAction {
   FUSION
   DISMISS
   DELETE
+  /// A manual fusion taken back (undoFusion in app/admin/review/actions.ts).
+  /// bookId/otherBookId repeat the FUSION row's pair, which is how /admin/stats
+  /// knows that fusion no longer counts.
+  UNDO_FUSION
 }
 
 /// Append-only log of every decision taken in the Doublons queue, one row per

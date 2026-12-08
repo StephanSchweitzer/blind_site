@@ -12,6 +12,9 @@ import { getUserDisplayName } from '@/lib/users/displayName';
 import { deleteBookWithAudio } from '@/lib/books/deleteBookWithAudio';
 import { DeletedBookError, lockLiveBooks } from '@/lib/books/liveBookGuard';
 import { unexpectedErrorResult } from '@/lib/api-errors';
+import { recordFusionMoves, undoFusionCore, UndoRefusal } from '@/lib/books/fusionUndo';
+import { isbnConflictMessage } from '@/lib/books/restorePreview';
+import { repriceOpenOrdersForBook } from '@/lib/pricing-sync';
 
 /**
  * `unexpected` + `ref` : l'échec n'a pas de cause connue — le toast le dit et
@@ -130,6 +133,9 @@ async function resolveAudioSide(
  * (everything else keeps the survivor's value). Reassigns relations, applies the
  * chosen fields, always preserves an audio path, deletes the removed book, clears
  * the review flag, and appends an immutable BookMergeEvent with a snapshot.
+ *
+ * A manual pairing (see `manual` below) soft-deletes the removed book instead
+ * and records what it moved, so that undoFusion can take it back.
  */
 export async function fuseBooks(
     survivorId: number,
@@ -152,6 +158,12 @@ export async function fuseBooks(
         }
 
         const fields = [...new Set(overrides)].filter((f) => OVERRIDABLE.has(f));
+        // Le permanent a formé ce couple lui-même : « Fusionner deux livres », ou
+        // un autre livre mis en face sur une carte. `null` = l'import n'avait
+        // rien trouvé, donc le couple vient aussi du permanent ; seule l'égalité
+        // stricte vaut « c'est l'import ». Une fusion manuelle se défait, celle
+        // d'un couple de l'import non (décision de Stephan, 2026-12-07).
+        const manual = proposedMatchId !== removedId;
 
         // Posé à la fin de la transaction : après, une exception ne peut plus se
         // dire « aucune modification enregistrée ».
@@ -172,8 +184,17 @@ export async function fuseBooks(
                 // findUnique voit les fiches supprimées : sans ce contrôle, les
                 // demandes et attributions du doublon passaient sur un survivant
                 // caché. Sous verrou, comme toute écriture qui rattache une
-                // demande à un livre — voir lockLiveBooks.
-                await lockLiveBooks(tx, [survivorId]);
+                // demande à un livre — voir lockLiveBooks. L'absorbée aussi : une
+                // fiche supprimée — peut-être absorbée par une autre fusion — n'a
+                // rien à céder, et la fusionner effacerait sa trace.
+                await lockLiveBooks(tx, [survivorId, removedId]);
+
+                // Une fusion manuelle se défait (voir lib/books/fusionUndo.ts) :
+                // ce qu'elle va déplacer est relevé AVANT de bouger, parce
+                // qu'après, rien ne dirait plus quelle demande venait d'où.
+                const undo = manual
+                    ? await recordFusionMoves(tx, survivor, removed, keepAudioFrom)
+                    : null;
 
                 // 1. Reassign relations off the removed book onto the survivor.
                 //    Assignment/Orders reference the book via `catalogueId` (no unique constraint).
@@ -246,20 +267,31 @@ export async function fuseBooks(
 
                 // 2. Snapshot + delete the removed book BEFORE writing scalars onto the survivor,
                 //    so pulling the removed book's @unique isbn can't collide with the still-live row.
-                // `pairing` dit qui a décidé que ces deux fiches allaient ensemble.
-                // BookMergeEvent est append-only et c'est la seule trace qui restera
-                // du couple : sans ce champ, une fusion faite contre le rapprochement
-                // de l'import est indistinguable d'une fusion qui l'a suivi.
-                // `null` = l'import n'avait rien trouvé, donc le couple vient aussi
-                // du permanent. Seule l'égalité stricte vaut « c'est l'import ».
-                const manual = proposedMatchId !== removedId;
+                // `pairing` dit qui a décidé que ces deux fiches allaient ensemble
+                // (voir `manual` plus haut). BookMergeEvent est append-only et c'est
+                // la seule trace qui restera du couple : sans ce champ, une fusion
+                // faite contre le rapprochement de l'import est indistinguable
+                // d'une fusion qui l'a suivi.
                 const snapshot = {
                     removedBook: JSON.parse(JSON.stringify(removed)),
                     overrides: fields,
                     pairing: manual ? 'manual' : 'import',
                     ...(manual ? { proposedMatchId } : {}),
+                    ...(undo ? { undo } : {}),
                 } as unknown as Prisma.InputJsonValue;
-                await tx.book.delete({ where: { id: removedId } });
+                if (manual) {
+                    // Supprimée en douceur : sa ligne garde ses propres valeurs,
+                    // que l'annulation lui rendra. L'ISBN ne gêne pas — l'index
+                    // unique ne compte que les fiches vivantes. Le chemin audio,
+                    // lui, est vidé (et noté dans `undo`) : une fiche cachée ne
+                    // doit pas revendiquer le dossier que la fusionnée garde.
+                    await tx.book.update({
+                        where: { id: removedId },
+                        data: { deletedAt: new Date(), audio_filepath: null },
+                    });
+                } else {
+                    await tx.book.delete({ where: { id: removedId } });
+                }
 
                 // 3. Apply the chosen field overrides onto the survivor, keep whichever
                 //    folder actually holds the recording, clear the review flag.
@@ -340,7 +372,7 @@ export async function fuseBooks(
                 return {
                     ok: false,
                     message:
-                        'Le livre à conserver a été supprimé du catalogue : restaurez-le avant de fusionner. ' +
+                        'Une des deux fiches a été supprimée du catalogue : restaurez-la avant de fusionner. ' +
                         'Aucune modification enregistrée.',
                 };
             }
@@ -355,6 +387,111 @@ export async function fuseBooks(
                     outcome: committed
                         ? 'Rechargez la page pour voir la fiche conservée.'
                         : 'Aucune modification enregistrée.',
+                }),
+            };
+        }
+    });
+}
+
+/** Contrainte d'unicité, quelle que soit la couche qui l'a signalée. */
+function isUniqueViolation(error: unknown): boolean {
+    const seen = new Set<unknown>();
+    let node: unknown = error;
+    while (node && typeof node === 'object' && !seen.has(node)) {
+        seen.add(node);
+        const o = node as { code?: unknown; originalCode?: unknown; cause?: unknown };
+        if (o.code === 'P2002' || o.code === '23505' || o.originalCode === '23505') return true;
+        node = o.cause;
+    }
+    return false;
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/**
+ * UNDO: défaire une fusion manuelle — voir lib/books/fusionUndo.ts.
+ *
+ * Après la transaction, comme après une fusion : l'audio des deux fiches est
+ * relu (le dossier a pu changer de fiche) et leurs demandes ouvertes
+ * retarifiées. La retarification est appelée explicitement : les demandes
+ * rendues à l'absorbée ont été tarifiées sur l'autre dossier, et
+ * refreshBookAudioState ne retarifie que si le poids STOCKÉ change — or celui de
+ * l'absorbée n'a pas bougé pendant qu'elle était cachée.
+ */
+export async function undoFusion(eventId: number): Promise<ActionResult> {
+    return asAdminAction(async (me) => {
+        if (!Number.isInteger(eventId)) return { ok: false, message: 'Identifiant invalide' };
+
+        const event = await prisma.bookMergeEvent.findUnique({
+            where: { id: eventId },
+            select: { canonicalId: true, duplicateId: true },
+        });
+        if (!event) return { ok: false, message: 'Cette fusion est introuvable.' };
+        const { canonicalId: survivorId, duplicateId: removedId } = event;
+
+        let committed = false;
+        try {
+            const publicBefore = await snapshotPublicBooks([survivorId, removedId]);
+            const outcome = await undoFusionCore(eventId, me.id);
+            committed = true;
+
+            for (const bookId of [survivorId, removedId]) {
+                try {
+                    await refreshBookAudioState(bookId, me.id);
+                    await repriceOpenOrdersForBook(bookId, me.id);
+                } catch (error) {
+                    console.error('undoFusion: audio state / repricing failed for book', bookId, error);
+                }
+            }
+
+            refresh();
+            await revalidateChangedBooks(publicBefore);
+
+            const moved = [
+                outcome.orders ? count(outcome.orders, 'demande', 'demandes') : null,
+                outcome.assignments ? count(outcome.assignments, 'attribution', 'attributions') : null,
+            ].filter(Boolean);
+            let message =
+                `Fusion annulée : « ${outcome.restored.title} » (n°${outcome.restored.id}) est de retour au catalogue` +
+                (moved.length ? ` avec ${moved.join(' et ')}.` : '.');
+            if (outcome.keptFields.length) {
+                message +=
+                    ` Modifié${outcome.keptFields.length > 1 ? 's' : ''} depuis la fusion, ` +
+                    `${outcome.keptFields.length > 1 ? 'ces champs restent' : 'ce champ reste'} tel` +
+                    `${outcome.keptFields.length > 1 ? 's' : ''} quel${outcome.keptFields.length > 1 ? 's' : ''} ` +
+                    `sur « ${outcome.survivor.title} » : ${outcome.keptFields.join(', ')}.`;
+            }
+            return { ok: true, message };
+        } catch (error) {
+            if (error instanceof UndoRefusal) return { ok: false, message: error.message };
+            // L'ISBN de la fiche absorbée est aujourd'hui porté par une
+            // troisième fiche vivante : même refus que « Restaurer ».
+            if (!committed && isUniqueViolation(error)) {
+                const removed = await prisma.book.findUnique({ where: { id: removedId }, select: { isbn: true } });
+                const holder = removed?.isbn
+                    ? await prisma.book.findFirst({
+                          where: { isbn: removed.isbn, NOT: { id: removedId } },
+                          select: { id: true, title: true, isbn: true },
+                      })
+                    : null;
+                if (holder?.isbn) {
+                    return {
+                        ok: false,
+                        message: `${isbnConflictMessage({ ...holder, isbn: holder.isbn })} La fusion n’a pas été annulée.`,
+                    };
+                }
+            }
+            return {
+                ok: false,
+                ...unexpectedErrorResult({
+                    where: `undoFusion(${eventId})`,
+                    error,
+                    what: committed
+                        ? 'La fusion est annulée, mais la mise à jour des pages qui suit a échoué.'
+                        : 'L’annulation de la fusion a échoué.',
+                    outcome: committed
+                        ? 'Rechargez la page pour voir les deux fiches.'
+                        : 'Rien n’a été modifié : les deux fiches restent fusionnées.',
                 }),
             };
         }
