@@ -63,6 +63,7 @@ import { DeleteAllAudioTracksModal } from '@/admin/DeleteAllAudioTracksModal';
 import { RenameAudioTrackModal, type AudioTrackRenameTarget } from '@/admin/RenameAudioTrackModal';
 import { MissingDemandeNotice } from '@/admin/MissingDemandeNotice';
 import { InProgressReadingNotice } from '@/admin/InProgressReadingNotice';
+import { AideLink } from '@/admin/AideLink';
 import { parisDate } from '@/lib/paris-day';
 import { ApiErrorMessage, apiErrorToast } from '@/admin/ApiErrorMessage';
 import { toUserFacingError, userErrorFromResponse, type UserFacingError } from '@/lib/user-error';
@@ -1015,9 +1016,16 @@ export function BookAudioModal({
                     }`}
                 >
                     <DialogHeader className="flex-shrink-0">
-                        <DialogTitle className="text-foreground">
-                            Fichiers audio {data ? `— ${data.title}` : ''}
-                        </DialogTitle>
+                        {/* « Aide » à côté du titre, comme dans le formulaire des
+                            listes de livres : à droite, il passerait sous la croix.
+                            Il ouvre un nouvel onglet, donc rien n'est interrompu —
+                            pas même un envoi en cours. */}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-8">
+                            <DialogTitle className="text-foreground">
+                                Fichiers audio {data ? `— ${data.title}` : ''}
+                            </DialogTitle>
+                            <AideLink section="editeur-audio" />
+                        </div>
                         <DialogDescription className="text-muted-foreground">
                             {data?.author}
                         </DialogDescription>
