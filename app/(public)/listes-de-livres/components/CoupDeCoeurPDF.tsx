@@ -40,6 +40,10 @@ const LEADING = '14.5pt';
 // Chasse de l'espace de Liberation Serif (250/1000 cadratin, comme Times) : l'écart
 // entre deux mots d'un titre, posé mot à mot (voir BookEntry).
 const WORD_SPACE = BODY * 0.25;
+// Les points entre deux genres (voir sectionDots) : diamètre et écart, en points.
+const SECTION_DOT = 2;
+const SECTION_DOT_GAP = 6;
+const SECTION_DOT_COUNT = 9;
 
 // Les polices intégrées de react-pdf (Times-Roman…) ne couvrent que le latin
 // occidental : le « ł » d'un auteur polonais sortait en signe illisible. Liberation
@@ -82,7 +86,23 @@ const s = StyleSheet.create({
     subtitleRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: 14, marginBottom: 6 },
     notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
 
-    genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: 18, marginBottom: 10, lineHeight: LEADING },
+    // Entre deux genres, une ligne courte de points : l'œil voit une section finir
+    // avant de lire le genre suivant (décembre 2026). Elle remplace l'espace seul
+    // (33 pt avant le titre, 10 sous lui), qui prenait de la place aux livres sans
+    // rien marquer. Les points sont à égale distance, à l'œil, de la fin du genre et
+    // du titre suivant : ~14 pt de blanc de chaque côté, mesurés sur la page rendue.
+    // D'où une marge haute négative : les 15 pt de NoticeGap, plus le jambage et
+    // l'interligne de la dernière ligne, laissaient ~18 pt au-dessus contre ~10 sous
+    // eux (12 pt de marge, plus le haut de la ligne du titre). Puis 6 pt sous le
+    // titre. Des points plutôt qu'un trait, pour séparer sans trancher ; le
+    // trait plein reste celui qui ferme l'introduction (subtitleRule). Des points
+    // ronds dessinés un à un, pas une bordure `dotted` : react-pdf y fixe l'écart à
+    // 1,2 fois l'épaisseur, et les points, carrés et serrés, faisaient une ligne
+    // grise. Le premier genre suit l'introduction ou l'encadré et garde sa marge haute.
+    genreTitle: { fontWeight: 'bold', textAlign: 'center', marginBottom: 6, lineHeight: LEADING },
+    genreTitleFirst: { marginTop: 18 },
+    sectionDots: { flexDirection: 'row', justifyContent: 'center', marginTop: -3.5, marginBottom: 12 },
+    sectionDot: { width: SECTION_DOT, height: SECTION_DOT, borderRadius: SECTION_DOT / 2, backgroundColor: '#000000', marginHorizontal: SECTION_DOT_GAP / 2 },
 
     // L'espace sous une notice : une vue à part, jamais une marge basse (voir NoticeGap).
     noticeGap: { height: 15 },
@@ -266,8 +286,23 @@ const titleWords = (title: string) => bindPunctuation(cleanText(title)).split(/[
  */
 export const bookAnchorId = (bookId: number) => `livre-${bookId}`;
 
-const GenreTitle = ({ genre }: { genre: string }) => (
-    <Text style={s.genreTitle} hyphenationCallback={noHyphenation}>{genre}</Text>
+/**
+ * Le titre d'un genre, précédé du trait qui ferme le genre d'avant (sauf pour le
+ * premier). Le trait est posé avec le titre, dans la même vue insécable que le
+ * premier livre, plutôt qu'à la fin de la section : seul, il pouvait rester en
+ * bas d'une page ou ouvrir la suivante sans rien sous lui.
+ */
+const GenreTitle = ({ genre, first }: { genre: string; first: boolean }) => (
+    <>
+        {!first && (
+            <View style={s.sectionDots}>
+                {Array.from({ length: SECTION_DOT_COUNT }, (_, i) => <View key={i} style={s.sectionDot} />)}
+            </View>
+        )}
+        <Text style={first ? [s.genreTitle, s.genreTitleFirst] : s.genreTitle} hyphenationCallback={noHyphenation}>
+            {genre}
+        </Text>
+    </>
 );
 
 // Sans la ponctuation laissée en fin de saisie (« Hors série, »).
@@ -312,7 +347,7 @@ const NoticeGap = () => <View style={s.noticeGap} />;
  * genre ne se sépare jamais du premier livre. D'un seul tenant, ou coupée entre
  * deux pages si sa présentation est longue (splitsAcrossPages).
  */
-const BookEntry = ({ entry, genre, anchors }: { entry: ListEntry; genre?: string; anchors: boolean }) => {
+const BookEntry = ({ entry, genre, firstGenre = false, anchors }: { entry: ListEntry; genre?: string; firstGenre?: boolean; anchors: boolean }) => {
     const { book, note } = entry;
     const id = anchors ? bookAnchorId(book.id) : undefined;
     const description = book.description && bindPunctuation(unquoted(book.description));
@@ -322,7 +357,7 @@ const BookEntry = ({ entry, genre, anchors }: { entry: ListEntry; genre?: string
         return (
             <>
                 <View wrap={false} id={id}>
-                    {genre && <GenreTitle genre={genre} />}
+                    {genre && <GenreTitle genre={genre} first={firstGenre} />}
                     <BookHead book={book} />
                     {description && <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{description}</Text>}
                     {noteText && <Text style={s.bookNote} hyphenationCallback={noHyphenation}>{noteText}</Text>}
@@ -341,7 +376,7 @@ const BookEntry = ({ entry, genre, anchors }: { entry: ListEntry; genre?: string
     return (
         <>
             <View wrap={false} minPresenceAhead={HEAD_MIN_PRESENCE_AHEAD} id={id}>
-                {genre && <GenreTitle genre={genre} />}
+                {genre && <GenreTitle genre={genre} first={firstGenre} />}
                 <BookHead book={book} />
             </View>
             <Text style={s.bookDesc} widows={Math.max(2, widows)} hyphenationCallback={noHyphenation}>
@@ -399,9 +434,9 @@ export const CoupDeCoeurPDF = ({
                 {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cleanText(cdc.description))}</Text>}
                 {cdc.description && <View style={s.subtitleRule} />}
 
-                {groupListByGenre(cdc.books).flatMap(([genre, entries]) =>
+                {groupListByGenre(cdc.books).flatMap(([genre, entries], g) =>
                     entries.map((entry, i) => (
-                        <BookEntry key={entry.book.id} entry={entry} genre={i === 0 ? genre : undefined} anchors={anchors} />
+                        <BookEntry key={entry.book.id} entry={entry} genre={i === 0 ? genre : undefined} firstGenre={g === 0} anchors={anchors} />
                     )),
                 )}
 
