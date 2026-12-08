@@ -5,12 +5,15 @@ import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { loadOnDemand, STALE_PAGE_MESSAGE } from '@/lib/load-on-demand';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
+import type { ListLayout } from '@/lib/books/listLayout';
 
 interface PDFButtonProps {
     content: CoupDeCoeur[];
+    /** La mise en page commune des listes imprimées (lib/books/listLayout.ts). */
+    layout: ListLayout;
 }
 
-export const PDFButton: React.FC<PDFButtonProps> = ({ content }) => {
+export const PDFButton: React.FC<PDFButtonProps> = ({ content, layout }) => {
     const [isExporting, setIsExporting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -26,7 +29,7 @@ export const PDFButton: React.FC<PDFButtonProps> = ({ content }) => {
                     import('./CoupDeCoeurPDF'),
                 ]),
             );
-            const blob = await pdf(<CoupDeCoeurPDF content={content} />).toBlob();
+            const blob = await pdf(<CoupDeCoeurPDF content={content} layout={layout} />).toBlob();
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;

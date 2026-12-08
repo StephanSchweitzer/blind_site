@@ -21,6 +21,7 @@ import {
 } from '@/lib/user-enums';
 import { formatDay } from '@/lib/users/activityStatus';
 import { newsTypeLabels } from '@/types/news';
+import { GENRE_SEPARATOR_LABELS } from '@/lib/books/listLayout';
 
 export type AuditOperationValue = 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE';
 
@@ -57,6 +58,7 @@ export const MODEL_LABELS: Record<string, string> = {
     MediaFormat: 'Format de média',
     Civility: 'Civilité',
     SiteContact: 'Page Contact',
+    BookListLayout: 'Mise en page des listes de livres',
     TeamMember: 'Membre de l’équipe',
     HistoryEvent: 'Événement de l’historique',
     PracticalInfo: 'Information pratique',
@@ -303,6 +305,13 @@ const FIELD_LABELS: Record<string, string> = {
     language: 'Langue',
     userId: 'Personne',
     createdAt: 'Créé le',
+    // Mise en page des listes de livres (lib/books/listLayout.ts), en points.
+    bodySize: 'Taille du texte',
+    lineSpacing: 'Interligne (en % du corps)',
+    spaceBeforeGenre: 'Espace avant un genre',
+    spaceAfterGenre: 'Espace sous un genre',
+    spaceBetweenBooks: 'Espace entre deux livres',
+    genreSeparator: 'Entre deux genres',
 };
 
 /** Reserved keys the extension writes instead of a real column. */
@@ -443,6 +452,7 @@ const ENUM_VALUE_LABELS: Record<string, Record<string, string>> = {
     'News.type':                    newsTypeLabels,
     'AudioTrackEvent.action':       AUDIO_TRACK_ACTION_LABELS,
     'TeamMember.section':           TEAM_SECTION_LABELS,
+    'BookListLayout.genreSeparator': GENRE_SEPARATOR_LABELS,
 };
 
 /**

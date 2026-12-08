@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useId, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, AudioLines, FileText, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ArrowLeft, AudioLines, FileText, Loader2, MoreHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,7 +31,7 @@ import { extensionForMimeType } from '@/lib/audio-file-extension';
 import { parisDate } from '@/lib/paris-day';
 import BooksSection from './books-section';
 import { ListBook, ListFeatured, ListNotes, ListStatusBadge, orderedListBooks } from './list-book';
-import { PdfPreviewPane } from './pdf-preview-pane';
+import { PdfPreviewPane, type PdfPreviewPaneHandle } from './pdf-preview-pane';
 
 export interface ListeDeLivresValues {
     title: string;
@@ -143,7 +143,29 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
     const previewOpen = !isNew && wide && previewWanted;
     const previewId = useId();
-    const togglePreview = setPreviewWanted;
+    // « Mise en page » (commune à toutes les listes) : ses réglages s'ouvrent en
+    // tête de l'aperçu, pour voir les pages changer en réglant. Le bouton est ici,
+    // avec ceux du PDF ; la mise en page en cours vit dans le volet, qui demande
+    // avant de la perdre (requestCloseLayout).
+    const [layoutWanted, setLayoutWanted] = useState(false);
+    const layoutOpen = previewOpen && layoutWanted;
+    const layoutPanelId = useId();
+    const paneRef = useRef<PdfPreviewPaneHandle>(null);
+    const closeLayoutThen = (close: () => void) => (paneRef.current ? paneRef.current.requestCloseLayout(close) : close());
+    const togglePreview = (open: boolean) => {
+        if (open) setPreviewWanted(true);
+        else
+            closeLayoutThen(() => {
+                setPreviewWanted(false);
+                setLayoutWanted(false);
+            });
+    };
+    const toggleLayout = () => {
+        if (!layoutOpen) {
+            setPreviewWanted(true);
+            setLayoutWanted(true);
+        } else closeLayoutThen(() => setLayoutWanted(false));
+    };
     // Tout ce que le PDF imprime : l'aperçu se dit « pas à jour » dès que cela change.
     const previewRevision = useMemo(
         () => JSON.stringify([title, description, customOrder, orderedListBooks(books, customOrder, featured), notes]),
@@ -358,6 +380,19 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                                     Aperçu PDF
                                 </Button>
                             )}
+                            {wide && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    aria-expanded={layoutOpen}
+                                    aria-controls={layoutOpen ? layoutPanelId : undefined}
+                                    onClick={toggleLayout}
+                                    className={`flex items-center gap-2 border-border text-foreground hover:bg-muted ${layoutOpen ? 'bg-muted' : 'bg-card'}`}
+                                >
+                                    <SlidersHorizontal className="h-4 w-4" />
+                                    Mise en page
+                                </Button>
+                            )}
                             <CoupDeCoeurPDFButton coupDeCoeurId={listId} unsaved={isDirty} />
                             <Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                                 <PopoverTrigger asChild>
@@ -533,6 +568,9 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     input={{ listId, title, description, books, notes, customOrder, featured }}
                     revision={previewRevision}
                     onClose={() => togglePreview(false)}
+                    layoutOpen={layoutOpen}
+                    layoutPanelId={layoutPanelId}
+                    ref={paneRef}
                 />
             )}
             </div>

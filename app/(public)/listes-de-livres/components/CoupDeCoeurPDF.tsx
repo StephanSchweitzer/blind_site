@@ -3,6 +3,7 @@ import { Document, Page, View, Text, Image, StyleSheet, Font } from '@react-pdf/
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import type { PublicBook } from '@/lib/books/publicBook';
 import { groupListByGenre } from '@/lib/books/listGenres';
+import { DEFAULT_LIST_LAYOUT, layoutLeading, type ListLayout } from '@/lib/books/listLayout';
 
 /**
  * Aucun mot n'est coupé en fin de ligne : un mot qui ne tient pas passe entier
@@ -29,17 +30,13 @@ const noHyphenation = (word: string): string[] => [word];
  * (interlignes, marges et espaces entre notices élargis deux fois, en mai puis en
  * octobre 2026 ; l'auteur repris sur la dernière ligne du titre rend une partie
  * de la place).
+ *
+ * Depuis décembre 2026, le corps, l'interligne et les blancs entre notices et
+ * genres sont réglés par les permanents (lib/books/listLayout.ts, depuis
+ * l'aperçu de l'éditeur) : une seule mise en page pour toutes les listes, dont
+ * les valeurs d'origine sont celles décrites ici (11 pt, 14,5 pt d'interligne).
  */
-const BODY = 11;
-const META = 9;
 const TITLE = 16;
-// Interligne en points, posé texte par texte (un lineHeight sur <Page>
-// fait disparaître, sans erreur, le numéro de page — Text à `render` — et un
-// coefficient posé sur un Text est multiplié par un corps que react-pdf choisit seul).
-const LEADING = '14.5pt';
-// Chasse de l'espace de Liberation Serif (250/1000 cadratin, comme Times) : l'écart
-// entre deux mots d'un titre, posé mot à mot (voir BookEntry).
-const WORD_SPACE = BODY * 0.25;
 
 // Les polices intégrées de react-pdf (Times-Roman…) ne couvrent que le latin
 // occidental : le « ł » d'un auteur polonais sortait en signe illisible. Liberation
@@ -61,63 +58,87 @@ const LOGO_SRC = '/eca_logo_facture.png';
 const LOGO_WIDTH = 92;
 const LOGO_RATIO = 750 / 381;
 
-const s = StyleSheet.create({
-    page: { paddingTop: 52, paddingBottom: 56, paddingHorizontal: 60, fontFamily: SERIF, fontSize: BODY, color: '#000000' },
+const makeStyles = (layout: ListLayout) => {
+    const BODY = layout.bodySize;
+    // La ligne éditeur / pages / durée et le numéro de page, deux points sous le texte.
+    const META = BODY - 2;
+    // Interligne en points, posé texte par texte (un lineHeight sur <Page>
+    // fait disparaître, sans erreur, le numéro de page — Text à `render` — et un
+    // coefficient posé sur un Text est multiplié par un corps que react-pdf choisit seul).
+    const leading = layoutLeading(layout);
+    const LEADING = `${leading}pt`;
+    // Chasse de l'espace de Liberation Serif (250/1000 cadratin, comme Times) : l'écart
+    // entre deux mots d'un titre, posé mot à mot (voir BookEntry).
+    const WORD_SPACE = BODY * 0.25;
+    // Le blanc avant un genre compte celui qui suit déjà la notice d'avant (NoticeGap) :
+    // le titre n'ajoute que la différence (sans trait ; avec, voir genreRule).
+    const beforeGenre = Math.max(0, layout.spaceBeforeGenre - layout.spaceBetweenBooks);
+    const rule = layout.genreSeparator === 'rule';
+    return StyleSheet.create({
+        page: { paddingTop: 52, paddingBottom: 56, paddingHorizontal: 60, fontFamily: SERIF, fontSize: BODY, color: '#000000' },
 
-    header: { flexDirection: 'row', alignItems: 'center' },
-    logo: { width: LOGO_WIDTH, height: LOGO_WIDTH / LOGO_RATIO },
-    headerText: { flex: 1, paddingLeft: 14, paddingRight: LOGO_WIDTH, alignItems: 'center' },
-    title: { fontWeight: 'bold', fontSize: TITLE, textAlign: 'center', lineHeight: '19pt' },
-    // La description sous l'encadré, sur toute la largeur du texte (décembre 2026).
-    // Posée à côté du titre, entre le logo et la marge (~280 pt), elle doublait son
-    // nombre de lignes et serrait l'en-tête contre l'encadré. Elle vient après lui :
-    // l'encadré ne change jamais, comme le logo, alors que la description présente
-    // les livres de cette liste-ci — elle mène aux notices.
-    // Du même corps qu'une présentation de livre, elle se lisait comme une notice de
-    // plus (l'hommage de la liste du 20 octobre 2026) : 13 pt, entre le texte (11) et
-    // le titre (16), sur une mesure resserrée, puis un trait court qui ferme
-    // l'introduction avant le premier titre de genre. Ni italique (la note d'un
-    // livre), ni gras (titres), ni cadre (l'encadré juste au-dessus).
-    subtitle: { textAlign: 'center', fontSize: 13, marginTop: 6, marginBottom: 0, marginHorizontal: 40, lineHeight: '17.5pt' },
-    subtitleRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: 14, marginBottom: 6 },
-    notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
+        header: { flexDirection: 'row', alignItems: 'center' },
+        logo: { width: LOGO_WIDTH, height: LOGO_WIDTH / LOGO_RATIO },
+        headerText: { flex: 1, paddingLeft: 14, paddingRight: LOGO_WIDTH, alignItems: 'center' },
+        title: { fontWeight: 'bold', fontSize: TITLE, textAlign: 'center', lineHeight: '19pt' },
+        // La description sous l'encadré, sur toute la largeur du texte (décembre 2026).
+        // Posée à côté du titre, entre le logo et la marge (~280 pt), elle doublait son
+        // nombre de lignes et serrait l'en-tête contre l'encadré. Elle vient après lui :
+        // l'encadré ne change jamais, comme le logo, alors que la description présente
+        // les livres de cette liste-ci — elle mène aux notices.
+        // Du même corps qu'une présentation de livre, elle se lisait comme une notice de
+        // plus (l'hommage de la liste du 20 octobre 2026) : deux points au-dessus du texte
+        // (13 pt pour 11), sous le titre (16), sur une mesure resserrée, puis un trait court qui ferme
+        // l'introduction avant le premier titre de genre. Ni italique (la note d'un
+        // livre), ni gras (titres), ni cadre (l'encadré juste au-dessus).
+        subtitle: { textAlign: 'center', fontSize: BODY + 2, marginTop: 6, marginBottom: 0, marginHorizontal: 40, lineHeight: `${leading + 3}pt` },
+        subtitleRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: 14, marginBottom: 6 },
+        notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
 
-    // Avant un genre : 6 pt, plus les 15 de NoticeGap — 21 pt, assez pour voir une
-    // section finir sans laisser un trou (33 pt jusqu'en décembre 2026). Le premier
-    // genre suit l'encadré ou l'introduction, pas un autre genre, et garde ses 18 pt.
-    genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: 6, marginBottom: 10, lineHeight: LEADING },
-    genreTitleFirst: { marginTop: 18 },
+        // Avant un genre : à l'origine 6 pt, plus les 15 de NoticeGap — 21 pt, assez pour
+        // voir une section finir sans laisser un trou (33 pt jusqu'en décembre 2026). Le
+        // premier genre suit l'encadré ou l'introduction, pas un autre genre, et garde
+        // ses 18 pt — sans trait : l'introduction a déjà le sien.
+        genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: rule ? 0 : beforeGenre, marginBottom: layout.spaceAfterGenre, lineHeight: LEADING },
+        genreTitleFirst: { marginTop: 18 },
+        // Le trait court entre deux genres, au milieu du blanc qui les sépare : la moitié
+        // de l'espace choisi sous lui, l'autre au-dessus (le blanc sous la notice d'avant
+        // compris). Quand ce blanc-là dépasse déjà la moitié, le trait se pose juste dessous.
+        genreRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: Math.max(0, layout.spaceBeforeGenre / 2 - layout.spaceBetweenBooks), marginBottom: layout.spaceBeforeGenre / 2 },
 
-    // L'espace sous une notice : une vue à part, jamais une marge basse (voir NoticeGap).
-    noticeGap: { height: 15 },
-    // Le titre posé mot à mot dans une rangée qui passe à la ligne (flexWrap), puis
-    // l'auteur : l'auteur se range ainsi au bout de la DERNIÈRE ligne du titre,
-    // calé à droite, et ne prend une ligne à lui que s'il n'y tient pas. Un titre
-    // d'un seul Text occupait toute la largeur dès qu'il passait à la ligne, et
-    // l'auteur tombait toujours en dessous.
-    bookHead: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 3 },
-    titleWord: { fontWeight: 'bold', lineHeight: LEADING, marginRight: WORD_SPACE },
-    titleLastWord: { fontWeight: 'bold', lineHeight: LEADING },
-    // marginLeft auto : l'auteur est poussé au bout de sa ligne, qu'il la partage
-    // avec le titre ou non.
-    author: { fontWeight: 'bold', marginLeft: 'auto', paddingLeft: 12, textAlign: 'right', lineHeight: LEADING },
-    // Le sous-titre, en romain sur sa ligne, sous le titre : comme dans la fiche du
-    // livre sur le site (BookModal). Imprimé depuis décembre 2026 — « Louisiane,
-    // tome 4 » ou « Journal d'un amour en deuil » disent ce que le titre tait.
-    bookSubtitle: { lineHeight: LEADING, marginTop: -1, marginBottom: 3 },
-    // La ligne éditeur / année / pages / durée se lit avant le résumé, sous le
-    // titre : on sait de quoi il s'agit (et combien ça dure) avant de lire.
-    meta: { fontSize: META, lineHeight: '12pt', marginBottom: 4 },
-    bookDesc: { lineHeight: LEADING },
-    // La note de la liste, en italique juste après la présentation.
-    bookNote: { fontStyle: 'italic', lineHeight: LEADING, marginTop: 2 },
-    // La même, dans le texte d'une présentation coupée (voir BookEntry).
-    bookNoteInline: { fontStyle: 'italic' },
+        // L'espace sous une notice : une vue à part, jamais une marge basse (voir NoticeGap).
+        noticeGap: { height: layout.spaceBetweenBooks },
+        // Le titre posé mot à mot dans une rangée qui passe à la ligne (flexWrap), puis
+        // l'auteur : l'auteur se range ainsi au bout de la DERNIÈRE ligne du titre,
+        // calé à droite, et ne prend une ligne à lui que s'il n'y tient pas. Un titre
+        // d'un seul Text occupait toute la largeur dès qu'il passait à la ligne, et
+        // l'auteur tombait toujours en dessous.
+        bookHead: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 3 },
+        titleWord: { fontWeight: 'bold', lineHeight: LEADING, marginRight: WORD_SPACE },
+        titleLastWord: { fontWeight: 'bold', lineHeight: LEADING },
+        // marginLeft auto : l'auteur est poussé au bout de sa ligne, qu'il la partage
+        // avec le titre ou non.
+        author: { fontWeight: 'bold', marginLeft: 'auto', paddingLeft: 12, textAlign: 'right', lineHeight: LEADING },
+        // Le sous-titre, en romain sur sa ligne, sous le titre : comme dans la fiche du
+        // livre sur le site (BookModal). Imprimé depuis décembre 2026 — « Louisiane,
+        // tome 4 » ou « Journal d'un amour en deuil » disent ce que le titre tait.
+        bookSubtitle: { lineHeight: LEADING, marginTop: -1, marginBottom: 3 },
+        // La ligne éditeur / année / pages / durée se lit avant le résumé, sous le
+        // titre : on sait de quoi il s'agit (et combien ça dure) avant de lire.
+        meta: { fontSize: META, lineHeight: `${layoutLeading(layout, META)}pt`, marginBottom: 4 },
+        bookDesc: { lineHeight: LEADING },
+        // La note de la liste, en italique juste après la présentation.
+        bookNote: { fontStyle: 'italic', lineHeight: LEADING, marginTop: 2 },
+        // La même, dans le texte d'une présentation coupée (voir BookEntry).
+        bookNoteInline: { fontStyle: 'italic' },
 
-    contact: { textAlign: 'center', marginTop: 22, lineHeight: LEADING },
-    footer: { position: 'absolute', bottom: 20, left: 0, right: 0 },
-    pageNumber: { fontFamily: SERIF, fontSize: META, textAlign: 'center' },
-});
+        contact: { textAlign: 'center', marginTop: 22, lineHeight: LEADING },
+        footer: { position: 'absolute', bottom: 20, left: 0, right: 0 },
+        pageNumber: { fontFamily: SERIF, fontSize: META, textAlign: 'center' },
+    });
+};
+
+type Styles = ReturnType<typeof makeStyles>;
 
 // Espace insécable : « 11 h 53 » ou « 381 p. » ne se coupent jamais en fin de ligne.
 const NBSP = ' ';
@@ -232,10 +253,24 @@ type ListEntry = CoupDeCoeur['books'][number];
  * couper — une présentation de trois lignes passerait entière à la page
  * suivante et laisserait la tête seule.
  */
-const SPLIT_MIN_CHARS = 400;
-const splitsAcrossPages = ({ book }: ListEntry) => (book.description?.length ?? 0) >= SPLIT_MIN_CHARS;
-// Deux lignes de présentation (LEADING), plus une marge d'arrondi.
-const HEAD_MIN_PRESENCE_AHEAD = 30;
+/** Ce que les notices lisent de la mise en page : ses styles, et ce qui en découle. */
+interface PdfLayout {
+    s: Styles;
+    /** Le seuil ci-dessus : 400 signes à 11 pt, ~95 par ligne — moins par ligne quand le corps grossit. */
+    splitMinChars: number;
+    /** Deux lignes de présentation (l'interligne), plus une marge d'arrondi : 30 pt à l'origine. */
+    headMinPresenceAhead: number;
+    genreRule: boolean;
+}
+
+const makePdfLayout = (layout: ListLayout): PdfLayout => ({
+    s: makeStyles(layout),
+    splitMinChars: Math.round((400 * 11) / layout.bodySize),
+    headMinPresenceAhead: 2 * layoutLeading(layout) + 1,
+    genreRule: layout.genreSeparator === 'rule',
+});
+
+const splitsAcrossPages = ({ book }: ListEntry, { splitMinChars }: PdfLayout) => (book.description?.length ?? 0) >= splitMinChars;
 
 /**
  * La ponctuation haute (« ? », « ! », « : », « ; ») et le guillemet fermant ne
@@ -270,15 +305,19 @@ const titleWords = (title: string) => bindPunctuation(cleanText(title)).split(/[
  */
 export const bookAnchorId = (bookId: number) => `livre-${bookId}`;
 
-const GenreTitle = ({ genre, first }: { genre: string; first: boolean }) => (
-    <Text style={first ? [s.genreTitle, s.genreTitleFirst] : s.genreTitle} hyphenationCallback={noHyphenation}>{genre}</Text>
+const GenreTitle = ({ genre, first, p }: { genre: string; first: boolean; p: PdfLayout }) => (
+    <>
+        {/* Dans la vue du premier livre, comme le titre : le trait ne reste jamais seul en bas de page. */}
+        {p.genreRule && !first && <View style={p.s.genreRule} />}
+        <Text style={first ? [p.s.genreTitle, p.s.genreTitleFirst] : p.s.genreTitle} hyphenationCallback={noHyphenation}>{genre}</Text>
+    </>
 );
 
 // Sans la ponctuation laissée en fin de saisie (« Hors série, »).
 const cleanSubtitle = (subtitle: string | null) => subtitle && cleanText(subtitle).replace(/[\s,;:]+$/, '');
 
 /** Titre, auteur, sous-titre et ligne éditeur / pages / durée. */
-const BookHead = ({ book }: { book: ListEntry['book'] }) => {
+const BookHead = ({ book, s }: { book: ListEntry['book']; s: Styles }) => {
     const meta = formatBookMeta(book);
     const words = titleWords(book.title);
     const subtitle = cleanSubtitle(book.subtitle);
@@ -309,29 +348,30 @@ const BookHead = ({ book }: { book: ListEntry['book'] }) => {
  * tête seule en bas de page (« Mémé Anna », décembre 2026, à 3 pt du bas). Une
  * vue à part, elle, déborde sans rien emporter.
  */
-const NoticeGap = () => <View style={s.noticeGap} />;
+const NoticeGap = ({ s }: { s: Styles }) => <View style={s.noticeGap} />;
 
 /**
  * Une notice, précédée du titre de son genre si c'est la première : le titre de
  * genre ne se sépare jamais du premier livre. D'un seul tenant, ou coupée entre
  * deux pages si sa présentation est longue (splitsAcrossPages).
  */
-const BookEntry = ({ entry, genre, firstGenre = false, anchors }: { entry: ListEntry; genre?: string; firstGenre?: boolean; anchors: boolean }) => {
+const BookEntry = ({ entry, genre, firstGenre = false, anchors, p }: { entry: ListEntry; genre?: string; firstGenre?: boolean; anchors: boolean; p: PdfLayout }) => {
+    const { s } = p;
     const { book, note } = entry;
     const id = anchors ? bookAnchorId(book.id) : undefined;
     const description = book.description && bindPunctuation(unquoted(book.description));
     const noteText = note && bindPunctuation(cleanText(note));
 
-    if (!splitsAcrossPages(entry)) {
+    if (!splitsAcrossPages(entry, p)) {
         return (
             <>
                 <View wrap={false} id={id}>
-                    {genre && <GenreTitle genre={genre} first={firstGenre} />}
-                    <BookHead book={book} />
+                    {genre && <GenreTitle genre={genre} first={firstGenre} p={p} />}
+                    <BookHead book={book} s={s} />
                     {description && <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{description}</Text>}
                     {noteText && <Text style={s.bookNote} hyphenationCallback={noHyphenation}>{noteText}</Text>}
                 </View>
-                <NoticeGap />
+                <NoticeGap s={s} />
             </>
         );
     }
@@ -344,15 +384,15 @@ const BookEntry = ({ entry, genre, firstGenre = false, anchors }: { entry: ListE
     const widows = noteText ? noteText.split('\n').length + 1 : 2;
     return (
         <>
-            <View wrap={false} minPresenceAhead={HEAD_MIN_PRESENCE_AHEAD} id={id}>
-                {genre && <GenreTitle genre={genre} first={firstGenre} />}
-                <BookHead book={book} />
+            <View wrap={false} minPresenceAhead={p.headMinPresenceAhead} id={id}>
+                {genre && <GenreTitle genre={genre} first={firstGenre} p={p} />}
+                <BookHead book={book} s={s} />
             </View>
             <Text style={s.bookDesc} widows={Math.max(2, widows)} hyphenationCallback={noHyphenation}>
                 {description}
                 {noteText && <Text style={s.bookNoteInline}>{`\n${noteText}`}</Text>}
             </Text>
-            <NoticeGap />
+            <NoticeGap s={s} />
         </>
     );
 };
@@ -371,14 +411,19 @@ export const CoupDeCoeurPDF = ({
     content,
     logoSrc = LOGO_SRC,
     anchors = false,
+    layout = DEFAULT_LIST_LAYOUT,
 }: {
     content: CoupDeCoeur[];
     logoSrc?: string;
     /** Une destination nommée par notice (bookAnchorId) — l'aperçu de l'éditeur seulement. */
     anchors?: boolean;
+    /** La mise en page commune des listes (lib/books/listLayout.ts). */
+    layout?: ListLayout;
 }) => {
     const cdc = content[0];
     if (!cdc) return null;
+    const p = makePdfLayout(layout);
+    const { s } = p;
 
     return (
         <Document title={`Liste de livres — ${cdc.title}`} language="fr-FR">
@@ -405,7 +450,7 @@ export const CoupDeCoeurPDF = ({
 
                 {groupListByGenre(cdc.books).flatMap(([genre, entries], g) =>
                     entries.map((entry, i) => (
-                        <BookEntry key={entry.book.id} entry={entry} genre={i === 0 ? genre : undefined} firstGenre={g === 0} anchors={anchors} />
+                        <BookEntry key={entry.book.id} entry={entry} genre={i === 0 ? genre : undefined} firstGenre={g === 0} anchors={anchors} p={p} />
                     )),
                 )}
 

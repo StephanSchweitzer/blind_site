@@ -2,6 +2,7 @@ import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { CACHE_TAGS } from '@/lib/cache-tags';
 import { toPublicBook } from '@/lib/books/publicBook';
+import { toListLayout } from '@/lib/books/listLayout';
 
 /**
  * Une liste par page — chaque coup de cœur occupe la page entière.
@@ -85,5 +86,17 @@ export const getActiveListTitles = unstable_cache(
             orderBy: { createdAt: 'desc' },
         }),
     ['coups-de-coeur-titles-v1'],
+    { tags: [CACHE_TAGS.coupsDeCoeur], revalidate: 86400 },
+);
+
+/**
+ * La mise en page commune des listes imprimées (lib/books/listLayout.ts) : le
+ * PDF du site se fabrique dans le navigateur, il la reçoit avec la page. Sous
+ * la même étiquette que les listes, invalidée par
+ * PUT /api/listes-de-livres/mise-en-page.
+ */
+export const getListLayout = unstable_cache(
+    async () => toListLayout(await prisma.bookListLayout.findUnique({ where: { id: 1 } })),
+    ['list-layout-v1'],
     { tags: [CACHE_TAGS.coupsDeCoeur], revalidate: 86400 },
 );

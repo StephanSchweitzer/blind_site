@@ -11,6 +11,7 @@ import { outOfRangePage, pageInfo, parsePageParam } from '@/lib/pagination';
 import { useListUrl } from '@/hooks/useListUrl';
 import { PDFButton } from '@/listes-de-livres/PDFButton';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
+import type { ListLayout } from '@/lib/books/listLayout';
 import type { PublicBook } from '@/lib/books/publicBook';
 import { PageHeader } from "@/components/PageHeader";
 import { DemandeContact } from '@/components/DemandeContact';
@@ -33,6 +34,8 @@ interface CoupsDeCoeurClientProps {
     contact: { phones: string; email: string } | null;
     /** Le titre de chaque liste visible, dans l'ordre des pages (getActiveListTitles). */
     listTitles: string[];
+    /** La mise en page commune des listes imprimées (getListLayout), pour « Exporter en PDF ». */
+    layout: ListLayout;
 }
 
 /**
@@ -50,6 +53,7 @@ export default function CoupsDeCoeurClient({
                                                initialTotal,
                                                contact,
                                                listTitles,
+                                               layout,
                                            }: CoupsDeCoeurClientProps) {
     const [currentPage, setCurrentPage] = useState(1);
     const [pages, setPages] = useState<Record<number, ListPage>>({
@@ -278,7 +282,7 @@ export default function CoupsDeCoeurClient({
             </div>
 
             {content.length > 0 && (
-                <PDFButton content={content} />
+                <PDFButton content={content} layout={layout} />
             )}
         </main>
         </div>

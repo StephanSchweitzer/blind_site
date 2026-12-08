@@ -49,6 +49,7 @@ export const AUDITED_MODELS = new Set([
     'MediaFormat',
     'Civility',
     'SiteContact',
+    'BookListLayout',
     'TeamMember',
     'HistoryEvent',
     'PracticalInfo',

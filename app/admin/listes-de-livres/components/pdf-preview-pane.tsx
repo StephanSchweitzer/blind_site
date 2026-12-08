@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Loader2, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -8,6 +8,9 @@ import { loadOnDemand } from '@/lib/load-on-demand';
 import { visibleListEntries } from '@/lib/books/listEntries';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import { ListBook, ListFeatured, ListNotes, orderedListBooks } from './list-book';
+import { ListLayoutPanel } from './list-layout-panel';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
+import { LIST_LAYOUT_URL, sameListLayout, toListLayout, type ListLayout } from '@/lib/books/listLayout';
 
 /**
  * Posé sur chaque ligne de livre de l'éditeur (BooksSection) : l'aperçu y lit
@@ -79,7 +82,7 @@ type AdminListBook = CoupDeCoeur['books'][number] & {
  *
  * `width` : la largeur affichée des pages, en pixels de l'écran.
  */
-async function renderPreview(input: PdfPreviewInput, width: number, token: RenderToken): Promise<RenderedPreview> {
+async function renderPreview(input: PdfPreviewInput, layout: ListLayout, width: number, token: RenderToken): Promise<RenderedPreview> {
     const check = () => {
         if (token.cancelled) throw new RenderCancelled();
     };
@@ -114,7 +117,7 @@ async function renderPreview(input: PdfPreviewInput, width: number, token: Rende
         },
     ];
     check();
-    const blob = await pdf(<CoupDeCoeurPDF content={content} anchors />).toBlob();
+    const blob = await pdf(<CoupDeCoeurPDF content={content} layout={layout} anchors />).toBlob();
 
     check();
     const loading = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
@@ -188,49 +191,80 @@ function editorPosition(): EditorPosition | null {
     return { kind: 'after' };
 }
 
+/** Ce que l'éditeur demande au volet : refermer les réglages de mise en page, en demandant d'abord s'ils ne sont pas enregistrés. */
+export interface PdfPreviewPaneHandle {
+    /** `close` n'est appelé que s'il n'y a rien à perdre, ou sur « Abandonner » ; l'aperçu revient alors à la mise en page enregistrée. */
+    requestCloseLayout: (close: () => void) => void;
+}
+
 interface PdfPreviewPaneProps {
     id: string;
     input: PdfPreviewInput;
     /** Change à chaque modification de ce que le PDF montre. */
     revision: string;
     onClose: () => void;
+    /** Les réglages « Mise en page » sont ouverts en tête du volet (bouton de l'en-tête de l'éditeur). */
+    layoutOpen: boolean;
+    /** L'id de ces réglages, pour l'aria-controls du bouton qui les ouvre. */
+    layoutPanelId: string;
+    ref?: Ref<PdfPreviewPaneHandle>;
 }
 
 /**
  * Le volet « Aperçu PDF » de l'éditeur : la liste telle qu'elle s'imprimerait,
- * avec ses sauts de page. Il ne se met à jour que sur « Actualiser » — un
+ * avec ses sauts de page. Le texte ne s'y met à jour que sur « Actualiser » — un
  * nouveau rendu à chaque frappe ralentirait la saisie, et un document qui
  * bouge pendant qu'on écrit se relit mal. Entre deux rendus, il suit le
  * défilement de l'éditeur, livre par livre ; le faire défiler à la main le
  * détache jusqu'au prochain défilement de l'éditeur.
+ *
+ * La mise en page commune des listes, elle, s'y voit aussitôt : le bouton
+ * « Mise en page » de l'en-tête de l'éditeur ouvre le volet avec ses réglages en
+ * tête (ListLayoutPanel), et chaque choix redessine l'aperçu sans attendre
+ * « Actualiser ». Des réglages dans une fenêtre à part auraient caché les pages
+ * qu'ils règlent.
  */
-export function PdfPreviewPane({ id, input, revision, onClose }: PdfPreviewPaneProps) {
+export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layoutPanelId, ref }: PdfPreviewPaneProps) {
     const [preview, setPreview] = useState<RenderedPreview | null>(null);
     const [renderedRevision, setRenderedRevision] = useState<string | null>(null);
     const [isRendering, setIsRendering] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // La mise en page commune des listes (lib/books/listLayout.ts) : celle qui est
+    // enregistrée, et celle que l'aperçu montre pendant qu'on la règle.
+    const [layout, setLayout] = useState<{ saved: ListLayout; draft: ListLayout } | null>(null);
+    const layoutDirty = layout !== null && !sameListLayout(layout.draft, layout.saved);
+    const layoutDiscard = useDiscardGuard({
+        dirty: layoutDirty,
+        description:
+            'La mise en page réglée dans l’aperçu n’a pas été enregistrée. En fermant, les listes gardent la mise en page enregistrée.',
+    });
+    const draft = layout?.draft ?? null;
+    // Ce que l'aperçu montre : la liste de l'éditeur, dans la mise en page réglée.
+    const fullRevision = `${revision}|${JSON.stringify(draft)}`;
+
     const scrollerRef = useRef<HTMLDivElement>(null);
     const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
     const detached = useRef(false);
     // Le dernier état de l'éditeur, lu au moment d'actualiser.
-    const latest = useRef({ input, revision });
+    const latest = useRef({ input, draft, revision: fullRevision });
     useLayoutEffect(() => {
-        latest.current = { input, revision };
+        latest.current = { input, draft, revision: fullRevision };
     });
 
     // Le rendu en cours : abandonné si le volet se ferme avant la fin.
     const current = useRef<RenderToken | null>(null);
 
     const run = useCallback(() => {
-        const { input: snapshot, revision: snapshotRevision } = latest.current;
+        const { input: snapshot, draft: snapshotLayout, revision: snapshotRevision } = latest.current;
+        if (!snapshotLayout) return Promise.resolve();
         if (current.current) current.current.cancelled = true;
         const token: RenderToken = { cancelled: false };
         current.current = token;
         // Dessinées à la largeur où elles s'affichent (moins le p-4 du volet).
         const shown = (scrollerRef.current?.clientWidth ?? 700) - 32;
         const width = Math.ceil(shown * window.devicePixelRatio);
-        return renderPreview(snapshot, width, token).then(
+        return renderPreview(snapshot, snapshotLayout, width, token).then(
             (next) => {
                 if (token.cancelled) return;
                 setPreview(next);
@@ -247,19 +281,52 @@ export function PdfPreviewPane({ id, input, revision, onClose }: PdfPreviewPaneP
         );
     }, []);
 
-    // Premier rendu à l'ouverture du volet.
+    // La mise en page d'abord : sans elle, l'aperçu montrerait une liste qui ne
+    // s'imprimera pas ainsi.
     useEffect(() => {
-        void run();
+        let cancelled = false;
+        fetch(LIST_LAYOUT_URL)
+            .then(async (res) => {
+                if (!res.ok) throw new Error();
+                return toListLayout(await res.json());
+            })
+            .then(
+                (saved) => {
+                    if (!cancelled) setLayout({ saved, draft: saved });
+                },
+                () => {
+                    if (cancelled) return;
+                    setError("La mise en page des listes n'a pas pu être chargée. Fermez l'aperçu puis rouvrez-le.");
+                    setIsRendering(false);
+                },
+            );
         return () => {
+            cancelled = true;
             if (current.current) current.current.cancelled = true;
         };
-    }, [run]);
+    }, []);
+
+    // Premier rendu dès la mise en page connue, puis un nouveau à chaque réglage
+    // changé : c'est tout l'intérêt de régler depuis l'aperçu. Un court délai
+    // regroupe des changements faits coup sur coup ; le rendu en cours est
+    // abandonné au profit du suivant (run).
+    const firstRender = useRef(true);
+    useEffect(() => {
+        if (!draft) return;
+        const delay = firstRender.current ? 0 : 300;
+        firstRender.current = false;
+        const timer = setTimeout(() => {
+            setIsRendering(true);
+            void run();
+        }, delay);
+        return () => clearTimeout(timer);
+    }, [draft, run]);
 
     const refresh = useCallback(() => {
-        if (isRendering) return;
+        if (isRendering || !draft) return;
         setIsRendering(true);
         void run();
-    }, [isRendering, run]);
+    }, [isRendering, draft, run]);
 
     /** Position d'un livre dans le volet, en pixels depuis le haut du document. */
     const offsetOf = useCallback(
@@ -388,7 +455,22 @@ export function PdfPreviewPane({ id, input, revision, onClose }: PdfPreviewPaneP
         stopGlide();
     };
 
-    const stale = preview !== null && renderedRevision !== revision;
+    // Refermer les réglages (ou tout le volet) sans les enregistrer : la question
+    // d'abord, puis l'aperçu revient à la mise en page enregistrée. Les boutons
+    // sont dans l'en-tête de l'éditeur, la mise en page en cours ici.
+    useImperativeHandle(
+        ref,
+        () => ({
+            requestCloseLayout: (close) =>
+                layoutDiscard.requestClose(() => {
+                    setLayout((prev) => (prev && !sameListLayout(prev.draft, prev.saved) ? { ...prev, draft: prev.saved } : prev));
+                    close();
+                }),
+        }),
+        [layoutDiscard],
+    );
+
+    const stale = preview !== null && renderedRevision !== fullRevision;
     const pageCount = preview?.pages.length ?? 0;
 
     return (
@@ -425,6 +507,7 @@ export function PdfPreviewPane({ id, input, revision, onClose }: PdfPreviewPaneP
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        // L'éditeur demande d'abord pour une mise en page non enregistrée (requestCloseLayout).
                         onClick={onClose}
                         aria-label="Fermer l'aperçu PDF"
                     >
@@ -439,6 +522,17 @@ export function PdfPreviewPane({ id, input, revision, onClose }: PdfPreviewPaneP
                     </p>
                 )}
             </div>
+
+            {layoutOpen && layout && (
+                <ListLayoutPanel
+                    id={layoutPanelId}
+                    saved={layout.saved}
+                    draft={layout.draft}
+                    onDraftChange={(next) => setLayout((prev) => prev && { ...prev, draft: next })}
+                    // Le même dessin : l'aperçu n'a pas à se refaire.
+                    onSaved={(saved) => setLayout((prev) => ({ saved, draft: prev && sameListLayout(prev.draft, saved) ? prev.draft : saved }))}
+                />
+            )}
 
             {error && (
                 <Alert variant="destructive" className="m-3 w-auto">

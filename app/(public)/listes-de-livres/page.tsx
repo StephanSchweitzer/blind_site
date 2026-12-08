@@ -1,5 +1,6 @@
 import CoupsDeCoeurClient from './CoupsDeCoeurClient';
-import { getActiveListTitles, getCoupsDeCoeurPage, COUPS_DE_COEUR_PAGE_SIZE } from './data';
+import { getActiveListTitles, getCoupsDeCoeurPage, getListLayout, COUPS_DE_COEUR_PAGE_SIZE } from './data';
+import { DEFAULT_LIST_LAYOUT } from '@/lib/books/listLayout';
 import { publicPageMetadata } from '@/lib/seo';
 import { getSiteContact } from '../contact/data';
 import { degradeOnReadError } from '@/lib/isr-read-error';
@@ -18,7 +19,7 @@ export const metadata = publicPageMetadata({
 export const revalidate = 86400;
 
 export default async function CoupsDeCoeurPage() {
-    const [{ items, total }, contact, listTitles] = await Promise.all([
+    const [{ items, total }, contact, listTitles, layout] = await Promise.all([
         getCoupsDeCoeurPage(1, COUPS_DE_COEUR_PAGE_SIZE),
         getSiteContact().catch((error) => {
             console.error('Coordonnées des listes de livres indisponibles :', error);
@@ -30,6 +31,11 @@ export default async function CoupsDeCoeurPage() {
             if (!degradeOnReadError()) throw error;
             return [];
         }),
+        getListLayout().catch((error) => {
+            console.error('Mise en page des listes de livres indisponible :', error);
+            if (!degradeOnReadError()) throw error;
+            return DEFAULT_LIST_LAYOUT;
+        }),
     ]);
 
     return (
@@ -38,6 +44,7 @@ export default async function CoupsDeCoeurPage() {
             initialTotal={total}
             listTitles={listTitles.map(({ title }) => title)}
             contact={contact && { phones: contact.phones, email: contact.email }}
+            layout={layout}
         />
     );
 }

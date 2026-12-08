@@ -246,6 +246,27 @@ model CoupsDeCoeurBooks {
   @@id([coupsDeCoeurId, bookId])
 }
 
+/// Singleton (id = 1) : la mise en page commune à toutes les listes de livres imprimées
+/// (PDF du site, impression, aperçu de l'éditeur). Réglée par les permanents eux-mêmes
+/// depuis l'aperçu, dans les bornes de lib/books/listLayout.ts — une seule présentation
+/// officielle, sans passer par le code à chaque retouche. Pas de ligne = valeurs d'origine.
+model BookListLayout {
+  id                Int      @id @default(1)
+  /// Corps du texte, en points.
+  bodySize          Int      @default(11)
+  /// Interligne, en centièmes du corps (132 = 14,5 pt pour 11 pt).
+  lineSpacing       Int      @default(132)
+  /// Blanc entre la fin d'une notice et le titre du genre suivant, en points.
+  spaceBeforeGenre  Int      @default(21)
+  /// Blanc sous un titre de genre, en points.
+  spaceAfterGenre   Int      @default(10)
+  /// Blanc entre deux notices du même genre, en points.
+  spaceBetweenBooks Int      @default(15)
+  /// Entre deux genres : « none » (rien) ou « rule » (trait court centré).
+  genreSeparator    String   @default("none")
+  updatedAt         DateTime @updatedAt
+}
+
 model BookGenre {
   bookId  Int
   genreId Int

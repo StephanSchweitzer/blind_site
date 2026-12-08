@@ -15,6 +15,7 @@ import { loadOnDemand } from '@/lib/load-on-demand';
 import { useUnsavedPrintGuard } from '@/hooks/useUnsavedPrintGuard';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import { visibleListEntries } from '@/lib/books/listEntries';
+import { LIST_LAYOUT_URL, toListLayout } from '@/lib/books/listLayout';
 
 interface CoupDeCoeurPDFButtonProps {
     /** The list is only ever printed by id — the table only carries rows, and the
@@ -66,9 +67,17 @@ export const CoupDeCoeurPDFButton: React.FC<CoupDeCoeurPDFButtonProps> = ({
         setError(null);
         setIsPrinting(true);
         try {
-            const res = await fetch(`/api/listes-de-livres/${coupDeCoeurId}`);
+            const [res, layoutRes] = await Promise.all([
+                fetch(`/api/listes-de-livres/${coupDeCoeurId}`),
+                // La mise en page commune des listes (lib/books/listLayout.ts).
+                fetch(LIST_LAYOUT_URL),
+            ]);
             const data = await res.json().catch(() => null);
             if (!res.ok) throw new Error(data?.error || 'Échec du chargement de la liste de livres');
+            // Pas de repli sur les valeurs d'origine : la liste imprimée est la
+            // version officielle, elle ne part pas dans une autre mise en page.
+            if (!layoutRes.ok) throw new Error("La mise en page des listes n'a pas pu être chargée. Réessayez.");
+            const layout = toListLayout(await layoutRes.json());
 
             // The PDF library is heavy and only needed on print — load it on demand.
             const [{ pdf }, { CoupDeCoeurPDF }] = await loadOnDemand(() =>
@@ -90,7 +99,7 @@ export const CoupDeCoeurPDFButton: React.FC<CoupDeCoeurPDFButtonProps> = ({
                     books: visibleListEntries(list.books),
                 },
             ];
-            const blob = await pdf(<CoupDeCoeurPDF content={content} />).toBlob();
+            const blob = await pdf(<CoupDeCoeurPDF content={content} layout={layout} />).toBlob();
             // Straight to the print dialog — same reasoning as BillPDFButton /
             // MailingLabelButton: nothing is lost, « Enregistrer au format PDF »
             // is a destination inside the same dialog.
