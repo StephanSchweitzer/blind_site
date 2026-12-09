@@ -6,6 +6,7 @@ import { ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { UserActivityHistory } from '@/components/ui/admin/UserActivityHistory';
 import { getUserActivityStatusColor, getUserActivityStatusLabel } from '@/lib/user-activity-enums';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 interface DossierStatusButtonProps {
     userId: number;
@@ -20,9 +21,16 @@ interface DossierStatusButtonProps {
 export default function DossierStatusButton({ userId, activityStatus }: DossierStatusButtonProps) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
+    // Un clic à côté referme la fenêtre : un statut choisi ou un commentaire
+    // écrit s'y perdaient sans un mot.
+    const [dirty, setDirty] = useState(false);
+    const discard = useDiscardGuard({
+        dirty,
+        description: 'Le changement de statut n’a pas été enregistré. En fermant, il sera perdu.',
+    });
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover open={open} onOpenChange={(next) => discard.onOpenChange(next, setOpen)}>
             <PopoverTrigger asChild>
                 <button
                     type="button"
@@ -45,6 +53,7 @@ export default function DossierStatusButton({ userId, activityStatus }: DossierS
                     framed={false}
                     defaultHistoryOpen
                     onChanged={() => router.refresh()}
+                    onDirtyChange={setDirty}
                 />
             </PopoverContent>
         </Popover>

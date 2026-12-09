@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 
 /**
  * Fermer une fenêtre d'édition avec une saisie en cours.
@@ -32,6 +33,12 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
  *
  * Les fermetures voulues par le code (après un enregistrement, une
  * suppression) ne passent pas par `onOpenChange` et ne demandent rien.
+ *
+ * Quitter la page, fenêtre ouverte, perd la saisie tout autant : Précédent, le
+ * bouton arrière de la souris, recharger, fermer l'onglet. Le même « il y a
+ * quelque chose à perdre » arme donc aussi la garde de la page
+ * (useWarnIfUnsavedChanges) — ici pour `dirty`, dans `useDirtyTracking` pour
+ * `dirtyRef`.
  */
 
 /** La question, identique partout ; seule la phrase d'explication change. */
@@ -48,14 +55,21 @@ const DEFAULT_DESCRIPTION =
 export function useDiscardGuard({
     description = DEFAULT_DESCRIPTION,
     dirty = false,
+    leaveDescription,
 }: {
     /** Ce qui serait perdu, dans les mots de la fenêtre. */
     description?: ReactNode;
     /** L'hôte sait déjà, sous forme d'état, qu'il y a une saisie en cours. */
     dirty?: boolean;
+    /** Ce qui serait perdu en quittant la page ; à défaut, la phrase générale de useWarnIfUnsavedChanges. */
+    leaveDescription?: string;
 } = {}) {
     const confirm = useConfirm();
     const dirtyRef = useRef(false);
+    useWarnIfUnsavedChanges({
+        unsaved: dirty,
+        prompt: leaveDescription ? { description: leaveDescription } : undefined,
+    });
 
     /** `true` quand on peut fermer : rien à perdre, ou « Abandonner ». */
     const confirmDiscard = useCallback(async (): Promise<boolean> => {
@@ -131,6 +145,8 @@ export function useDirtyTracking(current: unknown, dirtyRef?: RefObject<boolean>
     const snapshot = JSON.stringify(current);
     const [baseline, setBaseline] = useState(snapshot);
     const dirty = snapshot !== baseline;
+    // Quitter la page perdrait la saisie autant que fermer la fenêtre.
+    useWarnIfUnsavedChanges({ unsaved: dirty });
 
     useEffect(() => {
         if (dirtyRef) dirtyRef.current = dirty;

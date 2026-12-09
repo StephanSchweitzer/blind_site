@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DatePickerField, fromDayString, toDayString } from '@/components/ui/admin/DatePickerField';
 import { toast } from '@/hooks/use-toast';
+import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 import { getUserActivityStatusLabel } from '@/lib/user-activity-enums';
 import { formatDay, isWindowInForce } from '@/lib/users/activityStatus';
 
@@ -41,6 +42,12 @@ export default function MyUnavailability({
     const [until, setUntil] = useState(unavailableUntil ?? '');
     const [comment, setComment] = useState('');
     const [busy, setBusy] = useState(false);
+    // Des dates choisies ou un mot écrit, pas encore envoyés : quitter la page les perdait sans un mot.
+    useWarnIfUnsavedChanges({
+        unsaved:
+            !busy &&
+            (from !== (unavailableFrom ?? '') || until !== (unavailableUntil ?? '') || comment.trim() !== ''),
+    });
 
     const isDeclared = activityStatus === 'UNAVAILABLE';
     const selfService = activityStatus === 'ACTIVE' || isDeclared;

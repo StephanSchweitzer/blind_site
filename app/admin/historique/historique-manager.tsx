@@ -12,6 +12,7 @@ import { resolveIcon } from '@/lib/icons';
 import type { HistoryEvent } from '@prisma/client';
 import { AideLink } from '@/components/ui/admin/AideLink';
 import { AdminPageHeader } from "@/components/ui/admin/AdminPageHeader";
+import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 
 type Draft = { year: string; title: string; description: string; iconKey: string };
 
@@ -29,6 +30,16 @@ export function HistoriqueManager({ initial }: { initial: HistoryEvent[] }) {
     const [editingId, setEditingId] = useState<number | null>(null);
     const [adding, setAdding] = useState(false);
     const [draft, setDraft] = useState<Draft>({ year: '', title: '', description: '', iconKey: 'Calendar' });
+    // Le formulaire tel qu'il s'est ouvert : quitter la page ne demande rien
+    // tant que rien n'y a changé.
+    const [opened, setOpened] = useState<Draft | null>(null);
+    const open = (start: Draft) => {
+        setDraft(start);
+        setOpened(start);
+    };
+    useWarnIfUnsavedChanges({
+        unsaved: (adding || editingId !== null) && opened !== null && JSON.stringify(draft) !== JSON.stringify(opened),
+    });
 
     async function refetch() {
         const res = await fetch('/api/historique');
@@ -88,7 +99,7 @@ export function HistoriqueManager({ initial }: { initial: HistoryEvent[] }) {
                             section="Historique"
                             aide={<AideLink section="pages-publiques" />}
                             actions={
-                                <Button onClick={() => { setAdding(true); setDraft({ year: '', title: '', description: '', iconKey: 'Calendar' }); }} className="bg-muted text-foreground border-border hover:bg-accent">
+                                <Button onClick={() => { setAdding(true); open({ year: '', title: '', description: '', iconKey: 'Calendar' }); }} className="bg-muted text-foreground border-border hover:bg-accent">
                                     <Plus className="h-4 w-4 mr-1" /> Ajouter
                                 </Button>
                             }
@@ -129,7 +140,7 @@ export function HistoriqueManager({ initial }: { initial: HistoryEvent[] }) {
                                         <Icon className="h-5 w-5 text-muted-foreground shrink-0" aria-hidden="true" />
                                         <span className="font-mono text-sm text-muted-foreground w-auto sm:w-14 shrink-0">{ev.year}</span>
                                         <span className="flex-1 min-w-0 text-foreground font-medium line-clamp-2 break-words">{ev.title}</span>
-                                        <Button size="icon" variant="ghost" className="size-8 sm:size-10 shrink-0" onClick={() => { setEditingId(ev.id); setAdding(false); setDraft({ year: String(ev.year), title: ev.title, description: ev.description, iconKey: ev.iconKey }); }} aria-label={`Modifier « ${ev.year} — ${ev.title} »`}>
+                                        <Button size="icon" variant="ghost" className="size-8 sm:size-10 shrink-0" onClick={() => { setEditingId(ev.id); setAdding(false); open({ year: String(ev.year), title: ev.title, description: ev.description, iconKey: ev.iconKey }); }} aria-label={`Modifier « ${ev.year} — ${ev.title} »`}>
                                             <Pencil className="h-4 w-4" aria-hidden="true" />
                                         </Button>
                                         <Button size="icon" variant="ghost" className="size-8 sm:size-10 shrink-0" disabled={busy} onClick={() => remove(ev)} aria-label={`Supprimer « ${ev.year} — ${ev.title} »`}>

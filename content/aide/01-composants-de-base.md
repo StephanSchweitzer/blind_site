@@ -12,6 +12,8 @@ Un modal est un formulaire contextuel que j'utilise pour faciliter l'ajout, la s
 
 Si vous avez saisi ou modifié quelque chose sans l'enregistrer, le modal ne se ferme pas tout de suite : il demande « Abandonner les modifications ? ». « Continuer la saisie » vous ramène au formulaire tel que vous l'aviez laissé ; « Abandonner » le ferme sans rien enregistrer. C'est le cas dans tous les modals de saisie, quelle que soit la façon de les fermer (« Annuler », la croix, la touche Échap ou un clic à côté). Un modal ouvert puis refermé sans rien toucher, ou juste après un enregistrement, se ferme sans rien demander.
 
+Il en va de même si vous quittez la page avec une saisie en cours, dans un modal ou directement sur la page (Coordonnées, Équipe, Historique, Informations pratiques, Nous rejoindre, Mon compte) : par « Précédent » dans le navigateur, un lien du menu ou un autre lien. Une fenêtre « Modifications non enregistrées » vous demande de confirmer : « Rester sur la page » garde votre saisie, « Quitter la page » l'abandonne. Si vous rechargez la page ou fermez l'onglet, c'est le navigateur qui pose la question, dans ses propres mots.
+
 ## Une tableau
 
 Une tableau affiche les résultats de la recherche et présente des lignes cliquables qui vous permettent de modifier le contenu de votre recherche ou d'ajouter de nouvelles lignes à la base de données.

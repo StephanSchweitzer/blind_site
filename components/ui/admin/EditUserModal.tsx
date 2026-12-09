@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     Dialog,
     DialogContent,
@@ -94,7 +94,11 @@ export function EditUserModal({
                                   userType,
                                   fromDossier = false,
                               }: EditUserModalProps) {
+    // « Changer le statut », en tête de la fiche, s'enregistre à part : son
+    // brouillon compte aussi avant de fermer.
+    const [activityDirty, setActivityDirty] = useState(false);
     const discard = useDiscardGuard({
+        dirty: activityDirty,
         description: 'Les modifications apportées à cette fiche n’ont pas été enregistrées. En fermant, elles seront perdues.',
     });
 
@@ -143,6 +147,7 @@ export function EditUserModal({
                                         userId={userId}
                                         memberType={user.data.memberType}
                                         showCotisation
+                                        onDirtyChange={setActivityDirty}
                                     />
                                 )}
                                 <EditUserFormBackend

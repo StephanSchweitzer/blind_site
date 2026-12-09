@@ -13,6 +13,7 @@ import { DeleteBookModal } from '@/admin/DeleteBookModal';
 import BookDeletedNotice from '@/admin/BookDeletedNotice';
 import DurationInputs from "@/components/ui/duration-inputs";
 import { useToast } from "@/hooks/use-toast";
+import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 import { markToasted, useFormToast } from '@/hooks/useFormToast';
 import { apiErrorToast } from '@/admin/ApiErrorMessage';
 import { toUserFacingError, userErrorFromResponse } from '@/lib/user-error';
@@ -120,7 +121,8 @@ export function BookFormBackendBase({
      * "someone touched a key", so typing a character and deleting it again
      * leaves the form clean and closes without a prompt.
      */
-    const pristineRef = useRef(JSON.stringify(initialData || EMPTY_FORM));
+    // Ce qui a été chargé, ou enregistré depuis : la référence de « modifié ».
+    const [pristine, setPristine] = useState(() => JSON.stringify(initialData || EMPTY_FORM));
     const formDataRef = useRef(formData);
 
     /**
@@ -132,7 +134,7 @@ export function BookFormBackendBase({
     const setFormData = (update: (prev: BookFormData) => BookFormData) => {
         const next = update(formDataRef.current);
         formDataRef.current = next;
-        if (dirtyRef) dirtyRef.current = JSON.stringify(next) !== pristineRef.current;
+        if (dirtyRef) dirtyRef.current = JSON.stringify(next) !== pristine;
         setFormDataState(next);
     };
 
@@ -145,6 +147,8 @@ export function BookFormBackendBase({
     const [open, setOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    // Quitter la page, fiche ouverte, perdrait la saisie autant que fermer la fenêtre (useDiscardGuard).
+    useWarnIfUnsavedChanges({ unsaved: JSON.stringify(formData) !== pristine });
     const { toastFailure } = useFormToast();
     /** La fenêtre de suppression, qui porte refus, décision audio et appel. */
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -238,6 +242,7 @@ export function BookFormBackendBase({
             const newBookId = await onSubmit(formData);
             // Saved: there is nothing left to lose, so closing must not prompt.
             if (dirtyRef) dirtyRef.current = false;
+            setPristine(JSON.stringify(formData));
             if (onSuccess) {
                 onSuccess(newBookId);
             }
@@ -584,6 +589,7 @@ export function BookFormBackendBase({
                     // sans objet, et prévenir « vous allez perdre vos changements »
                     // en fermant serait faux.
                     if (dirtyRef) dirtyRef.current = false;
+                    setPristine(JSON.stringify(formDataRef.current));
                     onDeleted();
                 }}
             />

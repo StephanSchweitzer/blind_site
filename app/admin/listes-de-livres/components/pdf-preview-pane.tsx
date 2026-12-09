@@ -336,6 +336,9 @@ export function PdfPreviewPane({
         dirty: layoutDirty,
         description:
             'La mise en page réglée dans l’aperçu n’a pas été enregistrée. En fermant, les listes gardent la mise en page enregistrée.',
+        // Quitter la page la perdrait aussi : Précédent, un lien, recharger.
+        leaveDescription:
+            'La mise en page réglée dans l’aperçu PDF n’est pas enregistrée. Pour la garder, cliquez sur « Enregistrer la mise en page ».',
     });
     const draft = layout?.draft ?? null;
     // Ce que l'aperçu montre : la liste de l'éditeur, dans la mise en page réglée.

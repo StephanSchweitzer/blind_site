@@ -14,6 +14,7 @@ import { resolveIcon } from '@/lib/icons';
 import type { PracticalInfo } from '@prisma/client';
 import { AideLink } from '@/components/ui/admin/AideLink';
 import { AdminPageHeader } from "@/components/ui/admin/AdminPageHeader";
+import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 
 type Draft = { iconKey: string; colorTheme: string; question: string; body: string };
 const EMPTY: Draft = { iconKey: 'BookMarked', colorTheme: 'blue', question: '', body: '' };
@@ -32,6 +33,19 @@ export function PracticalInfoManager({ initial }: { initial: PracticalInfo[] }) 
     const [editingId, setEditingId] = useState<number | null>(null);
     const [adding, setAdding] = useState(false);
     const [draft, setDraft] = useState<Draft>(EMPTY);
+    // Le formulaire tel qu'il s'est ouvert : quitter la page ne demande rien
+    // tant que rien n'y a changé. L'ordre déplacé, lui, compte dès le premier
+    // déplacement (« Enregistrer l'ordre »).
+    const [opened, setOpened] = useState<Draft | null>(null);
+    const open = (start: Draft) => {
+        setDraft(start);
+        setOpened(start);
+    };
+    useWarnIfUnsavedChanges({
+        unsaved:
+            dirty ||
+            ((adding || editingId !== null) && opened !== null && JSON.stringify(draft) !== JSON.stringify(opened)),
+    });
     const confirm = useConfirm();
 
     // Déplacer au clavier (flèches sur la poignée), comme l'ordre des genres
@@ -118,7 +132,7 @@ export function PracticalInfoManager({ initial }: { initial: PracticalInfo[] }) 
                             aide={<AideLink section="pages-publiques" />}
                             actions={<>
                                 {dirty && <Button onClick={saveOrder} disabled={busy} variant="save">{running === 'order' && <Loader2 className="h-4 w-4 animate-spin" />}Enregistrer l&apos;ordre</Button>}
-                                <Button onClick={() => { setAdding(true); setEditingId(null); setDraft(EMPTY); }} className="bg-muted text-foreground border-border hover:bg-accent">
+                                <Button onClick={() => { setAdding(true); setEditingId(null); open(EMPTY); }} className="bg-muted text-foreground border-border hover:bg-accent">
                                     <Plus className="h-4 w-4 mr-1" /> Ajouter
                                 </Button>
                             </>}
@@ -140,7 +154,7 @@ export function PracticalInfoManager({ initial }: { initial: PracticalInfo[] }) 
                                      saving={running === 'save'} deleting={running === item.id}
                                      error={error?.at === item.id ? error.message : null}
                                      draft={draft} setDraft={setDraft}
-                                     onEdit={() => { setEditingId(item.id); setAdding(false); setDraft({ iconKey: item.iconKey, colorTheme: item.colorTheme, question: item.question, body: item.body }); }}
+                                     onEdit={() => { setEditingId(item.id); setAdding(false); open({ iconKey: item.iconKey, colorTheme: item.colorTheme, question: item.question, body: item.body }); }}
                                      onCancel={() => setEditingId(null)}
                                      onSave={async () => { if (await submit('PUT', `/api/practical-info/${item.id}`, draft, item.id)) setEditingId(null); }}
                                      onDelete={() => remove(item)}

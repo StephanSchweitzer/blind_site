@@ -18,6 +18,7 @@ import type { TeamMember, TeamSection } from '@prisma/client';
 import { TEAM_SECTION_LABELS, TEAM_SECTION_ORDER } from '@/lib/team-enums';
 import { AideLink } from '@/components/ui/admin/AideLink';
 import { AdminPageHeader } from "@/components/ui/admin/AdminPageHeader";
+import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 
 // Re-exported under the local names this file already used; the maps themselves
 // live in lib/team-enums.ts so the journal des modifications can word a section
@@ -77,6 +78,10 @@ export function TeamManager({ initial }: { initial: TeamMember[] }) {
     const [newName, setNewName] = useState('');
     const [newRole, setNewRole] = useState('');
     const [newSection, setNewSection] = useState<TeamSection>('PERMANENCE');
+    // Un ordre déplacé, ou un membre commencé dans « Ajouter », se perdaient en
+    // quittant la page sans un mot. (La ligne en cours de modification a sa
+    // propre garde, dans MemberRow.)
+    useWarnIfUnsavedChanges({ unsaved: dirty || newName.trim() !== '' || newRole.trim() !== '' });
 
     const total = useMemo(
         () => SECTION_ORDER.reduce((n, s) => n + groups[s].length, 0),
@@ -283,6 +288,7 @@ function MemberRow({
     const [editing, setEditing] = useState(false);
     const [name, setName] = useState(member.name);
     const [role, setRole] = useState(member.role ?? '');
+    useWarnIfUnsavedChanges({ unsaved: editing && (name !== member.name || role !== (member.role ?? '')) });
 
     return (
         <Reorder.Item

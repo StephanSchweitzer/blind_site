@@ -56,8 +56,12 @@ let leavingTimer: ReturnType<typeof setTimeout> | undefined;
 let armed = false;
 let homeUrl = '';
 let homeState: unknown = null;
-/** The silent step back that removes the copy once nothing is unsaved. */
-let swallow: { url: string; resolve: () => void } | null = null;
+/**
+ * The silent step back that removes the copy once nothing is unsaved. `restore`:
+ * the address the page showed on the copy, when it was rewritten there (a table
+ * dropping its `?book=` deep link as the window closes) — put back once off it.
+ */
+let swallow: { url: string; restore: string | null; resolve: () => void } | null = null;
 let pendingDisarm: Promise<void> | null = null;
 
 function activeGuard(): Guard | null {
@@ -69,7 +73,23 @@ function activeGuard(): Guard | null {
 function ask(): Promise<boolean> {
     const guard = activeGuard();
     if (!guard || !confirmFn) return Promise.resolve(true);
-    return confirmFn(guard.prompt);
+    // Several things unsaved at once (a liste and its mise en page): each says
+    // what it would lose, rather than only the first to have registered.
+    const own = new Set<string>();
+    for (const g of guards.values()) {
+        const text = g.prompt.description;
+        if (g.active && typeof text === 'string' && text !== DEFAULT_PROMPT.description) own.add(text);
+    }
+    const description = own.size > 0 ? [...own].join('\n\n') : guard.prompt.description;
+    return confirmFn({ ...guard.prompt, description });
+}
+
+/**
+ * The copy is on top. Told by its state, not its address: a table may rewrite
+ * the address while it is there (`replaceState` keeps the state, mark included).
+ */
+function onCopy(): boolean {
+    return !!(window.history.state as Record<string, unknown> | null)?.[GUARD_KEY];
 }
 
 function release(ms = 1500) {
@@ -109,10 +129,11 @@ function disarm(): Promise<void> {
     if (!armed) return pendingDisarm ?? Promise.resolve();
     armed = false;
     // Navigated elsewhere without us (a redirect): the copy is no longer on top.
-    if (window.location.href !== homeUrl) return Promise.resolve();
+    if (!onCopy()) return Promise.resolve();
     const url = homeUrl;
+    const restore = window.location.href === homeUrl ? null : window.location.href;
     const done = new Promise<void>((resolve) => {
-        swallow = { url, resolve };
+        swallow = { url, restore, resolve };
         window.history.back();
         // A traversal the browser never reports must not hold navigation hostage.
         setTimeout(() => {
@@ -139,7 +160,7 @@ function syncHistory() {
  * that seemed to do nothing.
  */
 function leaveTo(href: string, options: NavigateOptions | undefined, replace: boolean) {
-    const overCopy = armed && window.location.href === homeUrl;
+    const overCopy = armed && onCopy();
     armed = false;
     release();
     const url = new URL(href, window.location.href);
@@ -156,7 +177,10 @@ function onPopState(e: PopStateEvent) {
     if (swallow) {
         const pending = swallow;
         swallow = null;
-        if (window.location.href === pending.url) e.stopImmediatePropagation();
+        if (window.location.href === pending.url) {
+            e.stopImmediatePropagation();
+            if (pending.restore) window.history.replaceState(window.history.state, '', pending.restore);
+        }
         pending.resolve();
         return;
     }

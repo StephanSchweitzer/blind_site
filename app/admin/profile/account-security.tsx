@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { confirmLeavingPage } from '@/components/userWarnIfUnsavedChanges';
+import { confirmLeavingPage, useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 import { KeyRound, Loader2, LogOut, Save } from 'lucide-react';
 import { AdminCard } from '@/components/ui/admin';
 import { Button } from '@/components/ui/button';
@@ -49,6 +49,9 @@ export default function AccountSecurity({ email }: AccountSecurityProps) {
 
     const emailChanged = form.email.trim().toLowerCase() !== email.trim().toLowerCase();
     const dirty = emailChanged;
+    // Pendant l'enregistrement, non : un changement d'adresse finit par une
+    // déconnexion (signOut pose window.location), qui ne doit rien demander.
+    useWarnIfUnsavedChanges({ unsaved: dirty && !saving });
 
     const save = async () => {
         setSaving(true);

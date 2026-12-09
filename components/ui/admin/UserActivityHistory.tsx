@@ -22,6 +22,7 @@ import { parisDate } from '@/lib/paris-day';
 import { useDelayedFlag } from '@/components/ui/inline-loading';
 import { CotisationStatusPill } from '@/components/ui/admin/CotisationStatusPill';
 import { ChevronRight } from 'lucide-react';
+import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 
 interface ActivityEvent {
     id: number;
@@ -49,6 +50,7 @@ export function UserActivityHistory({
     framed = true,
     defaultHistoryOpen = false,
     onChanged,
+    onDirtyChange,
 }: {
     userId: string | number;
     /** Only for the cotisation pill: a Donateur owes none. */
@@ -60,6 +62,11 @@ export function UserActivityHistory({
     defaultHistoryOpen?: boolean;
     /** After a status change is saved, e.g. to refresh the dossier header. */
     onChanged?: () => void;
+    /**
+     * A status chosen or a comment written, not yet saved: the host window asks
+     * before closing over it (useDiscardGuard `dirty`).
+     */
+    onDirtyChange?: (dirty: boolean) => void;
 }) {
     const [events, setEvents] = useState<ActivityEvent[]>([]);
     const [current, setCurrent] = useState<CurrentActivity | null>(null);
@@ -81,6 +88,16 @@ export function UserActivityHistory({
     // of its own, and a member whose status had moved a few times pushed
     // « Informations de base » below the fold.
     const [historyOpen, setHistoryOpen] = useState(defaultHistoryOpen);
+
+    // A new status picked, or a comment typed, behind « Changer le statut »:
+    // closing the window over it or leaving the page lost it without a word.
+    const dirty = changing && !saving && (draft.status !== '' || comment.trim() !== '');
+    useWarnIfUnsavedChanges({ unsaved: dirty });
+    useEffect(() => {
+        onDirtyChange?.(dirty);
+    }, [dirty, onDirtyChange]);
+    // Unmounted (the window closed), there is nothing left to lose.
+    useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
     const showBadgePlaceholder = useDelayedFlag(loading);
 
     useEffect(() => {

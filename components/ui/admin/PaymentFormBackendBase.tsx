@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { X, ChevronDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 import { DatePickerField } from '@/components/ui/admin/DatePickerField';
 import {
     PaymentType,
@@ -241,6 +242,8 @@ export function PaymentFormBackendBase({
     ]);
     const [initialSnapshot] = useState(snapshot);
     const dirty = snapshot !== initialSnapshot;
+    // Quitter la page perdrait la saisie autant que fermer la fenêtre (useDiscardGuard).
+    useWarnIfUnsavedChanges({ unsaved: dirty });
     useEffect(() => {
         onDirtyChange?.(dirty);
         if (dirtyRef) dirtyRef.current = dirty;

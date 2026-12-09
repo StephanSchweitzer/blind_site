@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import {
     Dialog,
     DialogContent,
@@ -63,6 +64,14 @@ export function UserActivityGuardDialog({
         }
     }
 
+    // Le statut préremplit « Actif » ; un autre choisi, ou un commentaire écrit,
+    // se perdaient sur un clic à côté ou sur Échap.
+    const discard = useDiscardGuard({
+        dirty: !!blocked && !isSubmitting && (draft.status !== 'ACTIVE' || comment.trim() !== ''),
+        description: 'Le statut choisi et le commentaire n’ont pas été enregistrés. En fermant, ils seront perdus.',
+    });
+    const requestCancel = () => discard.requestClose(() => onClose(false));
+
     if (!blocked) return null;
 
     const toStatus = draft.status;
@@ -123,7 +132,7 @@ export function UserActivityGuardDialog({
         <Dialog
             open={!!blocked}
             onOpenChange={(open) => {
-                if (!open && !isSubmitting) onClose(false);
+                if (!open && !isSubmitting) requestCancel();
             }}
         >
             <DialogContent className="bg-card border-border max-w-lg">
@@ -170,7 +179,7 @@ export function UserActivityGuardDialog({
                 </div>
 
                 <div className="flex justify-end gap-2 mt-4">
-                    <Button variant="outline" onClick={() => onClose(false)} disabled={isSubmitting}>
+                    <Button variant="outline" onClick={requestCancel} disabled={isSubmitting}>
                         Annuler
                     </Button>
                     <Button

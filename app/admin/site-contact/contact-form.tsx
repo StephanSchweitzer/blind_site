@@ -9,6 +9,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import type { SiteContact } from '@prisma/client';
 import { AideLink } from '@/components/ui/admin/AideLink';
 import { AdminPageHeader } from "@/components/ui/admin/AdminPageHeader";
+import { useDirtyTracking } from '@/hooks/useDiscardGuard';
 
 interface ContactFormProps {
     initial: SiteContact | null;
@@ -31,6 +32,9 @@ export function ContactForm({ initial }: ContactFormProps) {
         busText: initial?.busText ?? '',
         visitText: initial?.visitText ?? '',
     });
+    // Quitter la page, coordonnées modifiées mais pas enregistrées, les perdait
+    // sans un mot ; useDirtyTracking arme la garde de la page.
+    const { markSaved } = useDirtyTracking(formData);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
@@ -53,6 +57,7 @@ export function ContactForm({ initial }: ContactFormProps) {
                 throw new Error(body.error || 'Une erreur est survenue');
             }
             setSaved(true);
+            markSaved();
             router.refresh();
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Une erreur est survenue');
