@@ -168,8 +168,10 @@ function currentHref(pathname: string, items: NavItem[]): string | null {
 const BackendNavbar: React.FC = () => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [mobileGroup, setMobileGroup] = useState<number | null>(null);
-    // Desktop: the menu opened by its button (click, Enter, Space). Hover still
-    // opens each one on its own, by CSS; this is what the keyboard reaches.
+    // Desktop: the menu opened by its button (click, Enter, Space). With none
+    // open, hover opens each one on its own, by CSS. Once one is open, it is
+    // the only one: hover moves it to another label, as in a menu bar, instead
+    // of opening a second panel over it.
     const [desktopGroup, setDesktopGroup] = useState<number | null>(null);
     const triggerRefs = useRef<(HTMLButtonElement | null)[]>([]);
     const pathname = usePathname() ?? '';
@@ -216,6 +218,16 @@ const BackendNavbar: React.FC = () => {
             setDesktopGroup(null);
             triggerRefs.current[index]?.focus();
         }
+    };
+
+    // A menu is open and the mouse reaches another label: that one takes over.
+    // Focus follows, so Escape and the blur below act on the menu actually
+    // shown. Mouse only: a tap fires pointerenter just before its click, and
+    // switching there would let the click shut the menu it just opened.
+    const handleDesktopPointerEnter = (index: number) => (e: React.PointerEvent) => {
+        if (e.pointerType !== 'mouse' || desktopGroup === null || desktopGroup === index) return;
+        setDesktopGroup(index);
+        triggerRefs.current[index]?.focus({ preventScroll: true });
     };
 
     // Focus leaving the menu (Tab past its last link, a click elsewhere) closes it.
@@ -278,6 +290,9 @@ const BackendNavbar: React.FC = () => {
                     <div className="hidden xl:flex items-center gap-1 flex-1">
                         {visibleGroups.map((group, index) => {
                             const open = desktopGroup === index;
+                            // One menu already open: hover no longer opens the
+                            // others by CSS (it moves the open one instead).
+                            const anotherOpen = desktopGroup !== null && !open;
                             const holdsCurrent = group.items.some((i) => i.href === activeHref);
                             const panelId = `menu-${group.label.toLowerCase()}`;
                             return (
@@ -286,11 +301,18 @@ const BackendNavbar: React.FC = () => {
                                     className="relative group"
                                     onKeyDown={handleDesktopKeyDown(index)}
                                     onBlur={handleDesktopBlur(index)}
+                                    onPointerEnter={handleDesktopPointerEnter(index)}
                                 >
                                     <button
                                         type="button"
                                         ref={(el) => { triggerRefs.current[index] = el; }}
-                                        onClick={() => setDesktopGroup(open ? null : index)}
+                                        onClick={(e) => {
+                                            // Safari doesn't focus a button on click; without
+                                            // focus, no blur would close the menu on a click
+                                            // elsewhere.
+                                            e.currentTarget.focus();
+                                            setDesktopGroup(open ? null : index);
+                                        }}
                                         aria-expanded={open}
                                         aria-controls={panelId}
                                         className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium select-none hover:text-foreground hover:bg-accent transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
@@ -301,7 +323,9 @@ const BackendNavbar: React.FC = () => {
                                         <ChevronDown
                                             size={14}
                                             aria-hidden="true"
-                                            className={`opacity-70 transition-transform duration-100 group-hover:rotate-180 ${open ? 'rotate-180' : ''}`}
+                                            className={`opacity-70 transition-transform duration-100 ${
+                                                open ? 'rotate-180' : anotherOpen ? '' : 'group-hover:rotate-180'
+                                            }`}
                                         />
                                     </button>
 
@@ -311,7 +335,9 @@ const BackendNavbar: React.FC = () => {
                                         className={`absolute top-full left-0 z-50 pt-2 transition-[opacity,transform] duration-100 ease-out ${
                                             open
                                                 ? 'visible opacity-100 translate-y-0'
-                                                : 'invisible opacity-0 -translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0'
+                                                : anotherOpen
+                                                  ? 'invisible opacity-0 -translate-y-1'
+                                                  : 'invisible opacity-0 -translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0'
                                         }`}
                                     >
                                         <div className="min-w-[220px] bg-popover border border-border rounded-lg shadow-xl overflow-hidden">

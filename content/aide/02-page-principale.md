@@ -14,7 +14,7 @@ Cette page répertorie les liens et descriptions de toutes les sections disponib
 
 La barre de navigation en haut de la page reprend les mêmes liens que les cartes affichées en dessous — les deux mènent aux mêmes pages au sein d'Arbre Rose, et chaque page y porte la même icône, dans la même couleur, que sa carte.
 
-Chaque menu de la barre (Livres, Gestion, Membres, Pages) s'ouvre en le survolant avec la souris, ou en cliquant sur son nom. Au clavier, atteignez son nom avec la touche Tab et appuyez sur Entrée ; la touche Échap le referme. Le menu de la page où vous vous trouvez reste surligné, et cette page y est mise en évidence.
+Chaque menu de la barre (Livres, Gestion, Membres, Pages) s'ouvre en le survolant avec la souris, ou en cliquant sur son nom. Ouvert par un clic, il reste affiché jusqu'à ce que vous cliquiez ailleurs ou de nouveau sur son nom ; si vous passez alors la souris sur un autre nom, c'est ce menu-là qui s'ouvre à sa place. Au clavier, atteignez son nom avec la touche Tab et appuyez sur Entrée ; la touche Échap le referme. Le menu de la page où vous vous trouvez reste surligné, et cette page y est mise en évidence.
 
 En haut, la partie « **En ce moment** » réunit ce que le tableau de bord est seul à dire : le bandeau « À traiter » (voir plus bas) et les trois files d'attente du catalogue, « Doublons », « Audio orphelin » et « Corbeille audio », dont le nombre, en gras, dit s'il reste du travail. Juste en dessous, les [post-its](#post-its) de l'équipe. Viennent ensuite les cartes des sections Livres, Gestion, Membres et Pages du site.
 
