@@ -30,7 +30,13 @@ const DEFAULT_PROMPT: ConfirmOptions = {
 /** Marks the extra history entry that catches Précédent. */
 const GUARD_KEY = '__ecaUnsavedGuard';
 
-type Guard = { active: boolean; prompt: ConfirmOptions };
+/**
+ * `keptOnSamePath`: the work lives in a component that stays mounted while the
+ * page changes only its query — the queue's pages, search and tabs under the
+ * « Fusionner deux livres » panel of Doublons. Those navigations lose nothing,
+ * so they go through without a question; leaving the path still asks.
+ */
+type Guard = { active: boolean; prompt: ConfirmOptions; keptOnSamePath: boolean };
 type RouterMethod = (href: string, options?: NavigateOptions) => void;
 
 const guards = new Map<string, Guard>();
@@ -64,21 +70,36 @@ let homeState: unknown = null;
 let swallow: { url: string; restore: string | null; resolve: () => void } | null = null;
 let pendingDisarm: Promise<void> | null = null;
 
-function activeGuard(): Guard | null {
+/** Same path, whatever the query: a navigation a `keptOnSamePath` guard survives. */
+function samePath(href: string): boolean {
+    const url = new URL(href, window.location.href);
+    return url.origin === window.location.origin && url.pathname === window.location.pathname;
+}
+
+/**
+ * Whether work would be lost by going to `href` — or, without one, by leaving
+ * at all (Précédent, reload, closing the tab, sign-out), whose destination is
+ * unknown or another page.
+ */
+function guardAt(guard: Guard, href?: string): boolean {
+    return guard.active && !(href !== undefined && guard.keptOnSamePath && samePath(href));
+}
+
+function activeGuard(href?: string): Guard | null {
     if (leaving) return null;
-    for (const guard of guards.values()) if (guard.active) return guard;
+    for (const guard of guards.values()) if (guardAt(guard, href)) return guard;
     return null;
 }
 
-function ask(): Promise<boolean> {
-    const guard = activeGuard();
+function ask(href?: string): Promise<boolean> {
+    const guard = activeGuard(href);
     if (!guard || !confirmFn) return Promise.resolve(true);
     // Several things unsaved at once (a liste and its mise en page): each says
     // what it would lose, rather than only the first to have registered.
     const own = new Set<string>();
     for (const g of guards.values()) {
         const text = g.prompt.description;
-        if (g.active && typeof text === 'string' && text !== DEFAULT_PROMPT.description) own.add(text);
+        if (guardAt(g, href) && typeof text === 'string' && text !== DEFAULT_PROMPT.description) own.add(text);
     }
     const description = own.size > 0 ? [...own].join('\n\n') : guard.prompt.description;
     return confirmFn({ ...guard.prompt, description });
@@ -172,6 +193,27 @@ function leaveTo(href: string, options: NavigateOptions | undefined, replace: bo
     (overCopy || replace ? originalReplace : originalPush)?.(href, options);
 }
 
+/**
+ * A navigation that loses nothing (`keptOnSamePath`) while the copy may be on
+ * top. Stacked above the copy, it would leave the copy behind — a Précédent
+ * that seems to do nothing — so the destination replaces it, as in `leaveTo`,
+ * and a new copy goes on the page it lands on.
+ */
+function passThrough(original: RouterMethod, href: string, options: NavigateOptions | undefined) {
+    if (!(armed && onCopy())) return original(href, options);
+    armed = false;
+    const from = window.location.href;
+    originalReplace?.(href, options);
+    // The router commits the address in a transition: wait for it, then arm.
+    const started = Date.now();
+    const settle = () => {
+        if (window.location.href !== from) syncHistory();
+        else if (Date.now() - started < 3000) setTimeout(settle, 50);
+        else syncHistory();
+    };
+    setTimeout(settle, 50);
+}
+
 /** Capture phase on `window`: runs before Next's own `popstate` listener. */
 function onPopState(e: PopStateEvent) {
     if (swallow) {
@@ -220,9 +262,11 @@ function onClick(e: MouseEvent) {
     const url = new URL(anchor.href, window.location.href);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (samePage(url.href)) return;
+    // Nothing lost there: the link's own router call goes through passThrough.
+    if (!activeGuard(url.href)) return;
 
     e.preventDefault();
-    void ask().then((leave) => {
+    void ask(url.href).then((leave) => {
         if (leave) leaveTo(url.href, undefined, false);
     });
 }
@@ -242,7 +286,8 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
 function guardRouterMethod(original: RouterMethod, replace: boolean): RouterMethod {
     return (href, options) => {
         if (!activeGuard() || samePage(href)) return original(href, options);
-        void ask().then((leave) => {
+        if (!activeGuard(href)) return passThrough(original, href, options);
+        void ask(href).then((leave) => {
             if (leave) leaveTo(href, options, replace);
         });
     };
@@ -302,9 +347,11 @@ interface WarnIfUnsavedChangesProps {
     unsaved: boolean;
     /** Title, wording and buttons of the dialogue; the defaults speak of unsaved edits. */
     prompt?: Partial<ConfirmOptions>;
+    /** The work survives a change of query on the same path (see `Guard`): only leaving the path asks. */
+    keptOnSamePath?: boolean;
 }
 
-export const useWarnIfUnsavedChanges = ({ unsaved, prompt }: WarnIfUnsavedChangesProps) => {
+export const useWarnIfUnsavedChanges = ({ unsaved, prompt, keptOnSamePath = false }: WarnIfUnsavedChangesProps) => {
     const router = useRouter();
     const confirm = useConfirm();
     const id = useId();
@@ -312,7 +359,7 @@ export const useWarnIfUnsavedChanges = ({ unsaved, prompt }: WarnIfUnsavedChange
     useEffect(() => {
         confirmFn = confirm;
         if (guards.size === 0) install(router);
-        guards.set(id, { active: false, prompt: DEFAULT_PROMPT });
+        guards.set(id, { active: false, prompt: DEFAULT_PROMPT, keptOnSamePath: false });
         return () => {
             guards.delete(id);
             if (guards.size === 0) {
@@ -330,6 +377,7 @@ export const useWarnIfUnsavedChanges = ({ unsaved, prompt }: WarnIfUnsavedChange
     useEffect(() => {
         guards.set(id, {
             active: unsaved,
+            keptOnSamePath,
             prompt: {
                 ...DEFAULT_PROMPT,
                 ...(title !== undefined && { title }),
@@ -340,7 +388,7 @@ export const useWarnIfUnsavedChanges = ({ unsaved, prompt }: WarnIfUnsavedChange
             },
         });
         syncHistory();
-    }, [id, unsaved, title, description, confirmLabel, cancelLabel, destructive]);
+    }, [id, unsaved, keptOnSamePath, title, description, confirmLabel, cancelLabel, destructive]);
 
     return { navigateWithoutWarning: navigateUnguarded };
 };

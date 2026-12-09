@@ -42,6 +42,8 @@ Pour deux fiches qui décrivent le même livre sans que la file les présente en
 
 « **Inverser** » échange les deux fiches. Le tableau des champs, le choix des valeurs à garder et la confirmation sont ensuite les mêmes que pour une fusion depuis la file.
 
+Le panneau reste ouvert, avec les fiches choisies, quand vous changez de page, d'onglet ou de recherche dans la file. Si vous le fermez avec une fiche déjà choisie, ou si vous quittez la page des doublons, une question vous rappelle que la fusion n'a pas été faite.
+
 ## Annuler une fusion
 
 Une fusion que vous avez faite vous-même — avec « Fusionner deux livres », ou en mettant un autre livre en face sur une carte — peut être annulée. Les plus récentes sont listées dans l'onglet « **Fusions manuelles** » : cliquez sur « **Annuler la fusion** » et confirmez.

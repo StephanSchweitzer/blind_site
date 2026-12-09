@@ -56,6 +56,7 @@ export function useDiscardGuard({
     description = DEFAULT_DESCRIPTION,
     dirty = false,
     leaveDescription,
+    keptOnSamePath,
 }: {
     /** Ce qui serait perdu, dans les mots de la fenêtre. */
     description?: ReactNode;
@@ -63,12 +64,15 @@ export function useDiscardGuard({
     dirty?: boolean;
     /** Ce qui serait perdu en quittant la page ; à défaut, la phrase générale de useWarnIfUnsavedChanges. */
     leaveDescription?: string;
+    /** La saisie survit aux pages, à la recherche et aux onglets du même chemin (useWarnIfUnsavedChanges). */
+    keptOnSamePath?: boolean;
 } = {}) {
     const confirm = useConfirm();
     const dirtyRef = useRef(false);
     useWarnIfUnsavedChanges({
         unsaved: dirty,
         prompt: leaveDescription ? { description: leaveDescription } : undefined,
+        keptOnSamePath,
     });
 
     /** `true` quand on peut fermer : rien à perdre, ou « Abandonner ». */

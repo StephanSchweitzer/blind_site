@@ -1152,6 +1152,18 @@ function ManualFusePanel({
 
     const pickerValue = (b: ReviewBook) => `#${b.id} — ${bookLabel(b)} · ${b.author}`;
 
+    // Deux fiches retrouvées une à une, et les champs choisis dans le tableau :
+    // « Fermer », « Annuler » ou quitter la page les perdaient sans un mot.
+    const discard = useDiscardGuard({
+        dirty: !busy && (!!kept || !!absorbed),
+        description: 'La fusion n’a pas été faite. En fermant, les fiches choisies seront perdues.',
+        leaveDescription: 'La fusion n’a pas été faite : les fiches choisies dans « Fusionner deux livres » seront perdues.',
+        // Le panneau reste ouvert, fiches comprises, quand la file change de
+        // page, de recherche ou d'onglet : seul quitter Doublons les perd.
+        keptOnSamePath: true,
+    });
+    const requestClose = () => discard.requestClose(onClose);
+
     return (
         <Card>
             <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
@@ -1165,7 +1177,7 @@ function ManualFusePanel({
                         retirée du catalogue. Une fusion faite ici peut être annulée.
                     </CardDescription>
                 </div>
-                <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
+                <Button variant="ghost" size="sm" disabled={busy} onClick={requestClose}>
                     <X className="h-4 w-4" /> Fermer
                 </Button>
             </CardHeader>
@@ -1244,7 +1256,7 @@ function ManualFusePanel({
                                     proposedMatchId: null,
                                 })
                             }
-                            onCancel={onClose}
+                            onCancel={requestClose}
                         />
                     </div>
                 )}
