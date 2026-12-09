@@ -136,12 +136,26 @@ module.exports = {
 					'100%': {
 						transform: 'translateX(400%)'
 					}
+				},
+				// L'aperçu PDF ouvert par-dessus une liste de livres arrive du bord
+				// droit, d'où sa languette dépasse quand on le range : on voit d'où
+				// il vient, donc où il retournera. Part de la position rangée
+				// (pdf-preview-pane.tsx, --edge : la marge de <main>).
+				'apercu-entree': {
+					from: {
+						transform: 'translateX(calc(100% + var(--edge, 0px) - 2.5rem))'
+					},
+					to: {
+						transform: 'translateX(0)'
+					}
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
-				'indeterminate-bar': 'indeterminate-bar 1.6s ease-in-out infinite'
+				'indeterminate-bar': 'indeterminate-bar 1.6s ease-in-out infinite',
+				// Assez lent pour qu'on voie le volet glisser, pas assez pour faire attendre.
+				'apercu-entree': 'apercu-entree 0.5s cubic-bezier(0, 0, 0.2, 1)'
 			}
 		}
 	},

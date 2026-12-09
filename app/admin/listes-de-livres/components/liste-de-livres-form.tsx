@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, AudioLines, FileText, Loader2, MoreHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react';
@@ -31,7 +31,7 @@ import { extensionForMimeType } from '@/lib/audio-file-extension';
 import { parisDate } from '@/lib/paris-day';
 import BooksSection from './books-section';
 import { ListBook, ListFeatured, ListNotes, ListStatusBadge, orderedListBooks } from './list-book';
-import { PdfPreviewPane, type PdfPreviewPaneHandle } from './pdf-preview-pane';
+import { PdfPreviewPane, revealEditorRow, type PdfPreviewPaneHandle } from './pdf-preview-pane';
 
 export interface ListeDeLivresValues {
     title: string;
@@ -72,8 +72,13 @@ const LIST_URL = '/admin/listes-de-livres';
 
 /**
  * L'aperçu PDF prend la moitié droite de l'écran : en dessous de cette
- * largeur, l'éditeur n'y tiendrait plus. Le bouton y est masqué — « Imprimer
- * la liste de livres » montre le PDF aussi.
+ * largeur, l'éditeur n'y tiendrait plus. Il s'ouvre alors par-dessus
+ * l'éditeur, sur toute la largeur, au lieu d'à côté. Le bouton restait masqué
+ * en dessous (décembre 2026) : un navigateur zoomé à 125 ou 150 %, ou une
+ * fenêtre pas tout à fait agrandie, suffisaient à le faire disparaître sans un
+ * mot, et on le croyait supprimé. Une demi-largeur plus étroite n'aurait pas
+ * aidé : c'est l'éditeur qui manque de place, et des pages réduites se
+ * liraient mal, justement chez qui zoome pour lire plus gros.
  */
 const WIDE_QUERY = '(min-width: 1280px)';
 const subscribeWide = (onChange: () => void) => {
@@ -145,8 +150,17 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     // toute la largeur tant qu'on ne demande pas l'aperçu.
     const [previewWanted, setPreviewWanted] = useState(false);
     const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
-    const previewOpen = !isNew && wide && previewWanted;
+    const previewOpen = !isNew && previewWanted;
+    // Côte à côte sur un grand écran ; ailleurs, par-dessus l'éditeur, qu'on
+    // range au bord de l'écran pour corriger la liste et qu'on ressort pour la
+    // relire, sans refermer l'aperçu ni attendre qu'il se refasse en entier.
+    const split = previewOpen && wide;
+    const overlay = previewOpen && !wide;
+    const [collapsed, setCollapsed] = useState(false);
+    const tucked = overlay && collapsed;
+    const covering = overlay && !collapsed;
     const previewId = useId();
+    const previewButtonRef = useRef<HTMLButtonElement>(null);
     // « Mise en page » (commune à toutes les listes) : ses réglages s'ouvrent en
     // tête de l'aperçu, pour voir les pages changer en réglant. Le bouton est ici,
     // avec ceux du PDF ; la mise en page en cours vit dans le volet, qui demande
@@ -159,18 +173,43 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     const paneRef = useRef<PdfPreviewPaneHandle>(null);
     const closeLayoutThen = (close: () => void) => (paneRef.current ? paneRef.current.requestCloseLayout(close) : close());
     const togglePreview = (open: boolean) => {
-        if (open) setPreviewWanted(true);
-        else
+        if (open) {
+            setPreviewWanted(true);
+            setCollapsed(false);
+        } else
             closeLayoutThen(() => {
                 setPreviewWanted(false);
                 setLayoutWanted(false);
             });
     };
+    // Ressorti depuis l'en-tête ou « Mise en page » : refait s'il n'est plus à jour, comme par sa poignée.
+    const untuck = () => {
+        paneRef.current?.refreshIfStale();
+        setCollapsed(false);
+    };
+    // Par-dessus l'éditeur, un clic sur un livre de l'aperçu range le volet pour
+    // montrer sa ligne : sinon elle resterait cachée dessous.
+    const showBookInEditor = (bookId: number) => {
+        setCollapsed(true);
+        requestAnimationFrame(() => revealEditorRow(bookId));
+    };
+    // Refermé, le volet qui couvrait l'éditeur rend le focus au bouton qui l'a
+    // ouvert : l'en-tête était inerte dessous, le focus n'y était plus.
+    const wasOverlay = useRef(false);
+    useEffect(() => {
+        if (wasOverlay.current && !previewOpen) previewButtonRef.current?.focus({ preventScroll: true });
+        wasOverlay.current = overlay;
+    }, [overlay, previewOpen]);
     const toggleLayout = (fromHeader: boolean) => {
-        if (!layoutOpen) {
+        if (tucked) {
+            untuck();
+            setLayoutWanted(true);
+            setLayoutFromHeader(fromHeader);
+        } else if (!layoutOpen) {
             setPreviewWanted(true);
             setLayoutWanted(true);
             setLayoutFromHeader(fromHeader);
+            setCollapsed(false);
         } else closeLayoutThen(() => setLayoutWanted(false));
     };
     // Tout ce que le PDF imprime : l'aperçu se dit « pas à jour » dès que cela change.
@@ -340,7 +379,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
             {/* ── en-tête ─────────────────────────────────────────────── */}
-            <div className="space-y-3">
+            <div className={`space-y-3 ${tucked ? 'pr-8' : ''}`} inert={covering}>
                 <IntentLink
                     href={LIST_URL}
                     className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -378,32 +417,30 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                                 Ouvert, le volet porte lui-même « Actualiser », son point
                                 orange et sa croix, et suit la liste : on ne revient en haut
                                 que pour l'ouvrir. */}
-                            {wide && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    aria-expanded={previewOpen}
-                                    aria-controls={previewOpen ? previewId : undefined}
-                                    onClick={() => togglePreview(!previewOpen)}
-                                    className={`flex items-center gap-2 border-border text-foreground hover:bg-muted ${previewOpen ? 'bg-muted' : 'bg-card'}`}
-                                >
-                                    <FileText className="h-4 w-4" />
-                                    Aperçu PDF
-                                </Button>
-                            )}
-                            {wide && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    aria-expanded={layoutOpen}
-                                    aria-controls={layoutOpen ? layoutPanelId : undefined}
-                                    onClick={() => toggleLayout(true)}
-                                    className={`flex items-center gap-2 border-border text-foreground hover:bg-muted ${layoutOpen ? 'bg-muted' : 'bg-card'}`}
-                                >
-                                    <SlidersHorizontal className="h-4 w-4" />
-                                    Mise en page
-                                </Button>
-                            )}
+                            <Button
+                                ref={previewButtonRef}
+                                type="button"
+                                variant="outline"
+                                aria-expanded={previewOpen && !tucked}
+                                aria-controls={previewOpen ? previewId : undefined}
+                                // Rangé au bord de l'écran, le bouton le ressort plutôt que de le fermer.
+                                onClick={() => (tucked ? untuck() : togglePreview(!previewOpen))}
+                                className={`flex items-center gap-2 border-border text-foreground hover:bg-muted ${previewOpen ? 'bg-muted' : 'bg-card'}`}
+                            >
+                                <FileText className="h-4 w-4" />
+                                Aperçu PDF
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                aria-expanded={layoutOpen && !tucked}
+                                aria-controls={layoutOpen ? layoutPanelId : undefined}
+                                onClick={() => toggleLayout(true)}
+                                className={`flex items-center gap-2 border-border text-foreground hover:bg-muted ${layoutOpen ? 'bg-muted' : 'bg-card'}`}
+                            >
+                                <SlidersHorizontal className="h-4 w-4" />
+                                Mise en page
+                            </Button>
                             <CoupDeCoeurPDFButton coupDeCoeurId={listId} unsaved={isDirty} />
                             <Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                                 <PopoverTrigger asChild>
@@ -429,9 +466,13 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 </div>
             </div>
 
-            {/* Volet ouvert : l'éditeur à gauche, l'aperçu PDF à droite. */}
-            <div className={previewOpen ? 'grid grid-cols-2 items-start gap-6' : undefined}>
-            <div className="min-w-0 space-y-6">
+            {/* Volet ouvert sur un grand écran : l'éditeur à gauche, l'aperçu PDF à
+                droite. Ailleurs, l'aperçu le couvre, et l'éditeur dessous est
+                inerte : le clavier ne s'y perd pas derrière le volet. Rangé au
+                bord de l'écran, seule sa poignée dépasse, et l'éditeur lui laisse
+                sa place (pr-8) pour qu'elle ne cache rien. */}
+            <div className={split ? 'grid grid-cols-2 items-start gap-6' : undefined}>
+            <div className={`min-w-0 space-y-6 ${tucked ? 'pr-8' : ''}`} inert={covering}>
             {error && (
                 <Alert variant="destructive">
                     <AlertDescription>{error}</AlertDescription>
@@ -444,9 +485,9 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 jusqu'au bas des Informations autour de deux boutons. Sur une
                 demi-largeur (aperçu ouvert), elles ne se mettent côte à côte
                 que sur un très grand écran. */}
-            <div className={`grid gap-6 ${previewOpen ? '2xl:grid-cols-5' : 'lg:grid-cols-5'}`}>
+            <div className={`grid gap-6 ${split ? '2xl:grid-cols-5' : 'lg:grid-cols-5'}`}>
                 {/* ── informations ────────────────────────────────────── */}
-                <Card className={`flex min-w-0 flex-col bg-card border-border ${previewOpen ? '2xl:col-span-3' : 'lg:col-span-3'}`}>
+                <Card className={`flex min-w-0 flex-col bg-card border-border ${split ? '2xl:col-span-3' : 'lg:col-span-3'}`}>
                     <CardHeader className="pb-4">
                         <CardTitle as="h2" className="text-lg text-foreground">Informations</CardTitle>
                     </CardHeader>
@@ -480,7 +521,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     </CardContent>
                 </Card>
 
-                <div className={`flex min-w-0 flex-col gap-6 ${previewOpen ? '2xl:col-span-2' : 'lg:col-span-2'}`}>
+                <div className={`flex min-w-0 flex-col gap-6 ${split ? '2xl:col-span-2' : 'lg:col-span-2'}`}>
                     {/* ── visibilité ──────────────────────────────────── */}
                     <Card className="bg-card border-border">
                         <label htmlFor="active" className="flex cursor-pointer items-center justify-between gap-4 p-5">
@@ -571,7 +612,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 onSaveNote={saveNote}
                 savesNoteNow={savesNoteNow}
                 listId={listId}
-                narrow={previewOpen}
+                narrow={split}
             />
             </div>
 
@@ -581,6 +622,10 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     input={{ listId, title, description, books, notes, customOrder, featured, featuredTitle }}
                     revision={previewRevision}
                     onClose={() => togglePreview(false)}
+                    overlay={overlay}
+                    tucked={tucked}
+                    onToggleTucked={() => setCollapsed((value) => !value)}
+                    onShowBook={overlay ? showBookInEditor : undefined}
                     layoutOpen={layoutOpen}
                     layoutPanelId={layoutPanelId}
                     onToggleLayout={() => toggleLayout(false)}

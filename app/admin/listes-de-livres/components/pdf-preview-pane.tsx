@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { ChevronRight, Loader2, RefreshCw, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { loadOnDemand } from '@/lib/load-on-demand';
@@ -24,6 +24,13 @@ export const LIST_BOOK_ROW_ATTR = 'data-list-book-id';
  * quand le système demande moins de mouvement.
  */
 const GLIDE_MS = 350;
+
+/**
+ * Par-dessus l'éditeur, le volet a toute la largeur : des pages aussi larges
+ * que l'écran n'en montreraient qu'une moitié à la fois. Plafonnées, on voit
+ * une page entière et le haut de la suivante, comme à côté de l'éditeur.
+ */
+const OVERLAY_PAGE_MAX_PX = 820;
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /**
@@ -52,7 +59,7 @@ function bookAt(anchors: Map<number, BookAnchor>, page: number, y: number): numb
  * volet suit ensuite le défilement de l'éditeur et se cale sur ce même livre.
  * Rien si la ligne n'est pas à l'écran (un genre replié dans « Réorganiser »).
  */
-function revealEditorRow(bookId: number): void {
+export function revealEditorRow(bookId: number): void {
     const row = document.querySelector<HTMLElement>(`[${LIST_BOOK_ROW_ATTR}="${bookId}"]`);
     if (!row) return;
     const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
@@ -251,6 +258,8 @@ function editorPosition(): EditorPosition | null {
 export interface PdfPreviewPaneHandle {
     /** `close` n'est appelé que s'il n'y a rien à perdre, ou sur « Abandonner » ; l'aperçu revient alors à la mise en page enregistrée. */
     requestCloseLayout: (close: () => void) => void;
+    /** Ressorti du bord de l'écran : l'aperçu se refait s'il n'est plus à jour. */
+    refreshIfStale: () => void;
 }
 
 interface PdfPreviewPaneProps {
@@ -259,6 +268,17 @@ interface PdfPreviewPaneProps {
     /** Change à chaque modification de ce que le PDF montre. */
     revision: string;
     onClose: () => void;
+    /**
+     * Par-dessus l'éditeur plutôt qu'à côté : la fenêtre est trop étroite pour
+     * les deux (WIDE_QUERY de l'éditeur).
+     */
+    overlay: boolean;
+    /** Par-dessus l'éditeur : rangé au bord droit de l'écran, seule sa poignée dépasse. */
+    tucked: boolean;
+    /** La poignée : range le volet au bord de l'écran, ou l'en ressort. */
+    onToggleTucked: () => void;
+    /** Par-dessus l'éditeur : un clic sur un livre range le volet et montre sa ligne. Absent, le volet reste et l'éditeur défile dessous. */
+    onShowBook?: (bookId: number) => void;
     /** Les réglages « Mise en page » sont ouverts en tête du volet (bouton de l'en-tête de l'éditeur). */
     layoutOpen: boolean;
     /** L'id de ces réglages, pour l'aria-controls du bouton qui les ouvre. */
@@ -284,8 +304,24 @@ interface PdfPreviewPaneProps {
  * « Actualiser ». Des réglages dans une fenêtre à part auraient caché les pages
  * qu'ils règlent.
  */
-export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layoutPanelId, onToggleLayout, layoutFocus, ref }: PdfPreviewPaneProps) {
+export function PdfPreviewPane({
+    id,
+    input,
+    revision,
+    onClose,
+    overlay,
+    tucked,
+    onToggleTucked,
+    onShowBook,
+    layoutOpen,
+    layoutPanelId,
+    onToggleLayout,
+    layoutFocus,
+    ref,
+}: PdfPreviewPaneProps) {
     const layoutBarId = useId();
+    const contentId = useId();
+    const handleRef = useRef<HTMLButtonElement>(null);
     const [preview, setPreview] = useState<ShownPreview | null>(null);
     const [renderedRevision, setRenderedRevision] = useState<string | null>(null);
     const [isRendering, setIsRendering] = useState(true);
@@ -309,9 +345,9 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
     const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
     const detached = useRef(false);
     // Le dernier état de l'éditeur, lu au moment d'actualiser.
-    const latest = useRef({ input, draft, revision: fullRevision, inputRevision: revision });
+    const latest = useRef({ input, draft, revision: fullRevision, inputRevision: revision, overlay });
     useLayoutEffect(() => {
-        latest.current = { input, draft, revision: fullRevision, inputRevision: revision };
+        latest.current = { input, draft, revision: fullRevision, inputRevision: revision, overlay };
     });
     // Le contenu (sans la mise en page) du dernier rendu posé : un rendu qui le
     // reprend tel quel ne fait que changer la mise en page.
@@ -327,7 +363,8 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
         const token: RenderToken = { cancelled: false };
         current.current = token;
         // Dessinées à la largeur où elles s'affichent (moins le p-4 du volet).
-        const shown = (scrollerRef.current?.clientWidth ?? 700) - 32;
+        const available = (scrollerRef.current?.clientWidth ?? 700) - 32;
+        const shown = latest.current.overlay ? Math.min(available, OVERLAY_PAGE_MAX_PX) : available;
         const width = Math.ceil(shown * window.devicePixelRatio);
         return renderPreview(snapshot, snapshotLayout, width, token).then(
             (next) => {
@@ -546,8 +583,26 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
         if (!page) return;
         const rect = page.getBoundingClientRect();
         const bookId = bookAt(preview.anchors, Number(page.dataset.page), (event.clientY - rect.top) / rect.height);
-        if (bookId !== null) revealEditorRow(bookId);
+        if (bookId === null) return;
+        if (onShowBook) {
+            // Les pages deviennent inertes : le focus passe à la poignée, qui reste.
+            handleRef.current?.focus({ preventScroll: true });
+            onShowBook(bookId);
+        } else revealEditorRow(bookId);
     };
+
+    // Ouvert par-dessus l'éditeur, le volet prend le focus : ce qu'il couvre
+    // (le bouton qui l'a ouvert compris) devient inerte. Les réglages ouverts
+    // depuis « Mise en page » le reprennent ensuite (focusOnOpen). Ressorti par
+    // sa poignée, le focus y reste : elle le rangera de nouveau.
+    const covering = overlay && !tucked;
+    useEffect(() => {
+        if (!covering) return;
+        const scroller = scrollerRef.current;
+        if (scroller && !scroller.closest('aside')?.contains(document.activeElement)) scroller.focus({ preventScroll: true });
+    }, [covering]);
+
+    const stale = preview !== null && renderedRevision !== fullRevision;
 
     // Refermer les réglages (ou tout le volet) sans les enregistrer : la question
     // d'abord, puis l'aperçu revient à la mise en page enregistrée. Les boutons
@@ -560,11 +615,12 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
                     setLayout((prev) => (prev && !sameListLayout(prev.draft, prev.saved) ? { ...prev, draft: prev.saved } : prev));
                     close();
                 }),
+            refreshIfStale: () => {
+                if (stale) refresh();
+            },
         }),
-        [layoutDiscard],
+        [layoutDiscard, stale, refresh],
     );
-
-    const stale = preview !== null && renderedRevision !== fullRevision;
     const savedLine = layoutOpen && layout ? layoutSavedLine(saver) : null;
     const pageCount = preview?.pages.length ?? 0;
 
@@ -575,146 +631,195 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
             // Entre l'en-tête et la barre d'enregistrement, posée au bas de l'écran
             // sous les deux colonnes : 1 rem d'écart au-dessus d'elle, comme sous
             // l'en-tête (top-[81px]) ; sa hauteur mesurée par le formulaire.
-            className="sticky top-[81px] flex h-[calc(100dvh-81px-1rem-var(--save-bar-h,61px))] min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+            // Par-dessus l'éditeur : la même hauteur, posée sur toute la largeur du
+            // contenu (les marges de <main>), sous la barre d'enregistrement (z-30).
+            // Rangé, il glisse vers la droite jusqu'à ne laisser que sa poignée,
+            // collée au bord de l'écran : la marge (--edge) en plus de sa largeur,
+            // sinon le début des pages dépassait entre la poignée et le bord.
+            // À l'ouverture, il arrive de là (animate-apercu-entree), poignée en
+            // tête : on voit qu'il est venu du bord, et qu'on peut l'y renvoyer.
+            // La durée du rangement en [transition-duration] : la classe duration-*
+            // de tailwindcss-animate fixe aussi celle de l'entrée, qu'elle abrégeait.
+            className={`${
+                overlay
+                    ? `fixed left-[var(--edge)] right-[var(--edge)] top-[81px] bottom-[calc(var(--save-bar-h,61px)+1rem)] z-20 flex-row animate-apercu-entree transition-transform ease-out [transition-duration:300ms] [--edge:1rem] motion-reduce:animate-none motion-reduce:transition-none sm:[--edge:1.5rem] lg:[--edge:2rem] ${
+                          tucked ? 'translate-x-[calc(100%+var(--edge)-2.5rem)] rounded-r-none border-r-0' : 'shadow-xl'
+                      }`
+                    : 'sticky top-[81px] h-[calc(100dvh-81px-1rem-var(--save-bar-h,61px))] flex-col shadow-sm'
+            } flex min-w-0 overflow-hidden rounded-lg border border-border bg-card`}
         >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
-                <h2 className="text-base font-semibold text-foreground">Aperçu PDF</h2>
-                <div className="flex items-center gap-2 text-sm" aria-live="polite">
-                    {preview && (
-                        <span className="text-muted-foreground">
-                            {pageCount} {pageCount === 1 ? 'page' : 'pages'}
-                        </span>
-                    )}
-                    {stale && !isRendering && (
-                        <span className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
-                            <span className="text-foreground">Modifications pas encore dans l&apos;aperçu</span>
-                        </span>
-                    )}
-                </div>
-                <div className="ml-auto flex items-center gap-1">
-                    <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={isRendering}>
-                        {isRendering ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                        Actualiser
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        // L'éditeur demande d'abord pour une mise en page non enregistrée (requestCloseLayout).
-                        onClick={onClose}
-                        aria-label="Fermer l'aperçu PDF"
-                    >
-                        <X />
-                    </Button>
-                </div>
-                {preview && preview.omitted > 0 && (
-                    <p className="w-full text-sm text-muted-foreground">
-                        {preview.omitted === 1
-                            ? "1 livre de la liste n'y figure pas : sa fiche est supprimée ou masquée du catalogue public."
-                            : `${preview.omitted} livres de la liste n'y figurent pas : leur fiche est supprimée ou masquée du catalogue public.`}
-                    </p>
-                )}
-            </div>
-
-            {/* La barre « Mise en page » : le volet reste à l'écran quand la liste
-                défile, pas l'en-tête de la page. On ouvre et referme les réglages
-                ici, à côté des pages qu'ils règlent, sans remonter jusqu'au
-                bouton du haut (qui reste, et fait la même chose). Elle est aussi
-                le titre des réglages ouverts. */}
-            {/* Ouverte, sans trait dessous : les réglages sont sa suite, et le volet les ferme d'un trait.
-                Au bout de la barre, réglages ouverts : qui a enregistré la mise en page en
-                dernier — elle vaut pour toutes les listes, chaque permanent peut la changer.
-                Là plutôt qu'en tête des réglages, où elle prenait une ligne aux pages. */}
-            <div className={`flex min-w-0 items-center ${layoutOpen && layout ? '' : 'border-b border-border'}`}>
-                <h3 className="flex-[1_0_auto]">
-                    <button
-                        id={layoutBarId}
-                        type="button"
-                        aria-expanded={layoutOpen}
-                        aria-controls={layoutOpen ? layoutPanelId : undefined}
-                        onClick={onToggleLayout}
-                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    >
-                        <ChevronRight
-                            aria-hidden="true"
-                            className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${layoutOpen ? 'rotate-90' : ''}`}
-                        />
-                        Mise en page de toutes les listes
-                    </button>
-                </h3>
-                {savedLine && (
-                    <p className="min-w-0 truncate pr-4 text-sm text-muted-foreground" title={savedLine}>
-                        {savedLine}
-                    </p>
-                )}
-            </div>
-
-            {layoutOpen && layout && (
-                <ListLayoutPanel
-                    id={layoutPanelId}
-                    labelledBy={layoutBarId}
-                    focusOnOpen={layoutFocus}
-                    saved={layout.saved}
-                    draft={layout.draft}
-                    onDraftChange={(next) => setLayout((prev) => prev && { ...prev, draft: next })}
-                    // Le même dessin : l'aperçu n'a pas à se refaire.
-                    onSaved={(saved, by) => {
-                        setSaver(by);
-                        setLayout((prev) => ({ saved, draft: prev && sameListLayout(prev.draft, saved) ? prev.draft : saved }));
+            {/* La poignée, par-dessus l'éditeur seulement : ranger l'aperçu au bord
+                de l'écran plutôt que le fermer garde ses pages et l'endroit où on
+                les lisait. On le range pour corriger la liste, on le ressort pour
+                relire : il se refait alors tout seul s'il n'est plus à jour, et
+                rangé, le point orange dit déjà qu'il ne l'est plus. Le titre écrit
+                le long de la poignée dit ce qu'elle ressort. */}
+            {overlay && (
+                <button
+                    ref={handleRef}
+                    type="button"
+                    onClick={() => {
+                        if (tucked && stale) refresh();
+                        onToggleTucked();
                     }}
-                />
+                    aria-expanded={!tucked}
+                    aria-controls={contentId}
+                    aria-label={tucked ? "Ressortir l'aperçu PDF" : "Ranger l'aperçu PDF sur le côté"}
+                    title={tucked ? "Ressortir l'aperçu PDF" : "Ranger l'aperçu PDF sur le côté"}
+                    className="flex w-10 shrink-0 flex-col items-center gap-3 border-r border-border bg-muted/40 py-3 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                    {tucked ? <ChevronLeft className="h-5 w-5" aria-hidden="true" /> : <ChevronRight className="h-5 w-5" aria-hidden="true" />}
+                    {tucked && (
+                        <span aria-hidden="true" className="text-sm font-semibold text-foreground [writing-mode:vertical-rl]">
+                            Aperçu PDF
+                        </span>
+                    )}
+                    {tucked && stale && <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />}
+                </button>
             )}
-
-            {error && (
-                <Alert variant="destructive" className="m-3 w-auto">
-                    <AlertDescription>{error}</AlertDescription>
-                </Alert>
-            )}
-
-            <div
-                ref={scrollerRef}
-                onWheel={detach}
-                onTouchStart={detach}
-                onPointerDown={detach}
-                onKeyDown={detach}
-                // À la souris seulement, en plus : au clavier, la ligne du livre est
-                // déjà dans l'éditeur, et l'aperçu la suit.
-                onClick={goToClickedBook}
-                // Atteignable au clavier : les flèches font défiler les pages.
-                tabIndex={0}
-                role="region"
-                aria-label="Pages de l'aperçu"
-                // Le volet défile seul : arrivé au bout, la molette ne passe pas à la page.
-                className="relative flex-1 overflow-y-auto overscroll-contain bg-muted/40 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-                {preview ? (
-                    <div className={`space-y-4 transition-opacity ${stale || isRendering ? 'opacity-60' : ''}`}>
-                        {preview.pages.map((page, index) => (
-                            // eslint-disable-next-line @next/next/no-img-element -- une image dessinée ici, rien à optimiser
-                            <img
-                                key={index}
-                                ref={(el) => {
-                                    pageRefs.current[index] = el;
-                                }}
-                                src={page.src}
-                                data-page={index}
-                                alt={`Page ${index + 1} sur ${pageCount}`}
-                                title="Cliquez sur un livre pour le retrouver dans la liste"
-                                style={{ aspectRatio: `1 / ${page.ratio}` }}
-                                className="block w-full cursor-pointer bg-white shadow-sm"
-                            />
-                        ))}
+            <div id={contentId} inert={overlay && tucked} className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
+                    <h2 className="text-base font-semibold text-foreground">Aperçu PDF</h2>
+                    <div className="flex items-center gap-2 text-sm" aria-live="polite">
+                        {preview && (
+                            <span className="text-muted-foreground">
+                                {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+                            </span>
+                        )}
+                        {stale && !isRendering && (
+                            <span className="flex items-center gap-2">
+                                <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                                <span className="text-foreground">Modifications pas encore dans l&apos;aperçu</span>
+                            </span>
+                        )}
                     </div>
-                ) : (
-                    !error && (
-                        <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                            Génération de l&apos;aperçu…
-                        </div>
-                    )
+                    <div className="ml-auto flex items-center gap-1">
+                        <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={isRendering}>
+                            {isRendering ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                            Actualiser
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            // L'éditeur demande d'abord pour une mise en page non enregistrée (requestCloseLayout).
+                            onClick={onClose}
+                            aria-label="Fermer l'aperçu PDF"
+                        >
+                            <X />
+                        </Button>
+                    </div>
+                    {preview && preview.omitted > 0 && (
+                        <p className="w-full text-sm text-muted-foreground">
+                            {preview.omitted === 1
+                                ? "1 livre de la liste n'y figure pas : sa fiche est supprimée ou masquée du catalogue public."
+                                : `${preview.omitted} livres de la liste n'y figurent pas : leur fiche est supprimée ou masquée du catalogue public.`}
+                        </p>
+                    )}
+                </div>
+
+                {/* La barre « Mise en page » : le volet reste à l'écran quand la liste
+                    défile, pas l'en-tête de la page. On ouvre et referme les réglages
+                    ici, à côté des pages qu'ils règlent, sans remonter jusqu'au
+                    bouton du haut (qui reste, et fait la même chose). Elle est aussi
+                    le titre des réglages ouverts. */}
+                {/* Ouverte, sans trait dessous : les réglages sont sa suite, et le volet les ferme d'un trait.
+                    Au bout de la barre, réglages ouverts : qui a enregistré la mise en page en
+                    dernier — elle vaut pour toutes les listes, chaque permanent peut la changer.
+                    Là plutôt qu'en tête des réglages, où elle prenait une ligne aux pages. */}
+                <div className={`flex min-w-0 items-center ${layoutOpen && layout ? '' : 'border-b border-border'}`}>
+                    <h3 className="flex-[1_0_auto]">
+                        <button
+                            id={layoutBarId}
+                            type="button"
+                            aria-expanded={layoutOpen}
+                            aria-controls={layoutOpen ? layoutPanelId : undefined}
+                            onClick={onToggleLayout}
+                            className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        >
+                            <ChevronRight
+                                aria-hidden="true"
+                                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${layoutOpen ? 'rotate-90' : ''}`}
+                            />
+                            Mise en page de toutes les listes
+                        </button>
+                    </h3>
+                    {savedLine && (
+                        <p className="min-w-0 truncate pr-4 text-sm text-muted-foreground" title={savedLine}>
+                            {savedLine}
+                        </p>
+                    )}
+                </div>
+
+                {layoutOpen && layout && (
+                    <ListLayoutPanel
+                        id={layoutPanelId}
+                        labelledBy={layoutBarId}
+                        focusOnOpen={layoutFocus}
+                        saved={layout.saved}
+                        draft={layout.draft}
+                        onDraftChange={(next) => setLayout((prev) => prev && { ...prev, draft: next })}
+                        // Le même dessin : l'aperçu n'a pas à se refaire.
+                        onSaved={(saved, by) => {
+                            setSaver(by);
+                            setLayout((prev) => ({ saved, draft: prev && sameListLayout(prev.draft, saved) ? prev.draft : saved }));
+                        }}
+                    />
                 )}
+
+                {error && (
+                    <Alert variant="destructive" className="m-3 w-auto">
+                        <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                )}
+
+                <div
+                    ref={scrollerRef}
+                    onWheel={detach}
+                    onTouchStart={detach}
+                    onPointerDown={detach}
+                    onKeyDown={detach}
+                    // À la souris seulement, en plus : au clavier, la ligne du livre est
+                    // déjà dans l'éditeur, et l'aperçu la suit.
+                    onClick={goToClickedBook}
+                    // Atteignable au clavier : les flèches font défiler les pages.
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Pages de l'aperçu"
+                    // Le volet défile seul : arrivé au bout, la molette ne passe pas à la page.
+                    className="relative flex-1 overflow-y-auto overscroll-contain bg-muted/40 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                    {preview ? (
+                        <div
+                            className={`space-y-4 transition-opacity ${stale || isRendering ? 'opacity-60' : ''} ${overlay ? 'mx-auto' : ''}`}
+                            style={overlay ? { maxWidth: OVERLAY_PAGE_MAX_PX } : undefined}
+                        >
+                            {preview.pages.map((page, index) => (
+                                // eslint-disable-next-line @next/next/no-img-element -- une image dessinée ici, rien à optimiser
+                                <img
+                                    key={index}
+                                    ref={(el) => {
+                                        pageRefs.current[index] = el;
+                                    }}
+                                    src={page.src}
+                                    data-page={index}
+                                    alt={`Page ${index + 1} sur ${pageCount}`}
+                                    title="Cliquez sur un livre pour le retrouver dans la liste"
+                                    style={{ aspectRatio: `1 / ${page.ratio}` }}
+                                    className="block w-full cursor-pointer bg-white shadow-sm"
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        !error && (
+                            <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                Génération de l&apos;aperçu…
+                            </div>
+                        )
+                    )}
+                </div>
             </div>
         </aside>
     );
