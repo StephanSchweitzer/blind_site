@@ -38,6 +38,9 @@ const noHyphenation = (word: string): string[] => [word];
  */
 const TITLE = 16;
 
+/** Le premier genre, 3 pt sous l'espace avant les autres : 18 pt pour les 21 d'origine. */
+const FIRST_GENRE_OFFSET = 3;
+
 // Les polices intégrées de react-pdf (Times-Roman…) ne couvrent que le latin
 // occidental : le « ł » d'un auteur polonais sortait en signe illisible. Liberation
 // Serif (OFL, public/fonts) a les mêmes chasses que Times et couvre le latin étendu.
@@ -70,10 +73,20 @@ const makeStyles = (layout: ListLayout) => {
     // Chasse de l'espace de Liberation Serif (250/1000 cadratin, comme Times) : l'écart
     // entre deux mots d'un titre, posé mot à mot (voir BookEntry).
     const WORD_SPACE = BODY * 0.25;
-    // Le blanc avant un genre compte celui qui suit déjà la notice d'avant (NoticeGap) :
-    // le titre n'ajoute que la différence (sans trait ; avec, voir genreRule).
-    const beforeGenre = Math.max(0, layout.spaceBeforeGenre - layout.spaceBetweenBooks);
     const rule = layout.genreSeparator === 'rule';
+    // Le blanc sous la dernière notice d'un genre (NoticeGap), avant le genre suivant.
+    // D'ordinaire celui d'entre deux livres, et le titre du genre n'ajoute que la
+    // différence (sans trait ; avec, voir genreRule). Un espace avant un genre plus
+    // petit que celui entre deux livres (permis depuis décembre 2026, pour qu'on
+    // puisse tout essayer) raccourcit ce blanc-là : tout l'espace, sans trait ; la
+    // moitié, avec, l'autre moitié sous le trait.
+    const lastGap =
+        layout.spaceBeforeGenre >= layout.spaceBetweenBooks
+            ? layout.spaceBetweenBooks
+            : rule
+              ? layout.spaceBeforeGenre / 2
+              : layout.spaceBeforeGenre;
+    const beforeGenre = Math.max(0, layout.spaceBeforeGenre - lastGap);
     return StyleSheet.create({
         page: { paddingTop: 52, paddingBottom: 56, paddingHorizontal: 60, fontFamily: SERIF, fontSize: BODY, color: '#000000' },
 
@@ -96,18 +109,23 @@ const makeStyles = (layout: ListLayout) => {
         notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
 
         // Avant un genre : à l'origine 6 pt, plus les 15 de NoticeGap — 21 pt, assez pour
-        // voir une section finir sans laisser un trou (33 pt jusqu'en décembre 2026). Le
-        // premier genre suit l'encadré ou l'introduction, pas un autre genre, et garde
-        // ses 18 pt — sans trait : l'introduction a déjà le sien.
+        // voir une section finir sans laisser un trou (33 pt jusqu'en décembre 2026).
         genreTitle: { fontWeight: 'bold', textAlign: 'center', marginTop: rule ? 0 : beforeGenre, marginBottom: layout.spaceAfterGenre, lineHeight: LEADING },
-        genreTitleFirst: { marginTop: 18 },
+        // Le premier genre suit l'encadré ou l'introduction, pas un autre genre, et
+        // n'a jamais de trait (l'introduction a déjà le sien). Il suit pourtant le
+        // réglage « Espace avant un genre », point pour point (décembre 2026 : resté
+        // fixe, il ne bougeait pas quand on réglait l'espace, et c'est lui qu'on voit
+        // en premier) — avec 3 pt de moins, pour garder ses 18 pt d'origine.
+        genreTitleFirst: { marginTop: Math.max(0, layout.spaceBeforeGenre - FIRST_GENRE_OFFSET) },
         // Le trait court entre deux genres, au milieu du blanc qui les sépare : la moitié
         // de l'espace choisi sous lui, l'autre au-dessus (le blanc sous la notice d'avant
         // compris). Quand ce blanc-là dépasse déjà la moitié, le trait se pose juste dessous.
-        genreRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: Math.max(0, layout.spaceBeforeGenre / 2 - layout.spaceBetweenBooks), marginBottom: layout.spaceBeforeGenre / 2 },
+        genreRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: Math.max(0, layout.spaceBeforeGenre / 2 - lastGap), marginBottom: layout.spaceBeforeGenre / 2 },
 
         // L'espace sous une notice : une vue à part, jamais une marge basse (voir NoticeGap).
         noticeGap: { height: layout.spaceBetweenBooks },
+        // La même, sous la dernière notice d'un genre suivi d'un autre (voir lastGap).
+        noticeGapBeforeGenre: { height: lastGap },
         // Le titre posé mot à mot dans une rangée qui passe à la ligne (flexWrap), puis
         // l'auteur : l'auteur se range ainsi au bout de la DERNIÈRE ligne du titre,
         // calé à droite, et ne prend une ligne à lui que s'il n'y tient pas. Un titre
@@ -352,14 +370,29 @@ const BookHead = ({ book, s }: { book: ListEntry['book']; s: Styles }) => {
  * tête seule en bas de page (« Mémé Anna », décembre 2026, à 3 pt du bas). Une
  * vue à part, elle, déborde sans rien emporter.
  */
-const NoticeGap = ({ s }: { s: Styles }) => <View style={s.noticeGap} />;
+const NoticeGap = ({ s, beforeGenre }: { s: Styles; beforeGenre: boolean }) => <View style={beforeGenre ? s.noticeGapBeforeGenre : s.noticeGap} />;
 
 /**
  * Une notice, précédée du titre de son genre si c'est la première : le titre de
  * genre ne se sépare jamais du premier livre. D'un seul tenant, ou coupée entre
  * deux pages si sa présentation est longue (splitsAcrossPages).
  */
-const BookEntry = ({ entry, genre, firstGenre = false, anchors, p }: { entry: ListEntry; genre?: string; firstGenre?: boolean; anchors: boolean; p: PdfLayout }) => {
+const BookEntry = ({
+    entry,
+    genre,
+    firstGenre = false,
+    beforeGenre = false,
+    anchors,
+    p,
+}: {
+    entry: ListEntry;
+    genre?: string;
+    firstGenre?: boolean;
+    /** La dernière notice d'un genre suivi d'un autre : le blanc qui la suit est celui d'avant un genre. */
+    beforeGenre?: boolean;
+    anchors: boolean;
+    p: PdfLayout;
+}) => {
     const { s } = p;
     const { book, note } = entry;
     const id = anchors ? bookAnchorId(book.id) : undefined;
@@ -375,7 +408,7 @@ const BookEntry = ({ entry, genre, firstGenre = false, anchors, p }: { entry: Li
                     {description && <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{description}</Text>}
                     {noteText && <Text style={s.bookNote} hyphenationCallback={noHyphenation}>{noteText}</Text>}
                 </View>
-                <NoticeGap s={s} />
+                <NoticeGap s={s} beforeGenre={beforeGenre} />
             </>
         );
     }
@@ -396,7 +429,7 @@ const BookEntry = ({ entry, genre, firstGenre = false, anchors, p }: { entry: Li
                 {description}
                 {noteText && <Text style={s.bookNoteInline}>{`\n${noteText}`}</Text>}
             </Text>
-            <NoticeGap s={s} />
+            <NoticeGap s={s} beforeGenre={beforeGenre} />
         </>
     );
 };
@@ -428,6 +461,7 @@ export const CoupDeCoeurPDF = ({
     if (!cdc) return null;
     const p = makePdfLayout(layout);
     const { s } = p;
+    const groups = groupListByGenre(cdc.books);
 
     return (
         <Document title={`Liste de livres — ${cdc.title}`} language="fr-FR">
@@ -452,13 +486,14 @@ export const CoupDeCoeurPDF = ({
                 {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cleanText(cdc.description))}</Text>}
                 {cdc.description && <View style={s.subtitleRule} />}
 
-                {groupListByGenre(cdc.books).flatMap(([genre, entries], g) =>
+                {groups.flatMap(([genre, entries], g) =>
                     entries.map((entry, i) => (
                         <BookEntry
                             key={entry.book.id}
                             entry={entry}
                             genre={i === 0 ? sectionTitle(genre, cdc.featuredTitle) : undefined}
                             firstGenre={g === 0}
+                            beforeGenre={i === entries.length - 1 && g < groups.length - 1}
                             anchors={anchors}
                             p={p}
                         />

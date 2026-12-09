@@ -146,19 +146,19 @@ La mise en page est **la même pour toutes les listes de livres** : la liste imp
 Les six réglages :
 
 - « **Taille du texte** », de 10 à 13 points ;
-- « **Interligne** » : Serré, Normal, Aéré ou Très aéré ;
+- « **Interligne** » : Serré, Un peu serré, Normal, Aéré ou Très aéré ;
 - « **Espace entre deux livres** » ;
-- « **Espace avant un genre** », compté depuis la fin du livre précédent : il ne peut pas être plus petit que l'espace entre deux livres ;
+- « **Espace avant un genre** », compté depuis la fin du livre précédent ; il peut être plus petit que l'espace entre deux livres. Le premier genre de la liste, qui suit l'encadré ou la description, le suit aussi, avec 3 points de moins ;
 - « **Espace sous un genre** », entre le titre du genre et son premier livre ;
 - « **Entre deux genres** » : rien, ou un trait court centré.
 
-Sous les réglages, « **Textes de l'encadré et de fin de liste** » déplie les deux textes que chaque liste imprime :
+Sous les réglages, à gauche des boutons, « **Textes de l'encadré** » déplie les deux textes que chaque liste imprime :
 
 - « **Message de l'encadré** » : le message aux adhérents, en tête de liste. Vous pouvez le vider ; l'encadré ne garde alors que le texte suivant ;
 - « **Pour adresser une demande** » : les numéros de téléphone et l'adresse mail. Il termine l'encadré et la liste : un numéro qui change se corrige ici, une seule fois. Il ne peut pas rester vide.
 
 Les retours à la ligne que vous tapez sont gardés à l'impression. L'aperçu suit vos textes après un court instant.
 
-Sous le titre des réglages, une ligne indique qui a enregistré la mise en page en dernier, et quand (« **Enregistrée par …, le …** ») : elle vaut pour toutes les listes, et chaque permanent peut la changer.
+Réglages ouverts, le bout de la barre « Mise en page de toutes les listes » indique qui a enregistré la mise en page en dernier, et quand (« **Enregistrée par …, le …** ») : elle vaut pour toutes les listes, et chaque permanent peut la changer.
 
-Dans chaque menu, la valeur de départ est marquée « (d'origine) ». L'aperçu se redessine à chaque choix, sans passer par « Actualiser » : vous voyez tout de suite le résultat, et le nombre de pages en haut du volet. Rien ne change pour les autres permanents ni sur le site tant que vous n'avez pas cliqué sur « **Enregistrer la mise en page** » ; cet enregistrement est indépendant de celui de la liste. « **Annuler les changements** » revient à la mise en page enregistrée, « **Valeurs d'origine** » à celle de départ, textes compris (à enregistrer ensuite). Si vous refermez les réglages ou l'aperçu sans enregistrer, une question vous le rappelle.
+Dans chaque menu, la valeur de départ est marquée « (d'origine) ». L'aperçu se redessine à chaque choix, sans passer par « Actualiser » et sans bouger : il reste sur la page que vous regardez, et vous voyez le changement se faire à l'endroit que vous réglez, ainsi que le nombre de pages en haut du volet. Les espaces se règlent point par point autour des valeurs d'origine : un petit changement (quelques points) se voit à peine sur une seule page, mais peut faire gagner une page sur toute la liste. Rien ne change pour les autres permanents ni sur le site tant que vous n'avez pas cliqué sur « **Enregistrer la mise en page** » ; cet enregistrement est indépendant de celui de la liste. « **Annuler les changements** » revient à la mise en page enregistrée, « **Valeurs d'origine** » à celle de départ, textes compris (à enregistrer ensuite). Si vous refermez les réglages ou l'aperçu sans enregistrer, une question vous le rappelle.

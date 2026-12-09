@@ -99,18 +99,27 @@ interface LayoutOption<T> {
 
 const points = (values: number[]): LayoutOption<number>[] => values.map((value) => ({ value, label: `${value} pt` }));
 
-/** Les valeurs proposées pour chaque réglage, dans l'ordre du menu. */
+/**
+ * Les valeurs proposées pour chaque réglage, dans l'ordre du menu. Les blancs
+ * vont point par point autour des valeurs d'origine, où l'on règle finement,
+ * et descendent plus bas qu'avant (décembre 2026, demandé pour que les
+ * permanents puissent s'exercer : les pas de 3 pt étaient trop grossiers). Une
+ * valeur ajoutée ne change rien aux listes ; en retirer une ramène à l'origine
+ * la mise en page enregistrée qui l'utilisait (toListLayout).
+ */
 export const LIST_LAYOUT_OPTIONS = {
     bodySize: points([10, 11, 12, 13]),
+    // Jamais sous 1,2 (voir en tête) : le pas en plus est entre Serré et Normal.
     lineSpacing: [
         { value: 120, label: 'Serré' },
+        { value: 126, label: 'Un peu serré' },
         { value: 132, label: 'Normal' },
         { value: 145, label: 'Aéré' },
         { value: 160, label: 'Très aéré' },
     ],
-    spaceBeforeGenre: points([12, 15, 18, 21, 24, 30, 36, 42]),
-    spaceAfterGenre: points([4, 6, 8, 10, 12, 15, 18]),
-    spaceBetweenBooks: points([8, 10, 12, 15, 18, 21, 24]),
+    spaceBeforeGenre: points([6, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 30, 36, 42]),
+    spaceAfterGenre: points([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18]),
+    spaceBetweenBooks: points([4, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 21, 24]),
     genreSeparator: [
         { value: 'none', label: 'Aucun' },
         { value: 'rule', label: 'Un trait court' },

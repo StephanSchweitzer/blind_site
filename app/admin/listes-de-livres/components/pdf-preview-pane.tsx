@@ -8,7 +8,7 @@ import { loadOnDemand } from '@/lib/load-on-demand';
 import { visibleListEntries } from '@/lib/books/listEntries';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import { ListBook, ListFeatured, ListNotes, orderedListBooks } from './list-book';
-import { ListLayoutPanel, layoutSaverOf, type ListLayoutSaver } from './list-layout-panel';
+import { ListLayoutPanel, layoutSavedLine, layoutSaverOf, type ListLayoutSaver } from './list-layout-panel';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { LIST_LAYOUT_FIELDS, LIST_LAYOUT_URL, sameListLayout, toListLayout, type ListLayout } from '@/lib/books/listLayout';
 
@@ -98,6 +98,14 @@ interface RenderedPreview {
     omitted: number;
 }
 
+/**
+ * Un rendu posé dans le volet. `keepScroll` : il ne change que la mise en page
+ * (même contenu que le rendu d'avant) — le volet reste où il est.
+ */
+interface ShownPreview extends RenderedPreview {
+    keepScroll: boolean;
+}
+
 /** Plafond de la largeur dessinée, en pixels : au-delà, le volet ne montre rien de plus net. */
 const MAX_RENDER_WIDTH = 1600;
 
@@ -144,10 +152,15 @@ async function renderPreview(input: PdfPreviewInput, layout: ListLayout, width: 
     }
     const visible = visibleListEntries(entries);
 
+    // L'édition « legacy » de pdf.js, pas celle par défaut : la version par
+    // défaut ne vise que les navigateurs de l'année (Math.sumPrecise,
+    // Promise.try, Uint8Array.toHex, sans repli) et l'aperçu tombait en erreur
+    // sur un ordinateur plus ancien — Windows 7, un Mac qui ne se met plus à
+    // jour. La « legacy » est la même bibliothèque, ces fonctions comprises.
     const [{ pdf }, { CoupDeCoeurPDF, bookAnchorId }, pdfjs] = await loadOnDemand(() =>
-        Promise.all([import('@react-pdf/renderer'), import('@/listes-de-livres/CoupDeCoeurPDF'), import('pdfjs-dist')]),
+        Promise.all([import('@react-pdf/renderer'), import('@/listes-de-livres/CoupDeCoeurPDF'), import('pdfjs-dist/legacy/build/pdf.mjs')]),
     );
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).toString();
 
     const content: CoupDeCoeur[] = [
         {
@@ -273,7 +286,7 @@ interface PdfPreviewPaneProps {
  */
 export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layoutPanelId, onToggleLayout, layoutFocus, ref }: PdfPreviewPaneProps) {
     const layoutBarId = useId();
-    const [preview, setPreview] = useState<RenderedPreview | null>(null);
+    const [preview, setPreview] = useState<ShownPreview | null>(null);
     const [renderedRevision, setRenderedRevision] = useState<string | null>(null);
     const [isRendering, setIsRendering] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -296,16 +309,19 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
     const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
     const detached = useRef(false);
     // Le dernier état de l'éditeur, lu au moment d'actualiser.
-    const latest = useRef({ input, draft, revision: fullRevision });
+    const latest = useRef({ input, draft, revision: fullRevision, inputRevision: revision });
     useLayoutEffect(() => {
-        latest.current = { input, draft, revision: fullRevision };
+        latest.current = { input, draft, revision: fullRevision, inputRevision: revision };
     });
+    // Le contenu (sans la mise en page) du dernier rendu posé : un rendu qui le
+    // reprend tel quel ne fait que changer la mise en page.
+    const shownInputRevision = useRef<string | null>(null);
 
     // Le rendu en cours : abandonné si le volet se ferme avant la fin.
     const current = useRef<RenderToken | null>(null);
 
     const run = useCallback(() => {
-        const { input: snapshot, draft: snapshotLayout, revision: snapshotRevision } = latest.current;
+        const { input: snapshot, draft: snapshotLayout, revision: snapshotRevision, inputRevision: snapshotInput } = latest.current;
         if (!snapshotLayout) return Promise.resolve();
         if (current.current) current.current.cancelled = true;
         const token: RenderToken = { cancelled: false };
@@ -316,7 +332,8 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
         return renderPreview(snapshot, snapshotLayout, width, token).then(
             (next) => {
                 if (token.cancelled) return;
-                setPreview(next);
+                setPreview({ ...next, keepScroll: shownInputRevision.current === snapshotInput });
+                shownInputRevision.current = snapshotInput;
                 setRenderedRevision(snapshotRevision);
                 setError(null);
                 setIsRendering(false);
@@ -484,13 +501,21 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
     );
 
     // Un nouveau rendu se cale sur le livre au milieu de l'éditeur — en
-    // glissant si l'on regardait ailleurs dans le volet.
+    // glissant si l'on regardait ailleurs dans le volet. Sauf un rendu qui ne
+    // change que la mise en page : on regarde alors l'endroit qu'on règle, et le
+    // volet ne bouge pas d'un pixel, pour qu'on voie le changement se faire sous
+    // ses yeux. Recalé sur l'éditeur, il remontait le plus souvent en haut de la
+    // première page — loin des genres dont on venait de changer l'espace, si bien
+    // qu'on ne voyait rien changer (décembre 2026). Il reprend l'éditeur au
+    // prochain défilement de celui-ci.
+    const keepScroll = preview?.keepScroll ?? false;
     useLayoutEffect(() => {
+        if (keepScroll) return;
         const reattach = detached.current;
         detached.current = false;
         stopGlide();
         follow(reattach);
-    }, [follow, stopGlide]);
+    }, [follow, stopGlide, keepScroll]);
 
     useEffect(() => {
         const onEditorScroll = () => {
@@ -539,6 +564,7 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
     );
 
     const stale = preview !== null && renderedRevision !== fullRevision;
+    const savedLine = layoutOpen && layout ? layoutSavedLine(saver) : null;
     const pageCount = preview?.pages.length ?? 0;
 
     return (
@@ -596,23 +622,33 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
                 ici, à côté des pages qu'ils règlent, sans remonter jusqu'au
                 bouton du haut (qui reste, et fait la même chose). Elle est aussi
                 le titre des réglages ouverts. */}
-            {/* Ouverte, sans trait dessous : les réglages sont sa suite, et le volet les ferme d'un trait. */}
-            <h3 className={layoutOpen && layout ? undefined : 'border-b border-border'}>
-                <button
-                    id={layoutBarId}
-                    type="button"
-                    aria-expanded={layoutOpen}
-                    aria-controls={layoutOpen ? layoutPanelId : undefined}
-                    onClick={onToggleLayout}
-                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                    <ChevronRight
-                        aria-hidden="true"
-                        className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${layoutOpen ? 'rotate-90' : ''}`}
-                    />
-                    Mise en page de toutes les listes
-                </button>
-            </h3>
+            {/* Ouverte, sans trait dessous : les réglages sont sa suite, et le volet les ferme d'un trait.
+                Au bout de la barre, réglages ouverts : qui a enregistré la mise en page en
+                dernier — elle vaut pour toutes les listes, chaque permanent peut la changer.
+                Là plutôt qu'en tête des réglages, où elle prenait une ligne aux pages. */}
+            <div className={`flex min-w-0 items-center ${layoutOpen && layout ? '' : 'border-b border-border'}`}>
+                <h3 className="flex-[1_0_auto]">
+                    <button
+                        id={layoutBarId}
+                        type="button"
+                        aria-expanded={layoutOpen}
+                        aria-controls={layoutOpen ? layoutPanelId : undefined}
+                        onClick={onToggleLayout}
+                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                        <ChevronRight
+                            aria-hidden="true"
+                            className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${layoutOpen ? 'rotate-90' : ''}`}
+                        />
+                        Mise en page de toutes les listes
+                    </button>
+                </h3>
+                {savedLine && (
+                    <p className="min-w-0 truncate pr-4 text-sm text-muted-foreground" title={savedLine}>
+                        {savedLine}
+                    </p>
+                )}
+            </div>
 
             {layoutOpen && layout && (
                 <ListLayoutPanel
@@ -621,7 +657,6 @@ export function PdfPreviewPane({ id, input, revision, onClose, layoutOpen, layou
                     focusOnOpen={layoutFocus}
                     saved={layout.saved}
                     draft={layout.draft}
-                    saver={saver}
                     onDraftChange={(next) => setLayout((prev) => prev && { ...prev, draft: next })}
                     // Le même dessin : l'aperçu n'a pas à se refaire.
                     onSaved={(saved, by) => {

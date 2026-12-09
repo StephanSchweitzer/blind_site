@@ -53,8 +53,13 @@ export const layoutSaverOf = (data: unknown): ListLayoutSaver => {
     };
 };
 
-/** « Enregistrée par Odile Martin, le 8 décembre 2026 » ; rien tant qu'elle n'a jamais été enregistrée. */
-const savedLine = ({ savedBy, savedAt }: ListLayoutSaver): string | null => {
+/**
+ * « Enregistrée par Odile Martin, le 8 décembre 2026 » ; rien tant qu'elle n'a
+ * jamais été enregistrée. Dite au bout de la barre « Mise en page de toutes les
+ * listes » (PdfPreviewPane), pas dans les réglages : chaque ligne prise en tête
+ * du volet est prise sur les pages qu'on règle.
+ */
+export const layoutSavedLine = ({ savedBy, savedAt }: ListLayoutSaver): string | null => {
     const day = savedAt && parisDate(savedAt, { day: 'numeric', month: 'long', year: 'numeric' });
     if (!day) return null;
     return savedBy ? `Enregistrée par ${savedBy}, le ${day}` : `Enregistrée le ${day}`;
@@ -70,8 +75,6 @@ interface ListLayoutPanelProps {
     saved: ListLayout;
     /** Celle que montre l'aperçu, enregistrée ou non. */
     draft: ListLayout;
-    /** Qui l'a enregistrée en dernier : elle vaut pour toutes les listes, et chacun peut la changer. */
-    saver: ListLayoutSaver;
     onDraftChange: (layout: ListLayout) => void;
     onSaved: (layout: ListLayout, saver: ListLayoutSaver) => void;
 }
@@ -82,7 +85,7 @@ interface ListLayoutPanelProps {
  * choix aussitôt, comme dans un traitement de texte ; rien ne change pour les
  * autres ni sur le site avant « Enregistrer la mise en page ».
  */
-export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, saver, onDraftChange, onSaved }: ListLayoutPanelProps) {
+export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, onDraftChange, onSaved }: ListLayoutPanelProps) {
     const baseId = useId();
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -95,7 +98,6 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, sav
         LIST_LAYOUT_TEXT_FIELDS.map((field) => [field, layoutTextProblem(field, draft[field])]),
     ) as Record<ListLayoutText, string | null>;
     const blocked = LIST_LAYOUT_TEXT_FIELDS.some((field) => textProblems[field]);
-    const lastSaved = savedLine(saver);
     // Ouverts par le bouton de l'en-tête de l'éditeur, loin d'ici : le focus les
     // rejoint, pour qu'au clavier ou au lecteur d'écran on y arrive aussitôt.
     // Ouverts par la barre du volet, il y reste : on peut la rouvrir ou la
@@ -113,9 +115,10 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, sav
 
     const change = (field: keyof ListLayoutSettings, raw: string) => {
         const value = field === 'genreSeparator' ? raw : Number(raw);
+        // Chaque réglage est libre : l'espace avant un genre peut descendre sous celui
+        // entre deux livres (CoupDeCoeurPDF, lastGap). Il en était empêché jusqu'en
+        // décembre 2026, et ses petites valeurs restaient grisées sans qu'on sache pourquoi.
         const next = { ...draft, [field]: value } as ListLayout;
-        // L'espace avant un genre compte celui qui suit la notice d'avant : jamais moins.
-        if (next.spaceBeforeGenre < next.spaceBetweenBooks) next.spaceBeforeGenre = next.spaceBetweenBooks;
         setError(null);
         onDraftChange(next);
     };
@@ -142,14 +145,9 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, sav
 
     return (
         <section ref={sectionRef} tabIndex={-1} id={id} aria-labelledby={labelledBy} className="space-y-3 border-b border-border px-4 pb-3 focus-visible:outline-none">
-            {/* Le titre est la barre du volet, juste au-dessus (PdfPreviewPane). */}
-            <div>
-                <p className="text-sm text-muted-foreground">
-                    L&apos;aperçu suit vos choix. Une fois enregistrée, elle vaut pour l&apos;impression et le site.
-                </p>
-                {lastSaved && <p className="text-sm text-muted-foreground">{lastSaved}</p>}
-            </div>
-
+            {/* Le titre est la barre du volet, juste au-dessus (PdfPreviewPane), avec
+                qui a enregistré en dernier. Pas de phrase d'explication en tête : elle
+                prenait deux lignes aux pages qu'on règle, et le mode d'emploi la dit. */}
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 2xl:grid-cols-3">
                 {FIELDS.map(({ field, label }) => {
                     const fieldId = `${baseId}-${field}`;
@@ -168,7 +166,6 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, sav
                                             key={String(option.value)}
                                             value={String(option.value)}
                                             className="text-foreground"
-                                            disabled={field === 'spaceBeforeGenre' && (option.value as number) < draft.spaceBetweenBooks}
                                         >
                                             {layoutOptionLabel(field, option as never)}
                                         </SelectItem>
@@ -178,19 +175,6 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, sav
                         </div>
                     );
                 })}
-            </div>
-
-            <div>
-                <button
-                    type="button"
-                    aria-expanded={textsOpen}
-                    aria-controls={textsId}
-                    onClick={() => setTextsOpen((open) => !open)}
-                    className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-sm font-medium text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                    <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${textsOpen ? 'rotate-90' : ''}`} />
-                    Textes de l&apos;encadré et de fin de liste
-                </button>
             </div>
 
             {textsOpen && (
@@ -229,7 +213,23 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, sav
                 </Alert>
             )}
 
+            {/* Le dépli des textes ouvre la rangée des boutons, à gauche, où il y avait
+                de la place : sur sa ligne à lui, il prenait une ligne aux pages qu'on
+                règle. Nommé court pour tenir à côté des boutons (« et de fin de liste »
+                le faisait passer à la ligne) : les deux textes sont dans l'encadré, et
+                l'aide sous le second dit qu'il finit aussi la liste. Les textes dépliés s'ouvrent au-dessus, avant les boutons qui les
+                enregistrent. */}
             <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                    type="button"
+                    aria-expanded={textsOpen}
+                    aria-controls={textsId}
+                    onClick={() => setTextsOpen((open) => !open)}
+                    className="-ml-1.5 mr-auto flex items-center gap-2 rounded-md px-1.5 py-1 text-sm font-medium text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${textsOpen ? 'rotate-90' : ''}`} />
+                    Textes de l&apos;encadré
+                </button>
                 <Button
                     type="button"
                     variant="ghost"
