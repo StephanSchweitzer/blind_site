@@ -717,7 +717,10 @@ export default function PersonAvailabilityPanel({
 
     // Closing used to drop unsaved changes without a word.
     const discard = useDiscardGuard({
-        dirty: dirty && !saving,
+        // Fermé, le panneau garde sa fiche (pour finir son animation sur ce
+        // qu'on lisait) : sans `personId`, « Abandonner » laissait la garde de
+        // la page armée sur un brouillon qu'on ne voit plus.
+        dirty: personId !== null && dirty && !saving,
         description: (
             <>
                 Les changements apportés à la disponibilité de{' '}

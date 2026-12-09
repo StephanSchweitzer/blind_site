@@ -114,7 +114,9 @@ export function RenameAudioTrackModal({
     );
 
     const discard = useDiscardGuard({
-        dirty: !isRenaming && !!track && base !== splitName(track.name).base,
+        // `isOpen` : refermée, la fenêtre garde le nom tapé jusqu'à la prochaine
+        // ouverture, et la garde de la page restait armée dessus.
+        dirty: isOpen && !isRenaming && !!track && base !== splitName(track.name).base,
         description: 'La piste n’a pas été renommée. En fermant, le nom saisi sera perdu.',
     });
 
