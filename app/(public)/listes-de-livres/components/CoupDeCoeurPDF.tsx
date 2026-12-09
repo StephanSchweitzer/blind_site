@@ -38,6 +38,10 @@ const noHyphenation = (word: string): string[] => [word];
  */
 const TITLE = 16;
 
+/** Le blanc au-dessus et au-dessous de l'encadré — gardé quand il n'y a pas d'encadré (noticeSpace). */
+const NOTICE_MARGIN_TOP = 16;
+const NOTICE_MARGIN_BOTTOM = 12;
+
 /** Le premier genre, 3 pt sous l'espace avant les autres : 18 pt pour les 21 d'origine. */
 const FIRST_GENRE_OFFSET = 3;
 
@@ -106,7 +110,10 @@ const makeStyles = (layout: ListLayout) => {
         // la note d'un livre), ni gras (titres), ni cadre (l'encadré juste au-dessus).
         subtitle: { textAlign: 'center', fontSize: BODY + 2, marginTop: 6, marginBottom: 0, marginHorizontal: 40, lineHeight: `${leading + 3}pt` },
         subtitleRule: { alignSelf: 'center', width: 60, borderTopWidth: 0.75, borderColor: '#000000', marginTop: 14, marginBottom: 6 },
-        notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: 16, marginBottom: 12, textAlign: 'center', lineHeight: LEADING },
+        notice: { borderWidth: 0.75, borderColor: '#000000', paddingVertical: 7, paddingHorizontal: 12, marginTop: NOTICE_MARGIN_TOP, marginBottom: NOTICE_MARGIN_BOTTOM, textAlign: 'center', lineHeight: LEADING },
+        // Sans encadré (rien à y imprimer), le blanc qui l'entourait reste : l'en-tête
+        // (logo, titre) ne vient pas buter contre la description ou le premier genre.
+        noticeSpace: { height: NOTICE_MARGIN_TOP + NOTICE_MARGIN_BOTTOM },
 
         // Avant un genre : à l'origine 6 pt, plus les 15 de NoticeGap — 21 pt, assez pour
         // voir une section finir sans laisser un trou (33 pt jusqu'en décembre 2026).
@@ -438,11 +445,17 @@ const BookEntry = ({
  * L'encadré : le message de l'ECA, puis la fin de liste (« Adressez vos
  * demandes… »), pour qu'on ait le numéro sans chercher la dernière page. Les
  * deux textes viennent de la mise en page commune (lib/books/listLayout.ts),
- * réglée par les permanents ; un message vidé laisse le seul contact. Ni l'un ni
- * l'autre ne dépend de la liste : sa note à elle, c'est la description.
+ * réglée par les permanents ; un message vidé laisse le seul contact, un contact
+ * imprimé à la fin seulement (contactAtTop) laisse le seul message. Vide des
+ * deux, l'encadré ne s'imprime pas, plutôt qu'un cadre vide en tête de liste ;
+ * le blanc qui l'entourait reste (noticeSpace).
+ * Ni l'un ni l'autre ne dépend de la liste : sa note à elle, c'est la description.
  */
 const noticeText = (layout: ListLayout) =>
-    [layout.noticeText, layout.contactText].map((text) => cleanText(text)).filter(Boolean).join('\n');
+    [layout.noticeText, layout.contactAtTop ? layout.contactText : '']
+        .map((text) => cleanText(text))
+        .filter(Boolean)
+        .join('\n');
 
 export const CoupDeCoeurPDF = ({
     content,
@@ -462,6 +475,7 @@ export const CoupDeCoeurPDF = ({
     const p = makePdfLayout(layout);
     const { s } = p;
     const groups = groupListByGenre(cdc.books);
+    const notice = noticeText(layout);
 
     return (
         <Document title={`Liste de livres — ${cdc.title}`} language="fr-FR">
@@ -481,7 +495,11 @@ export const CoupDeCoeurPDF = ({
                     </View>
                 </View>
 
-                <Text style={s.notice} hyphenationCallback={noHyphenation}>{bindPunctuation(noticeText(layout))}</Text>
+                {notice ? (
+                    <Text style={s.notice} hyphenationCallback={noHyphenation}>{bindPunctuation(notice)}</Text>
+                ) : (
+                    <View style={s.noticeSpace} />
+                )}
 
                 {cdc.description && <Text style={s.subtitle} hyphenationCallback={noHyphenation}>{bindPunctuation(cleanText(cdc.description))}</Text>}
                 {cdc.description && <View style={s.subtitleRule} />}
@@ -500,9 +518,11 @@ export const CoupDeCoeurPDF = ({
                     )),
                 )}
 
-                <Text style={s.contact} hyphenationCallback={noHyphenation}>
-                    {bindPunctuation(cleanText(layout.contactText))}
-                </Text>
+                {layout.contactAtEnd && (
+                    <Text style={s.contact} hyphenationCallback={noHyphenation}>
+                        {bindPunctuation(cleanText(layout.contactText))}
+                    </Text>
+                )}
 
             </Page>
         </Document>

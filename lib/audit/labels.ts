@@ -327,6 +327,8 @@ const FIELD_LABELS: Record<string, string> = {
     genreSeparator: 'Entre deux genres',
     noticeText: 'Message de l’encadré',
     contactText: 'Pour adresser une demande',
+    contactAtTop: 'Contact en tête, dans l’encadré',
+    contactAtEnd: 'Contact à la fin de la liste',
     // Liste de livres : le titre donné à sa section « À la une ».
     featuredTitle: 'Titre de la section « À la une »',
 };

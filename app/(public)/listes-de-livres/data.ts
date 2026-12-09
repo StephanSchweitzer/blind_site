@@ -99,6 +99,6 @@ export const getActiveListTitles = unstable_cache(
  */
 export const getListLayout = unstable_cache(
     async () => toListLayout(await prisma.bookListLayout.findUnique({ where: { id: 1 } })),
-    ['list-layout-v2'],
+    ['list-layout-v3'],
     { tags: [CACHE_TAGS.coupsDeCoeur], revalidate: 86400 },
 );

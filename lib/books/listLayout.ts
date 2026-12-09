@@ -45,6 +45,10 @@ export interface ListLayout extends ListLayoutSettings {
     noticeText: string;
     /** « Adressez vos demandes… » : la fin de l'encadré, et la fin de la liste. Jamais vide. */
     contactText: string;
+    /** contactText à la fin de l'encadré, en tête de liste. */
+    contactAtTop: boolean;
+    /** contactText à la fin de la liste. */
+    contactAtEnd: boolean;
 }
 
 /**
@@ -68,7 +72,21 @@ export const DEFAULT_LIST_LAYOUT: ListLayout = {
     genreSeparator: 'none',
     noticeText: ORIGINAL_NOTICE_TEXT,
     contactText: ORIGINAL_CONTACT_TEXT,
+    contactAtTop: true,
+    contactAtEnd: true,
 };
+
+export type ListLayoutPlacement = 'contactAtTop' | 'contactAtEnd';
+
+/**
+ * Où s'imprime le contact (décembre 2026) : en tête, à la fin, les deux ou
+ * aucun — un choix de présentation laissé à la responsable des listes, qui en
+ * voit l'effet dans l'aperçu ; pas un garde-fou. Les deux par défaut : en tête,
+ * on le voit d'abord ; à la fin, il est là quand on a fini de choisir, sans
+ * revenir à la première page (une loupe, un lecteur d'écran qui lit le PDF de
+ * haut en bas).
+ */
+export const LIST_LAYOUT_PLACEMENT_FIELDS: ListLayoutPlacement[] = ['contactAtTop', 'contactAtEnd'];
 
 export type ListLayoutText = 'noticeText' | 'contactText';
 
@@ -160,6 +178,10 @@ export function parseListLayout(input: unknown): ListLayout | null {
         if (typeof text !== 'string' || layoutTextProblem(field, text)) return null;
         out[field] = normalizeLayoutText(text);
     }
+    for (const field of LIST_LAYOUT_PLACEMENT_FIELDS) {
+        if (typeof body[field] !== 'boolean') return null;
+        out[field] = body[field];
+    }
     return out as ListLayout;
 }
 
@@ -179,6 +201,9 @@ export function toListLayout(row: Partial<Record<keyof ListLayout, unknown>> | n
         const text = row[field];
         if (typeof text === 'string' && (text || field === 'noticeText')) out[field] = text;
     }
+    for (const field of LIST_LAYOUT_PLACEMENT_FIELDS) {
+        if (typeof row[field] === 'boolean') out[field] = row[field];
+    }
     return out as ListLayout;
 }
 
@@ -188,6 +213,7 @@ export const storedLayoutText = (field: ListLayoutText, text: string): string | 
 
 export const sameListLayout = (a: ListLayout, b: ListLayout) =>
     LIST_LAYOUT_FIELDS.every((field) => a[field] === b[field]) &&
+    LIST_LAYOUT_PLACEMENT_FIELDS.every((field) => a[field] === b[field]) &&
     LIST_LAYOUT_TEXT_FIELDS.every((field) => normalizeLayoutText(a[field]) === normalizeLayoutText(b[field]));
 
 /** L'interligne en points, arrondi au demi-point (11 pt × 1,32 → 14,5 pt, la valeur d'origine). */

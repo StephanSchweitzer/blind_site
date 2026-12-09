@@ -155,7 +155,7 @@ Les six réglages :
 Sous les réglages, à gauche des boutons, « **Textes de l'encadré** » déplie les deux textes que chaque liste imprime :
 
 - « **Message de l'encadré** » : le message aux adhérents, en tête de liste. Vous pouvez le vider ; l'encadré ne garde alors que le texte suivant ;
-- « **Pour adresser une demande** » : les numéros de téléphone et l'adresse mail. Il termine l'encadré et la liste : un numéro qui change se corrige ici, une seule fois. Il ne peut pas rester vide.
+- « **Pour adresser une demande** » : les numéros de téléphone et l'adresse mail. Un numéro qui change se corrige ici, une seule fois, pour toutes les places où il est imprimé. Il ne peut pas rester vide. Deux cases, sous le texte, disent où il s'imprime : « **En tête, dans l'encadré** » et « **À la fin de la liste** ». Les deux sont cochées au départ ; vous pouvez en décocher une, ou les deux. Si l'encadré n'a plus rien à dire (message vidé et contact décoché en tête), il disparaît de la liste.
 
 Les retours à la ligne que vous tapez sont gardés à l'impression. L'aperçu suit vos textes après un court instant.
 

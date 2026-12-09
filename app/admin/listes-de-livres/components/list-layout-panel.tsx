@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from '@/hooks/use-toast';
 import { parisDate } from '@/lib/paris-day';
 import {
@@ -19,6 +20,7 @@ import {
     sameListLayout,
     toListLayout,
     type ListLayout,
+    type ListLayoutPlacement,
     type ListLayoutSettings,
     type ListLayoutText,
 } from '@/lib/books/listLayout';
@@ -34,10 +36,18 @@ const FIELDS: { field: keyof ListLayoutSettings; label: string }[] = [
 ];
 
 /** Les deux textes fixes de la liste imprimée, dans l'ordre où elle les imprime. */
-const TEXTS: Record<ListLayoutText, { label: string; hint: string }> = {
-    noticeText: { label: 'Message de l’encadré', hint: 'En tête de chaque liste, suivi du texte ci-dessous.' },
-    contactText: { label: 'Pour adresser une demande', hint: 'À la fin de l’encadré, et à la fin de la liste.' },
+// Sans phrase d'aide sous chaque champ : le titre et les cases disent où le texte
+// s'imprime, et l'aperçu le montre. Seul un problème (texte vide, trop long) s'écrit dessous.
+const TEXT_LABELS: Record<ListLayoutText, string> = {
+    noticeText: 'Message de l’encadré',
+    contactText: 'Pour adresser une demande',
 };
+
+/** Où s'imprime « Pour adresser une demande » : chaque case se coche ou se décoche librement, les deux comprises. */
+const PLACEMENTS: { field: ListLayoutPlacement; label: string }[] = [
+    { field: 'contactAtTop', label: 'En tête, dans l’encadré' },
+    { field: 'contactAtEnd', label: 'À la fin de la liste' },
+];
 
 /** Qui a enregistré la mise en page en dernier, et quand (GET/PUT de LIST_LAYOUT_URL). */
 export interface ListLayoutSaver {
@@ -185,7 +195,7 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, onD
                         return (
                             <div key={field} className="min-w-0 space-y-1.5">
                                 <label htmlFor={fieldId} className="block text-sm font-medium text-foreground">
-                                    {TEXTS[field].label}
+                                    {TEXT_LABELS[field]}
                                 </label>
                                 <Textarea
                                     id={fieldId}
@@ -195,12 +205,35 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, onD
                                     rows={3}
                                     disabled={isSaving}
                                     aria-invalid={problem ? true : undefined}
-                                    aria-describedby={`${fieldId}-aide`}
+                                    aria-describedby={problem ? `${fieldId}-probleme` : undefined}
                                     className="bg-field border-border text-foreground"
                                 />
-                                <p id={`${fieldId}-aide`} className={`text-sm ${problem ? 'text-destructive' : 'text-muted-foreground'}`}>
-                                    {problem ?? TEXTS[field].hint}
-                                </p>
+                                {problem && (
+                                    <p id={`${fieldId}-probleme`} className="text-sm text-destructive">
+                                        {problem}
+                                    </p>
+                                )}
+                                {field === 'contactText' && (
+                                    // Côte à côte sous le champ, sur une seule ligne : chaque ligne prise ici
+                                    // l'est sur les pages qu'on règle. Chaque case garde sa marge de clic.
+                                    <fieldset className="flex flex-wrap gap-x-6 gap-y-1 pt-1">
+                                        <legend className="sr-only">Où imprimer ce texte</legend>
+                                        {PLACEMENTS.map(({ field: placement, label }) => (
+                                            <label key={placement} className="flex cursor-pointer items-center gap-2.5 py-1 text-sm text-foreground">
+                                                <Checkbox
+                                                    checked={draft[placement]}
+                                                    onCheckedChange={(checked) => {
+                                                        setError(null);
+                                                        onDraftChange({ ...draft, [placement]: checked === true });
+                                                    }}
+                                                    disabled={isSaving}
+                                                    className="border-border"
+                                                />
+                                                {label}
+                                            </label>
+                                        ))}
+                                    </fieldset>
+                                )}
                             </div>
                         );
                     })}
