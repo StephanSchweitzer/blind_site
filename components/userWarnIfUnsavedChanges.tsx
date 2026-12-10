@@ -4,6 +4,7 @@ import { useEffect, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import type { AppRouterInstance, NavigateOptions } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { useConfirm, type ConfirmOptions } from '@/components/ui/confirm-dialog';
+import { announceNavigation, cancelNavigation } from '@/components/NavigationFeedback';
 
 /**
  * Unsaved-work guard: every way of leaving the page the app owns asks through
@@ -94,6 +95,10 @@ function activeGuard(href?: string): Guard | null {
 function ask(href?: string): Promise<boolean> {
     const guard = activeGuard(href);
     if (!guard || !confirmFn) return Promise.resolve(true);
+    // Une navigation lancée par code s'est annoncée juste avant router.push
+    // (barre de chargement, curseur d'attente) : elle ne part pas tant que la
+    // question est posée, ni du tout si le permanent reste.
+    cancelNavigation();
     // Several things unsaved at once (a liste and its mise en page): each says
     // what it would lose, rather than only the first to have registered.
     const own = new Set<string>();
@@ -185,6 +190,8 @@ function leaveTo(href: string, options: NavigateOptions | undefined, replace: bo
     armed = false;
     release();
     const url = new URL(href, window.location.href);
+    // La barre a été arrêtée pendant la question : elle repart avec la navigation.
+    announceNavigation(url.href);
     if (url.origin !== window.location.origin) {
         if (overCopy || replace) window.location.replace(url.href);
         else window.location.assign(url.href);

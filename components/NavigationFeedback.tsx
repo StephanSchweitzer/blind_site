@@ -65,8 +65,23 @@ export function announceNavigation(href: string): void {
     active.start(null);
 }
 
+/**
+ * La navigation annoncée n'aura pas lieu : la garde des modifications non
+ * enregistrées l'a retenue, et le permanent a choisi « Rester sur la page ».
+ * Sans cela, la barre et le curseur d'attente restaient jusqu'au garde-fou de
+ * dix secondes, comme si quelque chose chargeait encore.
+ */
+export function cancelNavigation(): void {
+    active?.finish();
+}
+
 /** Le lien d'un clic qui va charger une autre page de ce site, sinon null. */
 function navigationAnchor(event: MouseEvent): HTMLAnchorElement | null {
+    // Déjà retenu par la garde des modifications non enregistrées
+    // (components/userWarnIfUnsavedChanges.tsx, en capture sur `window`, donc
+    // avant nous) : rien ne charge tant que le permanent n'a pas répondu, et
+    // c'est elle qui annonce la navigation s'il choisit de quitter la page.
+    if (event.defaultPrevented) return null;
     // Ctrl/Cmd/Maj+clic ouvrent un onglet ou une fenêtre : cette page ne change pas.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
     if (!(event.target instanceof Element)) return null;
