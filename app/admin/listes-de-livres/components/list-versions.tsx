@@ -1,0 +1,317 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Loader2, Printer, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
+import { toast } from '@/hooks/use-toast';
+import { loadOnDemand } from '@/lib/load-on-demand';
+import { printPdfBlob } from '@/lib/print-pdf';
+import { parisDateTimeDisplay } from '@/lib/paris-day';
+import {
+    LIST_VERSION_NOTE_MAX_LENGTH,
+    listVersionLabel,
+    listVersionsUrl,
+    type ListVersionSnapshot,
+    type ListVersionSummary,
+    type ListVersionsResponse,
+} from '@/lib/books/listVersions';
+
+/**
+ * L'historique des versions finalisées d'une liste (lib/books/listVersions.ts),
+ * relu à chaque changement de `revision` — la liste enregistrée de l'éditeur :
+ * « modifiée depuis » suit alors chaque enregistrement et chaque note.
+ */
+export function useListVersions(listId: number | undefined, revision: unknown) {
+    const [data, setData] = useState<ListVersionsResponse | null>(null);
+    const [reloads, setReloads] = useState(0);
+    // L'historique ne sert qu'à le consulter : sans lui, l'éditeur reste
+    // utilisable. Mais la fenêtre des versions le dit, au lieu de charger sans fin.
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        if (listId === undefined) return;
+        let current = true;
+        fetch(listVersionsUrl(listId))
+            .then((res) => {
+                if (!res.ok) throw new Error('LOAD_FAILED');
+                return res.json() as Promise<ListVersionsResponse>;
+            })
+            .then((body) => {
+                if (!current) return;
+                setData(body);
+                setFailed(false);
+            })
+            .catch(() => {
+                if (current) setFailed(true);
+            });
+        return () => {
+            current = false;
+        };
+    }, [listId, revision, reloads]);
+
+    const add = (version: ListVersionSummary) =>
+        setData((prev) => ({ versions: [version, ...(prev?.versions ?? [])], changedSinceLast: false }));
+    // Retirée tout de suite ; relu ensuite, pour que la version précédente
+    // devienne la dernière et que « modifiée depuis » se compare à elle.
+    const remove = (versionId: number) => {
+        setData((prev) => prev && { ...prev, versions: prev.versions.filter((v) => v.id !== versionId) });
+        setReloads((n) => n + 1);
+    };
+    // Relu à l'ouverture du menu « ⋯ » : la mise en page commune s'enregistre
+    // depuis l'aperçu, sans toucher à la liste, et « Finaliser » doit le voir.
+    const refresh = () => setReloads((n) => n + 1);
+    return { data, failed, add, remove, refresh };
+}
+
+interface FinalizeListDialogProps {
+    listId: number;
+    onClose: () => void;
+    onFinalized: (version: ListVersionSummary) => void;
+}
+
+/** « Finaliser la liste… » : garde une copie de la liste enregistrée et de sa mise en page. */
+export function FinalizeListDialog({ listId, onClose, onFinalized }: FinalizeListDialogProps) {
+    const [draft, setDraft] = useState('');
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const discard = useDiscardGuard({
+        dirty: !pending && draft.trim() !== '',
+        description: 'La liste n’a pas été finalisée. En fermant, la note saisie sera perdue.',
+    });
+
+    const submit = async () => {
+        setPending(true);
+        setError(null);
+        try {
+            const res = await fetch(listVersionsUrl(listId), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ note: draft.trim() || null }),
+            });
+            const body = await res.json().catch(() => null);
+            if (!res.ok) throw new Error(body?.error || "La liste n'a pas pu être finalisée. Réessayez.");
+            onFinalized(body as ListVersionSummary);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "La liste n'a pas pu être finalisée.");
+            setPending(false);
+        }
+    };
+
+    return (
+        <Dialog open onOpenChange={(open) => discard.onOpenChange(open, (open) => { if (!open && !pending) onClose(); })}>
+            <DialogContent className="max-w-lg bg-card border-border">
+                <DialogHeader>
+                    <DialogTitle className="text-foreground">Finaliser cette liste ?</DialogTitle>
+                    <DialogDescription>
+                        Une copie de la liste et de sa mise en page est gardée dans l&apos;historique. Vous pourrez
+                        toujours la modifier ensuite.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-1.5">
+                    <label htmlFor="list-version-note" className="text-sm font-medium text-foreground">
+                        Note <span className="font-normal text-muted-foreground">(facultative)</span>
+                    </label>
+                    <Textarea
+                        id="list-version-note"
+                        autoFocus
+                        value={draft}
+                        maxLength={LIST_VERSION_NOTE_MAX_LENGTH}
+                        onChange={(e) => setDraft(e.target.value)}
+                        placeholder="Par exemple : Validée par la présidente"
+                        className="min-h-[90px] bg-field border-border text-foreground placeholder:text-muted-foreground"
+                    />
+                    <p className="text-right text-sm text-muted-foreground">
+                        {draft.length} / {LIST_VERSION_NOTE_MAX_LENGTH}
+                    </p>
+                </div>
+                {error && (
+                    <Alert variant="destructive">
+                        <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                )}
+                <DialogFooter className="gap-2">
+                    <Button type="button" variant="outline" onClick={() => discard.requestClose(onClose)} disabled={pending}>
+                        Annuler
+                    </Button>
+                    <Button type="button" variant="save" disabled={pending} onClick={() => void submit()}>
+                        {pending && <Loader2 className="animate-spin" />}
+                        Finaliser
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/** Le nom du PDF si le navigateur le télécharge au lieu de l'imprimer (lib/print-pdf.ts). */
+const fileNameFor = (title: string, number: number) => {
+    const slug = title
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    return `liste-de-livres-${slug || 'eca'}-version-${number}.pdf`;
+};
+
+interface ListVersionsDialogProps {
+    listId: number;
+    /** null : pas encore chargées. */
+    versions: ListVersionSummary[] | null;
+    onClose: () => void;
+    /** L'historique n'a pas pu être chargé. */
+    failed: boolean;
+    /** Une version vient d'être supprimée (masquée). */
+    onDeleted: (versionId: number) => void;
+}
+
+/**
+ * Les versions finalisées. Chacune s'imprime depuis sa copie, avec la mise en
+ * page d'alors : ni la liste ni la mise en page d'aujourd'hui n'entrent dans le
+ * PDF. « Supprimer » ne fait que la masquer (voir la route DELETE) : une
+ * version finalisée par erreur sort de l'historique, son numéro reste pris.
+ */
+export function ListVersionsDialog({ listId, versions, failed, onClose, onDeleted }: ListVersionsDialogProps) {
+    const confirm = useConfirm();
+    const [printing, setPrinting] = useState<number | null>(null);
+    const [deleting, setDeleting] = useState<number | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const busy = printing !== null || deleting !== null;
+
+    const remove = async (version: ListVersionSummary) => {
+        if (busy) return;
+        const ok = await confirm({
+            title: `Supprimer la ${listVersionLabel(version).toLowerCase()} ?`,
+            description: `Elle n’apparaîtra plus dans les versions finalisées. Son numéro ne sera pas réutilisé.`,
+            confirmLabel: 'Supprimer',
+            destructive: true,
+        });
+        if (!ok) return;
+        setDeleting(version.id);
+        setError(null);
+        try {
+            const res = await fetch(`${listVersionsUrl(listId)}/${version.id}`, { method: 'DELETE' });
+            const body = await res.json().catch(() => null);
+            if (!res.ok) throw new Error(body?.error || "Cette version n'a pas pu être supprimée. Réessayez.");
+            onDeleted(version.id);
+            toast({ title: `${listVersionLabel(version)} supprimée` });
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erreur inattendue');
+        } finally {
+            setDeleting(null);
+        }
+    };
+
+    const print = async (version: ListVersionSummary) => {
+        if (busy) return;
+        setPrinting(version.id);
+        setError(null);
+        try {
+            const res = await fetch(`${listVersionsUrl(listId)}/${version.id}`);
+            const body = await res.json().catch(() => null);
+            if (!res.ok) throw new Error(body?.error || "Cette version n'a pas pu être chargée. Réessayez.");
+            const snapshot = body as ListVersionSnapshot;
+            const [{ pdf }, { CoupDeCoeurPDF }] = await loadOnDemand(() =>
+                Promise.all([import('@react-pdf/renderer'), import('@/listes-de-livres/CoupDeCoeurPDF')]),
+            );
+            const blob = await pdf(<CoupDeCoeurPDF content={[snapshot.list]} layout={snapshot.layout} />).toBlob();
+            await printPdfBlob(blob, fileNameFor(snapshot.list.title, version.number));
+        } catch (err) {
+            console.error('List version print failed:', err);
+            setError(err instanceof Error ? err.message : 'Erreur inattendue');
+        } finally {
+            setPrinting(null);
+        }
+    };
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="max-w-lg bg-card border-border">
+                <DialogHeader>
+                    <DialogTitle className="text-foreground">Versions finalisées</DialogTitle>
+                    <DialogDescription>
+                        Chaque version s&apos;imprime telle qu&apos;elle était le jour où elle a été finalisée, avec sa
+                        mise en page.
+                    </DialogDescription>
+                </DialogHeader>
+                {versions === null && failed ? (
+                    <Alert variant="destructive">
+                        <AlertDescription>Les versions finalisées n&apos;ont pas pu être chargées. Fermez cette fenêtre et réessayez.</AlertDescription>
+                    </Alert>
+                ) : versions === null ? (
+                    <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin" /> Chargement…
+                    </div>
+                ) : versions.length === 0 ? (
+                    <p className="py-3 text-sm text-muted-foreground">Aucune version finalisée.</p>
+                ) : (
+                    <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto">
+                        {versions.map((version) => {
+                            const label = listVersionLabel(version);
+                            return (
+                                <li key={version.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                                    <div className="min-w-0">
+                                        <div className="text-sm font-medium text-foreground">{label}</div>
+                                        <div className="text-sm text-muted-foreground">
+                                            {parisDateTimeDisplay(version.createdAt)}
+                                            {version.finalizedBy && `, par ${version.finalizedBy}`}
+                                        </div>
+                                        {version.note && (
+                                            <p className="mt-1 break-words text-sm italic text-muted-foreground">{version.note}</p>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={busy}
+                                            onClick={() => void print(version)}
+                                            className="flex items-center gap-2"
+                                        >
+                                            {printing === version.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
+                                            {printing === version.id ? 'Génération…' : 'Imprimer cette version'}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={busy}
+                                            onClick={() => void remove(version)}
+                                            title={`Supprimer la ${label.toLowerCase()}`}
+                                            aria-label={`Supprimer la ${label.toLowerCase()}`}
+                                            className="h-8 w-8 p-0 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                                        >
+                                            {deleting === version.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                        </Button>
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+                {error && (
+                    <Alert variant="destructive">
+                        <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                )}
+                <DialogFooter>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        Fermer
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

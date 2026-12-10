@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, AudioLines, FileText, Loader2, MoreHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowLeft, AudioLines, BadgeCheck, FileText, History, Loader2, MoreHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -26,12 +26,16 @@ import { StickySubmitBar } from '@/components/ui/admin/StickySubmitBar';
 import AudioRecorder from '@/components/AudioRecorder';
 import { CoupDeCoeurPDFButton } from '@/admin/CoupDeCoeurPDFButton';
 import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
+import { useUnsavedPrintGuard } from '@/hooks/useUnsavedPrintGuard';
+import type { ConfirmOptions } from '@/components/ui/confirm-dialog';
 import { toast } from '@/hooks/use-toast';
 import { extensionForMimeType } from '@/lib/audio-file-extension';
 import { parisDate } from '@/lib/paris-day';
 import BooksSection from './books-section';
 import { ListBook, ListFeatured, ListNotes, ListStatusBadge, orderedListBooks } from './list-book';
 import { PdfPreviewPane, revealEditorRow, type PdfPreviewPaneHandle } from './pdf-preview-pane';
+import { FinalizeListDialog, ListVersionsDialog, useListVersions } from './list-versions';
+import { listVersionLabel } from '@/lib/books/listVersions';
 
 export interface ListeDeLivresValues {
     title: string;
@@ -104,6 +108,19 @@ const measureSaveBar = (bar: HTMLDivElement | null) => {
     };
 };
 
+/**
+ * « Finaliser la liste… » avec des modifications non enregistrées : la version
+ * gardée est la liste enregistrée, comme l'impression (useUnsavedPrintGuard).
+ * Constante du module : un objet neuf à chaque rendu referait le garde à chaque rendu.
+ */
+const FINALIZE_UNSAVED_PROMPT: ConfirmOptions = {
+    title: 'Modifications non enregistrées',
+    description:
+        'Vous avez modifié cette liste sans l’enregistrer. La version finalisée reprendra la liste enregistrée : vos modifications n’y figureront pas.\n\nPour qu’elles y figurent, revenez à la liste, enregistrez, puis finalisez.',
+    confirmLabel: 'Finaliser sans mes modifications',
+    cancelLabel: 'Revenir à la liste',
+};
+
 const withNote = (map: ListNotes, bookId: number, note: string | null): ListNotes => {
     const next = { ...map };
     if (note) next[bookId] = note;
@@ -145,6 +162,13 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // Les versions finalisées (lib/books/listVersions.ts) : une trace interne de
+    // la liste présentée à l'administration, contenu et mise en page. Relues à
+    // chaque enregistrement (`saved`), pour que « modifiée depuis » le suive.
+    const versions = useListVersions(listId, saved);
+    const lastVersion = versions.data?.versions[0];
+    const [isFinalizeOpen, setIsFinalizeOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
     // Fermé à l'ouverture de la page, et rien n'est retenu : l'éditeur garde
     // toute la largeur tant qu'on ne demande pas l'aperçu.
@@ -272,6 +296,16 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 'Pour les garder, cliquez sur « Enregistrer » en bas de la page ; sinon quittez la page.',
         },
     });
+
+    // La liste enregistrée imprimerait la même chose que la dernière version.
+    // Des modifications non enregistrées n'y changent rien : la version reprend
+    // la liste enregistrée.
+    const nothingToFinalize = lastVersion !== undefined && versions.data?.changedSinceLast === false;
+    const guardFinalize = useUnsavedPrintGuard(isDirty, FINALIZE_UNSAVED_PROMPT);
+    const openFinalize = async () => {
+        setIsMenuOpen(false);
+        if (await guardFinalize()) setIsFinalizeOpen(true);
+    };
 
     const leave = () => {
         navigateWithoutWarning(LIST_URL);
@@ -404,6 +438,22 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                             {isNew
                                 ? 'Choisissez les livres, ajoutez si vous le souhaitez une présentation audio, puis rendez-la visible quand elle est prête.'
                                 : `Liste de livres${createdAt ? ` créée le ${parisDate(createdAt)}` : ''}`}
+                            {/* Un fait, en gris comme la date de création — pas un badge :
+                                il ouvre l'historique des versions finalisées. */}
+                            {lastVersion && (
+                                <>
+                                    {' · '}
+                                    <button
+                                        type="button"
+                                        aria-haspopup="dialog"
+                                        onClick={() => setIsHistoryOpen(true)}
+                                        className="underline underline-offset-2 hover:text-foreground"
+                                    >
+                                        {listVersionLabel(lastVersion).toLowerCase()} finalisée le {parisDate(lastVersion.createdAt)}
+                                    </button>
+                                    {versions.data?.changedSinceLast && ', modifiée depuis'}
+                                </>
+                            )}
                         </p>
                     </div>
                     {!isNew && (
@@ -442,13 +492,58 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                                 Mise en page
                             </Button>
                             <CoupDeCoeurPDFButton coupDeCoeurId={listId} unsaved={isDirty} />
-                            <Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+                            <Popover
+                                open={isMenuOpen}
+                                onOpenChange={(open) => {
+                                    if (open) versions.refresh();
+                                    setIsMenuOpen(open);
+                                }}
+                            >
                                 <PopoverTrigger asChild>
                                     <Button type="button" variant="outline" size="icon" className="h-9 w-9" aria-label="Plus d'actions">
                                         <MoreHorizontal />
                                     </Button>
                                 </PopoverTrigger>
                                 <PopoverContent align="end" className="w-56 p-1 bg-card border-border">
+                                    {/* Grisé quand la liste imprimerait la même chose que la dernière
+                                        version : finaliser n'y ajouterait rien (la route le refuse
+                                        aussi). aria-disabled plutôt que disabled : l'élément reste
+                                        atteignable au clavier, et sa raison se fait entendre. Seuls l'icône et
+                                        le libellé pâlissent : la raison reste lisible. */}
+                                    <button
+                                        type="button"
+                                        aria-disabled={nothingToFinalize || undefined}
+                                        className={`flex w-full items-start gap-2 rounded-sm px-3 py-2 text-left text-sm text-foreground ${nothingToFinalize ? 'cursor-default' : 'hover:bg-muted'}`}
+                                        onClick={() => {
+                                            if (!nothingToFinalize) void openFinalize();
+                                        }}
+                                    >
+                                        <BadgeCheck className={`mt-0.5 h-4 w-4 shrink-0 ${nothingToFinalize ? 'opacity-50' : ''}`} />
+                                        <span>
+                                            <span className={nothingToFinalize ? 'opacity-50' : undefined}>Finaliser la liste…</span>
+                                            {nothingToFinalize && lastVersion && (
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {isDirty
+                                                        ? 'Enregistrez d’abord vos modifications'
+                                                        : `Aucun changement depuis la ${listVersionLabel(lastVersion).toLowerCase()}`}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </button>
+                                    {/* Toujours là, même sans version : c'est ici qu'on les cherche.
+                                        Le lien « finalisée le … » sous le titre n'existe qu'une fois
+                                        la liste finalisée. */}
+                                    <button
+                                        type="button"
+                                        className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-sm text-foreground hover:bg-muted"
+                                        onClick={() => {
+                                            setIsMenuOpen(false);
+                                            setIsHistoryOpen(true);
+                                        }}
+                                    >
+                                        <History className="h-4 w-4" /> Versions finalisées
+                                        {versions.data && versions.data.versions.length > 0 && ` (${versions.data.versions.length})`}
+                                    </button>
                                     <button
                                         type="button"
                                         className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-sm text-red-600 hover:bg-red-500/10 dark:text-red-400"
@@ -676,6 +771,27 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     </Button>
                 </div>
             </StickySubmitBar>
+
+            {isFinalizeOpen && listId !== undefined && (
+                <FinalizeListDialog
+                    listId={listId}
+                    onClose={() => setIsFinalizeOpen(false)}
+                    onFinalized={(version) => {
+                        versions.add(version);
+                        setIsFinalizeOpen(false);
+                        toast({ title: `${listVersionLabel(version)} finalisée` });
+                    }}
+                />
+            )}
+            {isHistoryOpen && listId !== undefined && (
+                <ListVersionsDialog
+                    listId={listId}
+                    versions={versions.data?.versions ?? null}
+                    onClose={() => setIsHistoryOpen(false)}
+                    failed={versions.failed}
+                    onDeleted={versions.remove}
+                />
+            )}
 
             <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
                 <AlertDialogContent className="bg-card border-border">

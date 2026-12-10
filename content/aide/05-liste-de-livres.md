@@ -125,7 +125,7 @@ Sur une liste existante, « **Enregistrer** » vous laisse sur la page : un mess
 
 La modification d'une liste s'effectue de la même manière que son ajout. La seule différence réside dans le fait que la liste contient déjà des informations et des livres enregistrés auparavant.
 
-En haut à droite, vous pouvez imprimer la liste, ou la supprimer avec le bouton « ⋯ ». Les livres eux-mêmes restent au catalogue. La liste s'imprime dans sa dernière version enregistrée : avec des modifications non enregistrées, une fenêtre vous propose d'enregistrer d'abord.
+En haut à droite, vous pouvez imprimer la liste. Le bouton « ⋯ » permet de la finaliser (voir « Finaliser une liste » plus bas) ou de la supprimer ; les livres eux-mêmes restent au catalogue. La liste s'imprime dans sa dernière version enregistrée : avec des modifications non enregistrées, une fenêtre vous propose d'enregistrer d'abord.
 
 ### Aperçu PDF
 
@@ -162,3 +162,19 @@ Les retours à la ligne que vous tapez sont gardés à l'impression. L'aperçu s
 Réglages ouverts, le bout de la barre « Mise en page de toutes les listes » indique qui a enregistré la mise en page en dernier, et quand (« **Enregistrée par …, le …** ») : elle vaut pour toutes les listes, et chaque permanent peut la changer.
 
 Dans chaque menu, la valeur de départ est marquée « (d'origine) ». L'aperçu se redessine à chaque choix, sans passer par « Actualiser » et sans bouger : il reste sur la page que vous regardez, et vous voyez le changement se faire à l'endroit que vous réglez, ainsi que le nombre de pages en haut du volet. Les espaces se règlent point par point autour des valeurs d'origine : un petit changement (quelques points) se voit à peine sur une seule page, mais peut faire gagner une page sur toute la liste. Rien ne change pour les autres permanents ni sur le site tant que vous n'avez pas cliqué sur « **Enregistrer la mise en page** » ; cet enregistrement est indépendant de celui de la liste. « **Annuler les changements** » revient à la mise en page enregistrée, « **Valeurs d'origine** » à celle de départ, textes compris (à enregistrer ensuite). Si vous refermez les réglages ou l'aperçu sans enregistrer, ou si vous quittez la page (« Précédent », un lien), une question vous le rappelle.
+
+### Finaliser une liste
+
+Quand une liste est prête à être présentée à l'administration, ou qu'elle a été validée, gardez-en une trace : cliquez sur le bouton « ⋯ », en haut à droite, puis sur « **Finaliser la liste…** ». Une fenêtre s'ouvre ; vous pouvez y ajouter une note (300 caractères au plus), par exemple « Validée par la présidente ». Cliquez sur « **Finaliser** » : un message le confirme, avec le numéro de la version (« Version 3 finalisée »).
+
+Une copie de la liste est alors gardée : ses livres, leurs présentations et leurs notes, l'ordre et la section « À la une », ainsi que la mise en page commune de ce jour-là. Finaliser ne change rien d'autre : la liste reste visible ou masquée comme avant, le site public n'affiche rien de plus, et vous pouvez continuer à la modifier. Vous pouvez finaliser une liste autant de fois que nécessaire : chaque fois, une nouvelle version s'ajoute aux précédentes, numérotée à la suite (Version 1, Version 2…). Ces numéros ne servent qu'aux permanents ; ils n'apparaissent ni sur le site ni sur la liste imprimée. Tant que rien n'a changé depuis la dernière version — ni la liste, ni la fiche d'un de ses livres, ni la mise en page commune —, « Finaliser la liste… » est grisé, avec la mention « Aucun changement depuis la version … » : une nouvelle version serait identique à la précédente.
+
+La copie reprend la liste **enregistrée**. Avec des modifications non enregistrées, une fenêtre vous le rappelle : « Revenir à la liste » vous laisse enregistrer d'abord, « Finaliser sans mes modifications » garde la liste telle qu'elle est enregistrée.
+
+Une fois la liste finalisée, la ligne grise sous son titre indique la dernière version et sa date (« **version 3 finalisée le** … »). Si la liste a changé depuis — la liste elle-même, la fiche d'un de ses livres ou la mise en page commune —, elle ajoute « **modifiée depuis** ».
+
+### Les versions finalisées
+
+Pour retrouver les versions d'une liste, cliquez sur le bouton « ⋯ », puis sur « **Versions finalisées** » (le nombre de versions s'affiche entre parenthèses) ; le lien « version … finalisée le … », sous le titre, ouvre la même fenêtre. Chaque version y figure avec son numéro, sa date et son heure, la personne qui l'a finalisée et sa note, la plus récente en premier. « **Imprimer cette version** » imprime la liste exactement telle qu'elle était ce jour-là, avec sa mise en page d'alors, même si la liste ou la mise en page ont changé depuis.
+
+Une version finalisée par erreur se supprime avec la **corbeille** au bout de sa ligne, après confirmation. Elle disparaît de la fenêtre, mais son numéro n'est pas réutilisé : si la version 2 est supprimée, la suivante sera la version 4, et la liste montre les versions 1 et 3. Une version supprimée n'est pas effacée pour autant : en cas d'erreur, l'informaticien peut la retrouver.

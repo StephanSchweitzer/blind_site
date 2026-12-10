@@ -72,6 +72,8 @@ model User {
   bills                     Bill[]
   books                     Book[]
   CoupsDeCoeur              CoupsDeCoeur[]
+  bookListVersionsFinalized BookListVersion[]   @relation("BookListVersionsFinalizedBy")
+  bookListVersionsDeleted   BookListVersion[]   @relation("BookListVersionsDeletedBy")
   News                      News[]              @relation("UserNews")
   ordersAsAveugle           Orders[]            @relation("OrdersAsAveugle")
   ordersProcessedBy         Orders[]            @relation("OrdersProcessedBy")
@@ -231,6 +233,37 @@ model CoupsDeCoeur {
   addedById   Int
   addedBy     User                @relation(fields: [addedById], references: [id])
   books       CoupsDeCoeurBooks[]
+  versions    BookListVersion[]
+}
+
+/// Une version finalisée d'une liste de livres (« Finaliser la liste… » dans l'éditeur) :
+/// la liste telle qu'elle s'imprimait ce jour-là, son contenu ET la mise en page commune
+/// d'alors, pour garder trace de ce qui a été présenté à l'administration. Interne : le
+/// site public n'en lit rien. Append-only — jamais modifiée ni effacée, seulement masquée (deletedAt) ; les clés
+/// passent à null (SetNull) pour que l'historique survive à la liste et au permanent.
+model BookListVersion {
+  id             Int           @id @default(autoincrement())
+  coupsDeCoeurId Int?
+  /// « Version 3 » : numérotée par liste, jamais réutilisée — une version supprimée laisse son trou.
+  number         Int
+  /// Le titre de la liste ce jour-là : lisible même une fois la liste supprimée.
+  title          String
+  /// Facultative : pourquoi, ou par qui elle a été validée (« Validée par la présidente »).
+  note           String?
+  /// { list, layout } — voir lib/books/listVersions.ts. Les livres masqués ou supprimés
+  /// n'y sont pas : c'est ce que la liste imprimée contenait.
+  snapshot       Json
+  finalizedById  Int?
+  createdAt      DateTime      @default(now())
+  /// « Supprimer cette version » la masque sans l'effacer : la seule écriture après la création.
+  deletedAt      DateTime?
+  deletedById    Int?
+  coupsDeCoeur   CoupsDeCoeur? @relation(fields: [coupsDeCoeurId], references: [id], onDelete: SetNull)
+  finalizedBy    User?         @relation("BookListVersionsFinalizedBy", fields: [finalizedById], references: [id], onDelete: SetNull)
+  deletedBy      User?         @relation("BookListVersionsDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  @@index([coupsDeCoeurId, createdAt])
+  @@unique([coupsDeCoeurId, number])
 }
 
 model CoupsDeCoeurBooks {

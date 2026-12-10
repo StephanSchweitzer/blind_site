@@ -207,7 +207,8 @@ invalidation, code style.
 ### Append-only tables — insert only, never update or delete
 
 `BillEvent`, `OrderEvent`, `AssignmentEvent`, `UserActivityEvent`, `BookMergeEvent`,
-`BookReviewEvent`, `AuditEvent`, `AudioTrackEvent`.
+`BookReviewEvent`, `AuditEvent`, `AudioTrackEvent`, `BookListVersion` (its one update is the
+soft-delete: `deletedAt`/`deletedById` hide a version, its row stays).
 
 `AudioTrackDuration` is **not** one of these — it is a cache and is updated in place.
 

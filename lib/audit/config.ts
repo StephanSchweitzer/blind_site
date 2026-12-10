@@ -11,7 +11,7 @@
  * Not audited, on purpose:
  *   - AuditEvent itself (it would audit its own writes forever);
  *   - the other append-only logs — BillEvent, OrderEvent, AssignmentEvent,
- *     UserActivityEvent, BookMergeEvent, DeletedAudioTrack — which already are
+ *     UserActivityEvent, BookMergeEvent, DeletedAudioTrack, BookListVersion — which already are
  *     their own history;
  *   - machine-written tables rewritten wholesale by scripts (OrphanAudioFolder,
  *     AudioFilepathBackup): pure churn, no human decision behind them;

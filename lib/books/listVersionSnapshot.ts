@@ -1,0 +1,65 @@
+import { prisma } from '@/lib/prisma';
+import { toPublicBook } from '@/lib/books/publicBook';
+import { visibleListEntries } from '@/lib/books/listEntries';
+import { toListLayout } from '@/lib/books/listLayout';
+import type { ListVersionSnapshot } from '@/lib/books/listVersions';
+
+/**
+ * La liste telle que « Imprimer la liste de livres » la sortirait maintenant,
+ * depuis la base : les mêmes livres (visibleListEntries — ni masqués du
+ * catalogue, ni supprimés), les champs publics de chaque fiche (toPublicBook,
+ * pas la ligne entière : une version vit en base, sous le plafond de 500 Mo),
+ * et la mise en page commune. null si la liste n'existe pas.
+ *
+ * Passé par JSON : c'est la forme qui sera stockée (jsonb) et relue pour
+ * imprimer — les dates y sont déjà des chaînes, comme dans la réponse de la
+ * route d'édition que lit l'impression ordinaire.
+ */
+export async function buildListSnapshot(listId: number): Promise<ListVersionSnapshot | null> {
+    const [list, layoutRow] = await Promise.all([
+        prisma.coupsDeCoeur.findUnique({
+            where: { id: listId },
+            include: { books: { include: { book: { include: { genres: { include: { genre: true } } } } } } },
+        }),
+        prisma.bookListLayout.findUnique({ where: { id: 1 } }),
+    ]);
+    if (!list) return null;
+
+    const snapshot: ListVersionSnapshot = {
+        list: {
+            id: list.id,
+            title: list.title,
+            description: list.description,
+            audioPath: list.audioPath,
+            featuredTitle: list.featuredTitle,
+            books: visibleListEntries(list.books)
+                // L'ordre des lignes en base n'est pas garanti ; le PDF range
+                // lui-même (position, puis alphabétique). Trié ici pour que deux
+                // instantanés identiques se comparent égaux (sameSnapshot).
+                .sort((a, b) => a.bookId - b.bookId)
+                .map((entry) => ({
+                    book: toPublicBook(entry.book),
+                    note: entry.note,
+                    position: entry.position,
+                    featured: entry.featured,
+                })),
+        },
+        layout: toListLayout(layoutRow),
+    };
+    return JSON.parse(JSON.stringify(snapshot)) as ListVersionSnapshot;
+}
+
+/** JSON aux clés triées : jsonb ne rend pas les clés dans l'ordre où on les a écrites. */
+function canonical(value: unknown): string {
+    if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+    if (value && typeof value === 'object') {
+        const entries = Object.entries(value as Record<string, unknown>)
+            .filter(([, v]) => v !== undefined)
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+        return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
+    }
+    return JSON.stringify(value);
+}
+
+/** Deux instantanés imprimeraient-ils la même liste ? */
+export const sameSnapshot = (a: unknown, b: unknown) => canonical(a) === canonical(b);
