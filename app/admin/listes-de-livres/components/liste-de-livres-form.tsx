@@ -26,8 +26,6 @@ import { StickySubmitBar } from '@/components/ui/admin/StickySubmitBar';
 import AudioRecorder from '@/components/AudioRecorder';
 import { CoupDeCoeurPDFButton } from '@/admin/CoupDeCoeurPDFButton';
 import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
-import { useUnsavedPrintGuard } from '@/hooks/useUnsavedPrintGuard';
-import type { ConfirmOptions } from '@/components/ui/confirm-dialog';
 import { toast } from '@/hooks/use-toast';
 import { extensionForMimeType } from '@/lib/audio-file-extension';
 import { parisDate } from '@/lib/paris-day';
@@ -106,19 +104,6 @@ const measureSaveBar = (bar: HTMLDivElement | null) => {
         observer.disconnect();
         form.style.removeProperty('--save-bar-h');
     };
-};
-
-/**
- * « Finaliser la liste… » avec des modifications non enregistrées : la version
- * gardée est la liste enregistrée, comme l'impression (useUnsavedPrintGuard).
- * Constante du module : un objet neuf à chaque rendu referait le garde à chaque rendu.
- */
-const FINALIZE_UNSAVED_PROMPT: ConfirmOptions = {
-    title: 'Modifications non enregistrées',
-    description:
-        'Vous avez modifié cette liste sans l’enregistrer. La version finalisée reprendra la liste enregistrée : vos modifications n’y figureront pas.\n\nPour qu’elles y figurent, revenez à la liste, enregistrez, puis finalisez.',
-    confirmLabel: 'Finaliser sans mes modifications',
-    cancelLabel: 'Revenir à la liste',
 };
 
 const withNote = (map: ListNotes, bookId: number, note: string | null): ListNotes => {
@@ -298,13 +283,26 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     });
 
     // La liste enregistrée imprimerait la même chose que la dernière version.
-    // Des modifications non enregistrées n'y changent rien : la version reprend
-    // la liste enregistrée.
-    const nothingToFinalize = lastVersion !== undefined && versions.data?.changedSinceLast === false;
-    const guardFinalize = useUnsavedPrintGuard(isDirty, FINALIZE_UNSAVED_PROMPT);
-    const openFinalize = async () => {
+    // Avec des modifications en cours, jamais grisé : « Enregistrer et
+    // finaliser » les enregistre d'abord (et si elles ramènent la liste à
+    // l'identique, la route le dit dans la fenêtre).
+    const nothingToFinalize = !isDirty && lastVersion !== undefined && versions.data?.changedSinceLast === false;
+    const openFinalize = () => {
         setIsMenuOpen(false);
-        if (await guardFinalize()) setIsFinalizeOpen(true);
+        setIsFinalizeOpen(true);
+    };
+    // Qui finalise avec des modifications en cours veut les y voir : la fenêtre
+    // enregistre d'abord, plutôt que de proposer une version sans elles.
+    const saveBeforeFinalize = async (): Promise<string | null> => {
+        // Les mêmes refus que « Enregistrer », dits avec ses mots, et en tête de
+        // l'éditeur comme après un échec d'enregistrement.
+        if (missing) {
+            const message = `La liste ne peut pas être enregistrée : ${missing.charAt(0).toLowerCase()}${missing.slice(1)}.`;
+            setError(message);
+            return message;
+        }
+        if (isSaving || isDeleting) return 'Un enregistrement est déjà en cours. Réessayez dans un instant.';
+        return save({ quiet: true });
     };
 
     const leave = () => {
@@ -312,6 +310,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
         router.refresh();
     };
 
+    const missing = title.trim() === '' ? 'Donnez un titre à la liste' : books.length === 0 ? 'Ajoutez au moins un livre' : null;
     const canSave = title.trim() !== '' && books.length > 0 && !isSaving && !isDeleting;
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -321,6 +320,16 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
         if (!canSave) return;
+        await save();
+    };
+
+    /**
+     * Enregistre la liste. Rend null si tout est enregistré, sinon le message
+     * d'erreur, déjà affiché en tête de l'éditeur. Appelé par « Enregistrer »,
+     * et par « Enregistrer et finaliser » (`quiet` : le message « Version N
+     * finalisée » dira les deux).
+     */
+    const save = async ({ quiet = false }: { quiet?: boolean } = {}): Promise<string | null> => {
         setIsSaving(true);
         setError(null);
 
@@ -358,7 +367,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             if (isNew) {
                 if (created) navigateWithoutWarning(`${LIST_URL}/${created.id}`);
                 else leave();
-                return;
+                return null;
             }
 
             // Une liste modifiée reste ouverte. Revenir au tableau après chaque
@@ -388,10 +397,13 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             setNotes(next.notes);
             setSaved(next);
             setIsSaving(false);
-            toast({ title: 'Liste enregistrée' });
+            if (!quiet) toast({ title: 'Liste enregistrée' });
+            return null;
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Échec de l'enregistrement de la liste de livres.");
+            const message = err instanceof Error ? err.message : "Échec de l'enregistrement de la liste de livres.";
+            setError(message);
             setIsSaving(false);
+            return message;
         }
     };
 
@@ -407,8 +419,6 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             setIsDeleting(false);
         }
     };
-
-    const missing = title.trim() === '' ? 'Donnez un titre à la liste' : books.length === 0 ? 'Ajoutez au moins un livre' : null;
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -523,9 +533,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                                             <span className={nothingToFinalize ? 'opacity-50' : undefined}>Finaliser la liste…</span>
                                             {nothingToFinalize && lastVersion && (
                                                 <span className="block text-xs text-muted-foreground">
-                                                    {isDirty
-                                                        ? 'Enregistrez d’abord vos modifications'
-                                                        : `Aucun changement depuis la ${listVersionLabel(lastVersion).toLowerCase()}`}
+                                                    {`Aucun changement depuis la ${listVersionLabel(lastVersion).toLowerCase()}`}
                                                 </span>
                                             )}
                                         </span>
@@ -775,6 +783,8 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
             {isFinalizeOpen && listId !== undefined && (
                 <FinalizeListDialog
                     listId={listId}
+                    unsaved={isDirty ? { publicVisible: active } : null}
+                    saveFirst={saveBeforeFinalize}
                     onClose={() => setIsFinalizeOpen(false)}
                     onFinalized={(version) => {
                         versions.add(version);

@@ -74,15 +74,26 @@ export function useListVersions(listId: number | undefined, revision: unknown) {
 
 interface FinalizeListDialogProps {
     listId: number;
+    /**
+     * La liste a des modifications non enregistrées : elles seront enregistrées
+     * avant de finaliser. `publicVisible` : la liste est (ou sera) visible sur le
+     * site, et les enregistrer les y publie, ce qui se dit avant de le faire.
+     */
+    unsaved: { publicVisible: boolean } | null;
+    /** Enregistre la liste ; rend null si c'est fait, sinon le message d'erreur. */
+    saveFirst: () => Promise<string | null>;
     onClose: () => void;
     onFinalized: (version: ListVersionSummary) => void;
 }
 
 /** « Finaliser la liste… » : garde une copie de la liste enregistrée et de sa mise en page. */
-export function FinalizeListDialog({ listId, onClose, onFinalized }: FinalizeListDialogProps) {
+export function FinalizeListDialog({ listId, unsaved, saveFirst, onClose, onFinalized }: FinalizeListDialogProps) {
     const [draft, setDraft] = useState('');
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // Figé à l'ouverture : l'enregistrement rend la liste « propre » en plein
+    // envoi, et le bouton ne doit pas changer de nom sous le curseur.
+    const [mustSave] = useState(unsaved);
     const discard = useDiscardGuard({
         dirty: !pending && draft.trim() !== '',
         description: 'La liste n’a pas été finalisée. En fermant, la note saisie sera perdue.',
@@ -92,13 +103,24 @@ export function FinalizeListDialog({ listId, onClose, onFinalized }: FinalizeLis
         setPending(true);
         setError(null);
         try {
+            if (mustSave) {
+                // Échec : rien n'est finalisé. Le message s'affiche aussi en tête
+                // de l'éditeur, comme après « Enregistrer ».
+                const saveError = await saveFirst();
+                if (saveError) throw new Error(saveError);
+            }
             const res = await fetch(listVersionsUrl(listId), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ note: draft.trim() || null }),
             });
             const body = await res.json().catch(() => null);
-            if (!res.ok) throw new Error(body?.error || "La liste n'a pas pu être finalisée. Réessayez.");
+            if (!res.ok) {
+                const reason = body?.error || "La liste n'a pas pu être finalisée. Réessayez.";
+                // Enregistrée sans être finalisée : le dire, sinon on croirait
+                // les modifications perdues avec la version.
+                throw new Error(mustSave ? `Vos modifications ont été enregistrées. ${reason}` : reason);
+            }
             onFinalized(body as ListVersionSummary);
         } catch (err) {
             setError(err instanceof Error ? err.message : "La liste n'a pas pu être finalisée.");
@@ -133,6 +155,13 @@ export function FinalizeListDialog({ listId, onClose, onFinalized }: FinalizeLis
                         {draft.length} / {LIST_VERSION_NOTE_MAX_LENGTH}
                     </p>
                 </div>
+                {mustSave && (
+                    <p className="text-sm text-muted-foreground">
+                        {mustSave.publicVisible
+                            ? 'Vos modifications seront enregistrées avant de finaliser, et apparaîtront sur le site public.'
+                            : 'Vos modifications seront enregistrées avant de finaliser.'}
+                    </p>
+                )}
                 {error && (
                     <Alert variant="destructive">
                         <AlertDescription>{error}</AlertDescription>
@@ -144,7 +173,7 @@ export function FinalizeListDialog({ listId, onClose, onFinalized }: FinalizeLis
                     </Button>
                     <Button type="button" variant="save" disabled={pending} onClick={() => void submit()}>
                         {pending && <Loader2 className="animate-spin" />}
-                        Finaliser
+                        {mustSave ? 'Enregistrer et finaliser' : 'Finaliser'}
                     </Button>
                 </DialogFooter>
             </DialogContent>
