@@ -16,12 +16,20 @@ import { getUserNameOnly } from '@/lib/users/displayName';
 async function withSaver(
     row: { updatedById: number | null; updatedAt: Date } | null,
     layout: ListLayout,
-): Promise<ListLayout & { savedBy: string | null; savedAt: string | null }> {
-    if (!row) return { ...layout, savedBy: null, savedAt: null };
+): Promise<ListLayout & { savedBy: string | null; savedAt: string | null; finalizedVersions: boolean }> {
+    // Des listes ont des versions finalisées : le volet rappelle, avant
+    // d'enregistrer, qu'elles gardent leur mise en page d'origine.
+    const finalizedVersions = (await prisma.bookListVersion.findFirst({ where: { deletedAt: null }, select: { id: true } })) !== null;
+    if (!row) return { ...layout, savedBy: null, savedAt: null, finalizedVersions };
     const saver = row.updatedById
         ? await prisma.user.findUnique({ where: { id: row.updatedById }, select: { firstName: true, lastName: true, email: true } })
         : null;
-    return { ...layout, savedBy: saver ? getUserNameOnly(saver) || saver.email || null : null, savedAt: row.updatedAt.toISOString() };
+    return {
+        ...layout,
+        savedBy: saver ? getUserNameOnly(saver) || saver.email || null : null,
+        savedAt: row.updatedAt.toISOString(),
+        finalizedVersions,
+    };
 }
 
 /**

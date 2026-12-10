@@ -53,6 +53,8 @@ const PLACEMENTS: { field: ListLayoutPlacement; label: string }[] = [
 export interface ListLayoutSaver {
     savedBy: string | null;
     savedAt: string | null;
+    /** Des listes ont des versions finalisées, qui gardent leur mise en page (lib/books/listVersions.ts). */
+    finalizedVersions: boolean;
 }
 
 export const layoutSaverOf = (data: unknown): ListLayoutSaver => {
@@ -60,6 +62,7 @@ export const layoutSaverOf = (data: unknown): ListLayoutSaver => {
     return {
         savedBy: typeof body.savedBy === 'string' ? body.savedBy : null,
         savedAt: typeof body.savedAt === 'string' ? body.savedAt : null,
+        finalizedVersions: body.finalizedVersions === true,
     };
 };
 
@@ -87,6 +90,8 @@ interface ListLayoutPanelProps {
     draft: ListLayout;
     onDraftChange: (layout: ListLayout) => void;
     onSaved: (layout: ListLayout, saver: ListLayoutSaver) => void;
+    /** Des listes ont des versions finalisées : dit avant d'enregistrer qu'elles ne changent pas. */
+    finalizedVersions: boolean;
 }
 
 /**
@@ -95,7 +100,7 @@ interface ListLayoutPanelProps {
  * choix aussitôt, comme dans un traitement de texte ; rien ne change pour les
  * autres ni sur le site avant « Enregistrer la mise en page ».
  */
-export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, onDraftChange, onSaved }: ListLayoutPanelProps) {
+export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, onDraftChange, onSaved, finalizedVersions }: ListLayoutPanelProps) {
     const baseId = useId();
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -244,6 +249,15 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, onD
                 <Alert variant="destructive">
                     <AlertDescription>{error}</AlertDescription>
                 </Alert>
+            )}
+
+            {/* Au moment de changer la mise en page de toutes les listes, celles
+                déjà présentées : leurs versions finalisées n'en bougent pas. Dit
+                seulement quand il y a un changement à enregistrer, et des versions. */}
+            {dirty && finalizedVersions && (
+                <p className="text-right text-sm text-muted-foreground">
+                    Les versions finalisées gardent leur mise en page d&apos;origine.
+                </p>
             )}
 
             {/* Le dépli des textes ouvre la rangée des boutons, à gauche, où il y avait

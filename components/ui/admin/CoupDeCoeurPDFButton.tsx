@@ -8,14 +8,16 @@ import {
     DialogHeader,
     DialogTitle,
     DialogDescription,
+    DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { printPdfBlob } from '@/lib/print-pdf';
-import { loadOnDemand } from '@/lib/load-on-demand';
 import { useUnsavedPrintGuard } from '@/hooks/useUnsavedPrintGuard';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import { visibleListEntries } from '@/lib/books/listEntries';
 import { LIST_LAYOUT_URL, toListLayout } from '@/lib/books/listLayout';
+import { listVersionLabel, listVersionsUrl, type ListVersionSummary, type ListVersionsResponse } from '@/lib/books/listVersions';
+import { listPdfFileName, printListPdf, printListVersion } from '@/lib/books/printList';
+import { parisDate } from '@/lib/paris-day';
 
 interface CoupDeCoeurPDFButtonProps {
     /** The list is only ever printed by id — the table only carries rows, and the
@@ -35,16 +37,13 @@ interface CoupDeCoeurPDFButtonProps {
 
 const FULL_TEXT = 'Imprimer la liste de livres';
 
-/** Only used by the download fallback in printPdfBlob — see lib/print-pdf.ts. */
-const fileNameFor = (title: string) => {
-    const slug = title
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-    return `liste-de-livres-${slug || 'eca'}.pdf`;
-};
+/** Ce qui a changé depuis la dernière version, dit en une phrase. */
+const changesSentence = ({ list, layout }: ListVersionsResponse['changes']) =>
+    list && layout
+        ? 'le contenu de la liste et la mise en page commune ont changé'
+        : layout
+            ? 'la mise en page commune a changé'
+            : 'le contenu de la liste a changé';
 
 export const CoupDeCoeurPDFButton: React.FC<CoupDeCoeurPDFButtonProps> = ({
     coupDeCoeurId,
@@ -55,6 +54,66 @@ export const CoupDeCoeurPDFButton: React.FC<CoupDeCoeurPDFButtonProps> = ({
     const guardPrint = useUnsavedPrintGuard(unsaved);
     const [isPrinting, setIsPrinting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // La liste a changé depuis sa dernière version finalisée : laquelle imprimer ?
+    const [choice, setChoice] = useState<{ version: ListVersionSummary; changes: ListVersionsResponse['changes'] } | null>(null);
+
+    const run = async (print: () => Promise<void>) => {
+        setError(null);
+        setIsPrinting(true);
+        try {
+            await print();
+        } catch (err) {
+            console.error('Coup de coeur print failed:', err);
+            setError(err instanceof Error ? err.message : 'Erreur inattendue');
+        } finally {
+            setIsPrinting(false);
+        }
+    };
+
+    const printCurrent = async () => {
+        const [res, layoutRes] = await Promise.all([
+            fetch(`/api/listes-de-livres/${coupDeCoeurId}`),
+            // La mise en page commune des listes (lib/books/listLayout.ts).
+            fetch(LIST_LAYOUT_URL),
+        ]);
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || 'Échec du chargement de la liste de livres');
+        // Pas de repli sur les valeurs d'origine : la liste imprimée est la
+        // version officielle, elle ne part pas dans une autre mise en page.
+        if (!layoutRes.ok) throw new Error("La mise en page des listes n'a pas pu être chargée. Réessayez.");
+        const layout = toListLayout(await layoutRes.json());
+
+        // The editor's route returns every book still attached to the list,
+        // including soft-deleted ones (badged « Supprimé » there, so they come
+        // back if the fiche is restored) and titles hidden from the public
+        // catalogue. The printed list goes to auditeurs: it gets exactly what
+        // the public export prints (app/(public)/listes-de-livres/data.ts), no more.
+        type AdminListBook = CoupDeCoeur['books'][number] & { book: { deletedAt?: string | null; hiddenFromCatalogue?: boolean } };
+        const list = data as Omit<CoupDeCoeur, 'books'> & { books: AdminListBook[] };
+        const content: CoupDeCoeur = { ...list, books: visibleListEntries(list.books) };
+        await printListPdf(content, layout, listPdfFileName(content.title));
+    };
+
+    /**
+     * Une liste finalisée qui a changé depuis — la mise en page commune, une
+     * fiche, la liste elle-même — ne s'imprime plus comme elle a été présentée.
+     * Ni l'une ni l'autre n'est imprimée d'office : on choisit, en sachant ce
+     * qui a changé. Sans version, ou sans changement (les deux PDF seraient
+     * identiques), elle s'imprime directement, comme avant. Si l'historique ne
+     * répond pas, la liste du jour s'imprime aussi : c'était le seul geste
+     * jusqu'ici, il ne doit pas en dépendre.
+     */
+    const latestIfChanged = async () => {
+        try {
+            const res = await fetch(listVersionsUrl(coupDeCoeurId));
+            if (!res.ok) return null;
+            const body = (await res.json()) as ListVersionsResponse;
+            const version = body.versions[0];
+            return version && body.changedSinceLast ? { version, changes: body.changes } : null;
+        } catch {
+            return null;
+        }
+    };
 
     const handleClick = async (event: React.MouseEvent) => {
         // May sit inside a clickable table row — printing must not also open
@@ -64,52 +123,16 @@ export const CoupDeCoeurPDFButton: React.FC<CoupDeCoeurPDFButtonProps> = ({
         if (isPrinting) return;
         if (!(await guardPrint())) return;
 
-        setError(null);
         setIsPrinting(true);
-        try {
-            const [res, layoutRes] = await Promise.all([
-                fetch(`/api/listes-de-livres/${coupDeCoeurId}`),
-                // La mise en page commune des listes (lib/books/listLayout.ts).
-                fetch(LIST_LAYOUT_URL),
-            ]);
-            const data = await res.json().catch(() => null);
-            if (!res.ok) throw new Error(data?.error || 'Échec du chargement de la liste de livres');
-            // Pas de repli sur les valeurs d'origine : la liste imprimée est la
-            // version officielle, elle ne part pas dans une autre mise en page.
-            if (!layoutRes.ok) throw new Error("La mise en page des listes n'a pas pu être chargée. Réessayez.");
-            const layout = toListLayout(await layoutRes.json());
+        const changed = await latestIfChanged();
+        setIsPrinting(false);
+        if (changed) setChoice(changed);
+        else await run(printCurrent);
+    };
 
-            // The PDF library is heavy and only needed on print — load it on demand.
-            const [{ pdf }, { CoupDeCoeurPDF }] = await loadOnDemand(() =>
-                Promise.all([
-                    import('@react-pdf/renderer'),
-                    import('@/listes-de-livres/CoupDeCoeurPDF'),
-                ]),
-            );
-            // The editor's route returns every book still attached to the list,
-            // including soft-deleted ones (badged « Supprimé » there, so they come
-            // back if the fiche is restored) and titles hidden from the public
-            // catalogue. The printed list goes to auditeurs: it gets exactly what
-            // the public export prints (app/(public)/listes-de-livres/data.ts), no more.
-            type AdminListBook = CoupDeCoeur['books'][number] & { book: { deletedAt?: string | null; hiddenFromCatalogue?: boolean } };
-            const list = data as Omit<CoupDeCoeur, 'books'> & { books: AdminListBook[] };
-            const content: CoupDeCoeur[] = [
-                {
-                    ...list,
-                    books: visibleListEntries(list.books),
-                },
-            ];
-            const blob = await pdf(<CoupDeCoeurPDF content={content} layout={layout} />).toBlob();
-            // Straight to the print dialog — same reasoning as BillPDFButton /
-            // MailingLabelButton: nothing is lost, « Enregistrer au format PDF »
-            // is a destination inside the same dialog.
-            await printPdfBlob(blob, fileNameFor(content[0].title));
-        } catch (err) {
-            console.error('Coup de coeur print failed:', err);
-            setError(err instanceof Error ? err.message : 'Erreur inattendue');
-        } finally {
-            setIsPrinting(false);
-        }
+    const choose = (print: () => Promise<void>) => {
+        setChoice(null);
+        void run(print);
     };
 
     return (
@@ -141,6 +164,50 @@ export const CoupDeCoeurPDFButton: React.FC<CoupDeCoeurPDFButtonProps> = ({
                 </Button>
             )}
 
+            {/* Dans une ligne cliquable du tableau, un clic dans ces fenêtres — le fond
+                compris — remonterait jusqu'à la ligne par l'arbre React (les portails
+                le suivent) et ouvrirait la liste. Arrêté ici, pour les deux. */}
+            <div hidden onClick={(e) => e.stopPropagation()}>
+            <Dialog open={choice !== null} onOpenChange={(open) => !open && setChoice(null)}>
+                <DialogContent className="max-w-lg bg-card border-border">
+                    {choice && (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle className="text-foreground">Imprimer quelle version ?</DialogTitle>
+                                <DialogDescription>
+                                    Depuis la {listVersionLabel(choice.version).toLowerCase()} (finalisée le{' '}
+                                    {parisDate(choice.version.createdAt)}), {changesSentence(choice.changes)}.
+                                    {/* Sa note dit le plus souvent pourquoi elle compte (« Validée par
+                                        la présidente ») : c'est elle qui fait choisir, plus que le numéro. */}
+                                    {choice.version.note && (
+                                        <span className="mt-2 block break-words italic">
+                                            {listVersionLabel(choice.version)} : « {choice.version.note} »
+                                        </span>
+                                    )}
+                                </DialogDescription>
+                            </DialogHeader>
+                            {/* Les deux impressions à égalité, sans bouton principal : aucune
+                                n'est la bonne d'office. Annuler, en retrait, comme ailleurs. */}
+                            <DialogFooter className="gap-2">
+                                <Button type="button" variant="ghost" onClick={() => setChoice(null)}>
+                                    Annuler
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => choose(() => printListVersion(coupDeCoeurId, choice.version))}
+                                >
+                                    Imprimer la {listVersionLabel(choice.version).toLowerCase()}
+                                </Button>
+                                <Button type="button" variant="outline" onClick={() => choose(printCurrent)}>
+                                    Imprimer la liste actuelle
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </DialogContent>
+            </Dialog>
+
             <Dialog open={!!error} onOpenChange={(open) => !open && setError(null)}>
                 <DialogContent className="max-w-md bg-card border-border">
                     <DialogHeader>
@@ -159,6 +226,7 @@ export const CoupDeCoeurPDFButton: React.FC<CoupDeCoeurPDFButtonProps> = ({
                     </div>
                 </DialogContent>
             </Dialog>
+            </div>
         </>
     );
 };

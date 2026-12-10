@@ -125,7 +125,7 @@ Sur une liste existante, « **Enregistrer** » vous laisse sur la page : un mess
 
 La modification d'une liste s'effectue de la même manière que son ajout. La seule différence réside dans le fait que la liste contient déjà des informations et des livres enregistrés auparavant.
 
-En haut à droite, vous pouvez imprimer la liste. Le bouton « ⋯ » permet de la finaliser (voir « Finaliser une liste » plus bas) ou de la supprimer ; les livres eux-mêmes restent au catalogue. La liste s'imprime dans sa dernière version enregistrée : avec des modifications non enregistrées, une fenêtre vous propose d'enregistrer d'abord.
+En haut à droite, vous pouvez imprimer la liste. Le bouton « ⋯ » permet de la finaliser (voir « Finaliser une liste » plus bas) ou de la supprimer ; les livres eux-mêmes restent au catalogue. La liste s'imprime dans sa dernière version enregistrée : avec des modifications non enregistrées, une fenêtre vous propose d'enregistrer d'abord. Si la liste a été finalisée et qu'elle a changé depuis sa dernière version, l'impression vous demande laquelle imprimer (voir « Les versions finalisées » plus bas).
 
 ### Aperçu PDF
 
@@ -141,7 +141,7 @@ La liste imprimée est mise en page pour tenir sur le moins de pages possible. E
 
 ### Régler la mise en page
 
-La mise en page est **la même pour toutes les listes de livres** : la liste imprimée, le PDF que les visiteurs téléchargent sur le site et l'aperçu la suivent tous trois. Vous la réglez vous-même : cliquez sur « **Mise en page** », en haut de la page à côté de « Aperçu PDF ». L'aperçu s'ouvre avec, en tête, six réglages (« Mise en page de toutes les listes ») ; le même bouton les referme. Une fois l'aperçu ouvert, la barre « **Mise en page de toutes les listes** », en haut du volet, les ouvre et les referme aussi d'un clic sur sa flèche : elle reste à l'écran pendant que vous faites défiler la liste, sans remonter en haut de la page.
+La mise en page est **la même pour toutes les listes de livres** : la liste imprimée, le PDF que les visiteurs téléchargent sur le site et l'aperçu la suivent tous trois. Seules les versions finalisées gardent la mise en page de leur jour : si des listes ont été finalisées, une ligne le rappelle au-dessus de « Enregistrer la mise en page » dès que vous changez un réglage. Vous la réglez vous-même : cliquez sur « **Mise en page** », en haut de la page à côté de « Aperçu PDF ». L'aperçu s'ouvre avec, en tête, six réglages (« Mise en page de toutes les listes ») ; le même bouton les referme. Une fois l'aperçu ouvert, la barre « **Mise en page de toutes les listes** », en haut du volet, les ouvre et les referme aussi d'un clic sur sa flèche : elle reste à l'écran pendant que vous faites défiler la liste, sans remonter en haut de la page.
 
 Les six réglages :
 
@@ -177,4 +177,6 @@ Une fois la liste finalisée, la ligne grise sous son titre indique la dernière
 
 Pour retrouver les versions d'une liste, cliquez sur le bouton « ⋯ », puis sur « **Versions finalisées** » (le nombre de versions s'affiche entre parenthèses) ; le lien « version … finalisée le … », sous le titre, ouvre la même fenêtre. Chaque version y figure avec son numéro, sa date et son heure, la personne qui l'a finalisée et sa note, la plus récente en premier. « **Imprimer cette version** » imprime la liste exactement telle qu'elle était ce jour-là, avec sa mise en page d'alors, même si la liste ou la mise en page ont changé depuis.
 
-Une version finalisée par erreur se supprime avec la **corbeille** au bout de sa ligne, après confirmation. Elle disparaît de la fenêtre, mais son numéro n'est pas réutilisé : si la version 2 est supprimée, la suivante sera la version 4, et la liste montre les versions 1 et 3. Une version supprimée n'est pas effacée pour autant : en cas d'erreur, l'informaticien peut la retrouver.
+Vous n'avez pas besoin de passer par cette fenêtre pour réimprimer une liste présentée : « **Imprimer la liste de livres** », dans la liste comme dans le tableau des listes, le propose de lui-même. Si la liste a changé depuis sa dernière version, une fenêtre « **Imprimer quelle version ?** » dit ce qui a changé — le contenu de la liste, la mise en page commune, ou les deux — et rappelle la note de la version, s'il y en a une, et vous laisse choisir entre « Imprimer la version … » (la liste telle qu'elle a été présentée) et « **Imprimer la liste actuelle** ». Si rien n'a changé, les deux seraient identiques : la liste s'imprime directement.
+
+Une version finalisée par erreur se supprime avec la **corbeille** au bout de sa ligne, après une confirmation qui rappelle sa note. Elle disparaît de la fenêtre, mais son numéro n'est pas réutilisé : si la version 2 est supprimée, la suivante sera la version 4, et la liste montre les versions 1 et 3. Une version supprimée n'est pas effacée pour autant : en cas d'erreur, l'informaticien peut la retrouver.

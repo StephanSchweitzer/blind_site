@@ -330,7 +330,7 @@ export function PdfPreviewPane({
     // La mise en page commune des listes (lib/books/listLayout.ts) : celle qui est
     // enregistrée, et celle que l'aperçu montre pendant qu'on la règle.
     const [layout, setLayout] = useState<{ saved: ListLayout; draft: ListLayout } | null>(null);
-    const [saver, setSaver] = useState<ListLayoutSaver>({ savedBy: null, savedAt: null });
+    const [saver, setSaver] = useState<ListLayoutSaver>({ savedBy: null, savedAt: null, finalizedVersions: false });
     const layoutDirty = layout !== null && !sameListLayout(layout.draft, layout.saved);
     const layoutDiscard = useDiscardGuard({
         dirty: layoutDirty,
@@ -768,6 +768,7 @@ export function PdfPreviewPane({
                             setSaver(by);
                             setLayout((prev) => ({ saved, draft: prev && sameListLayout(prev.draft, saved) ? prev.draft : saved }));
                         }}
+                        finalizedVersions={saver.finalizedVersions}
                     />
                 )}
 

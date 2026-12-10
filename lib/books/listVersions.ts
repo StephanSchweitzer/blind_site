@@ -34,6 +34,8 @@ export interface ListVersionsResponse {
     versions: ListVersionSummary[];
     /** La liste imprimée aujourd'hui diffère de la dernière version finalisée (non supprimée). */
     changedSinceLast: boolean;
+    /** Ce qui diffère : le contenu (la liste, ses livres et leurs fiches), la mise en page commune. */
+    changes: { list: boolean; layout: boolean };
 }
 
 /** La note facultative d'une version (« Validée par la présidente »). */

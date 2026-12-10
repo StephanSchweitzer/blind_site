@@ -16,14 +16,12 @@ import {
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { toast } from '@/hooks/use-toast';
-import { loadOnDemand } from '@/lib/load-on-demand';
-import { printPdfBlob } from '@/lib/print-pdf';
+import { printListVersion } from '@/lib/books/printList';
 import { parisDateTimeDisplay } from '@/lib/paris-day';
 import {
     LIST_VERSION_NOTE_MAX_LENGTH,
     listVersionLabel,
     listVersionsUrl,
-    type ListVersionSnapshot,
     type ListVersionSummary,
     type ListVersionsResponse,
 } from '@/lib/books/listVersions';
@@ -61,7 +59,7 @@ export function useListVersions(listId: number | undefined, revision: unknown) {
     }, [listId, revision, reloads]);
 
     const add = (version: ListVersionSummary) =>
-        setData((prev) => ({ versions: [version, ...(prev?.versions ?? [])], changedSinceLast: false }));
+        setData((prev) => ({ versions: [version, ...(prev?.versions ?? [])], changedSinceLast: false, changes: { list: false, layout: false } }));
     // Retirée tout de suite ; relu ensuite, pour que la version précédente
     // devienne la dernière et que « modifiée depuis » se compare à elle.
     const remove = (versionId: number) => {
@@ -154,17 +152,6 @@ export function FinalizeListDialog({ listId, onClose, onFinalized }: FinalizeLis
     );
 }
 
-/** Le nom du PDF si le navigateur le télécharge au lieu de l'imprimer (lib/print-pdf.ts). */
-const fileNameFor = (title: string, number: number) => {
-    const slug = title
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-    return `liste-de-livres-${slug || 'eca'}-version-${number}.pdf`;
-};
-
 interface ListVersionsDialogProps {
     listId: number;
     /** null : pas encore chargées. */
@@ -193,7 +180,11 @@ export function ListVersionsDialog({ listId, versions, failed, onClose, onDelete
         if (busy) return;
         const ok = await confirm({
             title: `Supprimer la ${listVersionLabel(version).toLowerCase()} ?`,
-            description: `Elle n’apparaîtra plus dans les versions finalisées. Son numéro ne sera pas réutilisé.`,
+            // Sa note en tête, pour ne pas supprimer la mauvaise ; dans le texte
+            // plutôt que le titre, où 300 caractères n'auraient pas leur place.
+            description:
+                (version.note ? `« ${version.note} »\n\n` : '') +
+                'Elle n’apparaîtra plus dans les versions finalisées. Son numéro ne sera pas réutilisé.',
             confirmLabel: 'Supprimer',
             destructive: true,
         });
@@ -218,15 +209,7 @@ export function ListVersionsDialog({ listId, versions, failed, onClose, onDelete
         setPrinting(version.id);
         setError(null);
         try {
-            const res = await fetch(`${listVersionsUrl(listId)}/${version.id}`);
-            const body = await res.json().catch(() => null);
-            if (!res.ok) throw new Error(body?.error || "Cette version n'a pas pu être chargée. Réessayez.");
-            const snapshot = body as ListVersionSnapshot;
-            const [{ pdf }, { CoupDeCoeurPDF }] = await loadOnDemand(() =>
-                Promise.all([import('@react-pdf/renderer'), import('@/listes-de-livres/CoupDeCoeurPDF')]),
-            );
-            const blob = await pdf(<CoupDeCoeurPDF content={[snapshot.list]} layout={snapshot.layout} />).toBlob();
-            await printPdfBlob(blob, fileNameFor(snapshot.list.title, version.number));
+            await printListVersion(listId, version);
         } catch (err) {
             console.error('List version print failed:', err);
             setError(err instanceof Error ? err.message : 'Erreur inattendue');

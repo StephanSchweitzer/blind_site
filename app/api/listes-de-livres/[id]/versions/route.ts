@@ -7,6 +7,7 @@ import { getUserNameOnly } from '@/lib/users/displayName';
 import { buildListSnapshot, sameSnapshot } from '@/lib/books/listVersionSnapshot';
 import {
     LIST_VERSION_NOTE_MAX_LENGTH,
+    type ListVersionSnapshot,
     type ListVersionSummary,
     type ListVersionsResponse,
 } from '@/lib/books/listVersions';
@@ -45,16 +46,25 @@ export const GET = withAdmin(async (_req, { params }) => {
         select: summarySelect,
     });
 
-    let changedSinceLast = false;
+    // Ce qui a changé, séparément : « Imprimer » le dit (« la mise en page
+    // commune a changé »), et c'est ce qui fait choisir la bonne version.
+    let changes: ListVersionsResponse['changes'] = { list: false, layout: false };
     if (rows.length > 0) {
         const [latest, current] = await Promise.all([
             prisma.bookListVersion.findUnique({ where: { id: rows[0].id }, select: { snapshot: true } }),
             buildListSnapshot(listId),
         ]);
-        changedSinceLast = current !== null && !sameSnapshot(latest?.snapshot, current);
+        const kept = latest?.snapshot as Partial<ListVersionSnapshot> | null | undefined;
+        if (current) {
+            changes = { list: !sameSnapshot(kept?.list, current.list), layout: !sameSnapshot(kept?.layout, current.layout) };
+        }
     }
 
-    const body: ListVersionsResponse = { versions: rows.map(toSummary), changedSinceLast };
+    const body: ListVersionsResponse = {
+        versions: rows.map(toSummary),
+        changes,
+        changedSinceLast: changes.list || changes.layout,
+    };
     return NextResponse.json(body);
 });
 
