@@ -1,10 +1,9 @@
 import { StickySubmitBar } from '@/components/ui/admin/StickySubmitBar';
 import { TEXT_LINK } from '@/components/ui/admin/text-link';
-import React, { useState, useId } from 'react';
+import React, { useState, useId, useRef } from 'react';
 import { useReferenceData } from '@/components/admin/ReferenceDataProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RequiredMark } from "@/components/ui/admin/RequiredMark";
 import {
@@ -57,6 +56,7 @@ import { STATUS, deriveOrderStatus } from '@/lib/statusSync';
 import { costSuggestion } from '@/lib/pricing';
 import { parisDate, parisDateDisplay } from '@/lib/paris-day';
 import { PagePricingFields } from '@/admin/PagePricingFields';
+import { FilePostIts, type NoteFlush } from '@/admin/FilePostIts';
 import { type PagePricingForm, emptyPagePricing, pagePricingError } from '@/lib/orders/pagePricingForm';
 
 // N3 — required fields, visual top→bottom.
@@ -122,6 +122,7 @@ export interface OrderAssignment {
     reader?: { id: number; name: string | null } | null;
     sentToReaderDate?: string | null;
     returnedToECADate?: string | null;
+    notes?: string | null;
 }
 
 interface OrderFormBackendBaseProps {
@@ -272,7 +273,16 @@ export function OrderFormBackendBase({
                 notes: '',
             }
     );
-    const { markSaved } = useDirtyTracking(formData, dirtyRef);
+    // La note s'enregistre seule, depuis son post-it (FilePostIts) : elle ne
+    // compte pas parmi les modifications du formulaire — sinon l'enregistrer
+    // laisserait croire à des changements en attente. Son brouillon, lui,
+    // compte : fermer la fenêtre le perdrait.
+    const [noteDraftDirty, setNoteDraftDirty] = useState(false);
+    const { markSaved } = useDirtyTracking([{ ...formData, notes: null }, noteDraftDirty], dirtyRef);
+    // La dernière note enregistrée, lue à l'envoi du formulaire : l'état React
+    // de cet envoi-là ne l'a pas encore vue si elle vient d'être enregistrée.
+    const savedNoteRef = useRef(initialData?.notes ?? '');
+    const noteFlushRef = useRef<NoteFlush>(null);
 
     // ── Statut dérivé (voir deriveOrderStatus) ──────────────────────────────
     // L'attribution arrive avec la demande (EditOrderModal, include=assignment),
@@ -550,7 +560,9 @@ export function OrderFormBackendBase({
     const submitForm = async (overrides?: Partial<OrderFormData>, rederive = false) => {
         setIsLoading(true);
         try {
-            const data: OrderFormData = { ...formData, ...overrides };
+            // Une note restée ouverte s'enregistre d'abord ; refusée, rien ne part.
+            if (noteFlushRef.current && !(await noteFlushRef.current.flush())) return;
+            const data: OrderFormData = { ...formData, notes: savedNoteRef.current, ...overrides };
             // statusId n'est jamais saisi : c'est toujours la valeur que
             // deriveOrderStatus tire de ces mêmes données.
             const submitted: OrderFormData = { ...data, statusId: statusFor(data, rederive) };
@@ -571,13 +583,22 @@ export function OrderFormBackendBase({
         }
     };
 
-    const handleReopenConfirm = () => {
+    const handleReopenConfirm = async () => {
         setReopenOpen(false);
+        // La raison s'ajoute à la note enregistrée — une note ouverte l'est
+        // d'abord, le formulaire déjà verrouillé : sinon son bouton restait
+        // cliquable pendant ce premier envoi.
+        setIsLoading(true);
+        if (noteFlushRef.current && !(await noteFlushRef.current.flush())) {
+            setIsLoading(false);
+            return;
+        }
         const reason = reopenReason.trim();
         const reopenNote = `Rouverte le ${parisDateDisplay(new Date())}${reason ? ` : ${reason}` : ''}`;
+        const current = savedNoteRef.current;
         void submitForm({
             closureDate: null,
-            notes: formData.notes ? `${formData.notes}\n${reopenNote}` : reopenNote,
+            notes: current ? `${current}\n${reopenNote}` : reopenNote,
         }, true);
     };
 
@@ -680,6 +701,34 @@ export function OrderFormBackendBase({
     return (
         <>
         <div>
+                {/* La note d'abord, en post-it, puis celle de l'attribution et les
+                    post-its liés — avant le bandeau et le premier champ : c'est ce
+                    qu'on doit avoir lu avant de toucher à quoi que ce soit
+                    (FilePostIts). Les post-its d'une demande supprimée restent
+                    cachés, comme avant. */}
+                {currentOrderId && (
+                <div className="mb-4">
+                    <FilePostIts
+                        note={formData.notes}
+                        saveUrl={`/api/orders/${currentOrderId}/note`}
+                        onSaved={(notes) => {
+                            savedNoteRef.current = notes;
+                            setFormData((f) => ({ ...f, notes }));
+                        }}
+                        onDraftDirtyChange={setNoteDraftDirty}
+                        flushRef={noteFlushRef}
+                        disabled={readOnly}
+                        linkedNote={initialAssignment?.notes ? {
+                            title: "Note de l'attribution",
+                            text: initialAssignment.notes,
+                            href: `/admin/assignments?assignment=${initialAssignment.id}`,
+                            linkLabel: "Voir l'attribution",
+                        } : null}
+                        postIts={!readOnly ? { kind: 'order', id: currentOrderId } : null}
+                    />
+                </div>
+                )}
+
                 {/* Un seul bandeau pour dire pourquoi le formulaire n'est pas tout à fait
                     le même aujourd'hui ; le détail de chaque verrou reste sous le champ
                     concerné. Rien pour un brouillon : il n'est jamais sorti d'ECA, et
@@ -1269,16 +1318,6 @@ export function OrderFormBackendBase({
                         )}
                     </div>
                     )}
-
-                    {/* Notes */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium text-foreground">Notes</label>
-                        <Textarea
-                            value={formData.notes}
-                            onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                            className="bg-card border-border text-foreground min-h-[100px]"
-                        />
-                    </div>
 
                     {/* Une ligne, pas une section « Informations système » pour un
                         seul champ en lecture seule. */}

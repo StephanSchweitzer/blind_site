@@ -20,6 +20,9 @@ export async function getOrderLinkedAssignment(orderId: number) {
             statusId: true,
             sentToReaderDate: true,
             returnedToECADate: true,
+            // Affichée en tête de la demande, « Note de l'attribution » : un
+            // avertissement laissé d'un côté doit se lire de l'autre.
+            notes: true,
             status: { select: { name: true } },
             readerHistory: {
                 orderBy: { assignedDate: 'desc' },
@@ -44,5 +47,6 @@ export async function getOrderLinkedAssignment(orderId: number) {
         reader: r ? { id: r.id, name: getUserDisplayName(r) } : null,
         sentToReaderDate: a.sentToReaderDate,
         returnedToECADate: a.returnedToECADate,
+        notes: a.notes,
     };
 }

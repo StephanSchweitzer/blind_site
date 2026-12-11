@@ -172,6 +172,8 @@ export const assignmentIncludeConfigs = {
                 // `order` ci-dessus, pas ici — le formulaire ne voyait donc jamais de
                 // revue, et refusait « Terminé » quand l'audio du livre manquait.
                 pages: true,
+                // Affichée en tête de l'attribution, « Note de la demande ».
+                notes: true,
                 aveugle: {
                     select: {
                         // id: the attribution form prints the auditeur's étiquette

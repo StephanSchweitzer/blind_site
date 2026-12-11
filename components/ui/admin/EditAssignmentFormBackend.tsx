@@ -29,6 +29,7 @@ export function EditAssignmentFormBackend({
                                               initialSelectedBook,
                                               initialSelectedOrder,
                                               initialReaderHistory,
+                                              linkedOrderNote,
                                               dirtyRef,
                                           }: {
     assignmentId: string;
@@ -38,6 +39,7 @@ export function EditAssignmentFormBackend({
     initialSelectedBook?: BookSummary | null;
     initialSelectedOrder?: OrderSummary | null;
     initialReaderHistory: AssignmentReaderHistory[];
+    linkedOrderNote?: { orderId: number; notes: string } | null;
     /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
     dirtyRef?: React.RefObject<boolean>;
 }) {
@@ -221,6 +223,7 @@ export function EditAssignmentFormBackend({
             initialSelectedBook={initialSelectedBook}
             initialSelectedOrder={initialSelectedOrder}
             initialReaderHistory={initialReaderHistory}
+            linkedOrderNote={linkedOrderNote}
             dirtyRef={dirtyRef}
         />
     );

@@ -165,7 +165,7 @@ Pour modifier une demande, cliquez sur la ligne correspondante.
 
 ![Demandes - capture 10](/admin/aide/images/demandes-10.jpg)
 
-Cela ouvrira le modal de la demande. Si des [post-its](/admin/aide/page-principale#post-its) sont liés à la demande, ils s'affichent en haut du modal, avec leur bouton « Fait ».
+Cela ouvrira le modal de la demande. Tout en haut, avant le premier champ, se trouve sa **note**, sur fond rose comme un post-it : c'est ce qu'il faut avoir lu avant de toucher à la demande. Cliquez sur « **Modifier** » pour la changer, ou sur « **Ajouter une note** » s'il n'y en a pas encore. Comme un post-it, elle s'enregistre seule, par son bouton « **Enregistrer la note** » ; « Annuler » la laisse telle qu'elle était. Si vous cliquez sur le bouton d'enregistrement du formulaire alors que la note est encore ouverte, elle est enregistrée d'abord. Juste en dessous, encadrée en pointillés, vient la « **Note de l'attribution** » liée, s'il y en a une, avec un lien pour ouvrir l'attribution : inutile de recopier un avertissement d'un dossier à l'autre. Enfin, si des [post-its](/admin/aide/page-principale#post-its) sont liés à la demande, ils s'affichent à la suite, avec leur bouton « Fait ». Sur un écran large, ces feuilles se rangent côte à côte, de gauche à droite ; sur un téléphone, l'une sous l'autre.
 
 En haut de la page, on peut voir les informations générales que nous avons ajoutées lors de la création de la demande.
 

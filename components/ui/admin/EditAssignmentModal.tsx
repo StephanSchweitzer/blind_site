@@ -7,7 +7,6 @@ import {
 } from "@/components/ui/dialog";
 import { EditAssignmentFormBackend } from '@/admin/EditAssignmentFormBackend';
 import { CopyableId } from '@/admin/CopyableId';
-import { LinkedPostIts } from '@/admin/PostItBoard';
 import {
     AssignmentFormData,
     AssignmentReaderHistory,
@@ -26,6 +25,8 @@ export interface LoadedAssignment {
     selectedOrder: OrderSummary | null;
     /** Newest first; the first entry is the current reader. */
     readerHistory: AssignmentReaderHistory[];
+    /** La note de la demande liée, montrée en tête de l'attribution (FilePostIts). */
+    linkedOrderNote: { orderId: number; notes: string } | null;
 }
 
 const formatDateForForm = (date: string | Date | null | undefined): string | null => {
@@ -77,6 +78,9 @@ export async function loadAssignmentForEdit(assignmentId: string, signal: AbortS
             catalogue: assignmentData.order.catalogue,
         } as OrderSummary : null,
         readerHistory,
+        linkedOrderNote: assignmentData.order?.notes
+            ? { orderId: assignmentData.order.id, notes: assignmentData.order.notes }
+            : null,
     };
 }
 
@@ -116,7 +120,6 @@ export function EditAssignmentModal({
                         {assignmentId && <CopyableId id={assignmentId} label="de l'attribution" />}
                     </DialogTitle>
                 </DialogHeader>
-                {assignment && <LinkedPostIts kind="assignment" id={Number(assignmentId)} />}
                 <div className="px-1">
                     <FormLoadingGate loading={!assignment} error={error} fields={7}>
                         {assignment && (
@@ -128,6 +131,7 @@ export function EditAssignmentModal({
                                 initialSelectedBook={assignment.selectedBook}
                                 initialSelectedOrder={assignment.selectedOrder}
                                 initialReaderHistory={assignment.readerHistory}
+                                linkedOrderNote={assignment.linkedOrderNote}
                                 dirtyRef={discard.dirtyRef}
                             />
                         )}

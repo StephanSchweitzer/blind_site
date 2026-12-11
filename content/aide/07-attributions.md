@@ -81,7 +81,7 @@ Cliquez enfin sur « **Créer l'attribution** » pour l'enregistrer.
 
 ## Modification des attributions
 
-Pour modifier une attribution, cliquez sur sa ligne dans le tableau. La fenêtre « Modifier l'attribution » s'ouvre, avec le numéro de l'attribution à côté de son titre. Si des [post-its](/admin/aide/page-principale#post-its) sont liés à l'attribution, ils s'affichent en haut, avec leur bouton « Fait ».
+Pour modifier une attribution, cliquez sur sa ligne dans le tableau. La fenêtre « Modifier l'attribution » s'ouvre, avec le numéro de l'attribution à côté de son titre. Tout en haut, avant le premier champ, se trouve sa **note**, sur fond rose comme un post-it : cliquez sur « **Modifier** » pour la changer, ou sur « **Ajouter une note** » s'il n'y en a pas encore. Comme un post-it, elle s'enregistre seule, par son bouton « **Enregistrer la note** » ; « Annuler » la laisse telle qu'elle était. Si vous cliquez sur le bouton d'enregistrement du formulaire alors que la note est encore ouverte, elle est enregistrée d'abord. Juste en dessous, encadrée en pointillés, vient la « **Note de la demande** » liée, s'il y en a une, avec un lien pour ouvrir la demande : inutile de recopier un avertissement d'un dossier à l'autre. Enfin, si des [post-its](/admin/aide/page-principale#post-its) sont liés à l'attribution, ils s'affichent à la suite, avec leur bouton « Fait ». Sur un écran large, ces feuilles se rangent côte à côte, de gauche à droite ; sur un téléphone, l'une sous l'autre.
 
 Les champs sont les mêmes qu'à la création, à une différence près : le lecteur en place s'affiche dans un cadre, avec son nom et son adresse, et ne se change plus par le champ de recherche mais par (1) le bouton « **Changer de lecteur** ».
 

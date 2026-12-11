@@ -21,6 +21,14 @@ const FIRST_FIELD =
     'input:not([type=hidden]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), select:not([disabled]), button[role=combobox]:not([disabled])';
 
 /**
+ * Ce qu'un formulaire veut faire lire avant son premier champ — la note en
+ * post-it d'une demande ou d'une attribution (FilePostIts). Le premier champ
+ * l'aurait sautée : la fenêtre défilait au-delà, et un lecteur d'écran
+ * commençait en dessous. L'élément porte `tabIndex={-1}`.
+ */
+export const FORM_START_ATTR = 'data-form-start';
+
+/**
  * Stands in for a form until its data is there. While loading: `aria-busy`, a
  * `role="status"` « Chargement… » for screen readers, and — after
  * LOADING_DELAY_MS — the visible skeleton. Focus goes to the loading block
@@ -58,7 +66,8 @@ export function FormLoadingGate({
         }
         const container = containerRef.current;
         if (container && !container.contains(document.activeElement)) {
-            container.querySelector<HTMLElement>(FIRST_FIELD)?.focus();
+            (container.querySelector<HTMLElement>(`[${FORM_START_ATTR}]`)
+                ?? container.querySelector<HTMLElement>(FIRST_FIELD))?.focus();
         }
     }, [loading, error]);
 

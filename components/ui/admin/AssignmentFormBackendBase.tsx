@@ -49,6 +49,7 @@ import { MailingLabelButton } from '@/components/ui/admin/MailingLabelButton';
 
 import { UserSearchCombobox } from '@/admin/UserSearchCombobox';
 import { EntitySearchCombobox } from '@/admin/EntitySearchCombobox';
+import { FilePostIts, type NoteFlush } from '@/admin/FilePostIts';
 import { BookAudioButton } from '@/admin/BookAudioButton';
 import { BookUsageLinks } from '@/admin/BookUsageLinks';
 import { InlineLoading } from '@/components/ui/inline-loading';
@@ -128,6 +129,12 @@ export interface AssignmentFormBackendBaseProps {
      * and no late answer overwrites a reader the admin is picking.
      */
     initialReaderHistory?: AssignmentReaderHistory[];
+    /**
+     * Edit mode: la note de la demande liée au chargement, montrée en tête
+     * (« Note de la demande »). Tant que la même demande reste choisie : une
+     * autre choisie dans le sélecteur, ce n'est plus sa note.
+     */
+    linkedOrderNote?: { orderId: number; notes: string } | null;
     /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
     dirtyRef?: React.RefObject<boolean>;
 }
@@ -201,6 +208,7 @@ export function AssignmentFormBackendBase({
                                               initialReaderHistory,
                                               presetClientId,
                                               presetClient,
+                                              linkedOrderNote,
                                               dirtyRef,
                                           }: AssignmentFormBackendBaseProps) {
     const [isLoading, setIsLoading] = useState(false);
@@ -304,9 +312,18 @@ export function AssignmentFormBackendBase({
     // modification, seulement tant qu'il diffère du lecteur en place — une
     // réattribution enregistrée le rend courant, et il n'y a plus rien à perdre.
     // La note de réattribution aussi, vidée une fois la réattribution faite.
+    // En modification, la note s'enregistre seule, depuis son post-it
+    // (FilePostIts) : elle sort des modifications du formulaire, son brouillon
+    // y entre — fermer la fenêtre le perdrait. À la création, c'est un champ.
+    const [noteDraftDirty, setNoteDraftDirty] = useState(false);
+    // La dernière note enregistrée, lue à l'envoi du formulaire : l'état React
+    // de cet envoi-là ne l'a pas encore vue si elle vient d'être enregistrée.
+    const savedNoteRef = useRef(initialData?.notes ?? '');
+    const noteFlushRef = useRef<NoteFlush>(null);
     const { markSaved } = useDirtyTracking(
         [
-            formData,
+            isEditMode ? { ...formData, notes: null } : formData,
+            noteDraftDirty,
             isEditMode ? selectedReaderId !== (currentReader?.id ?? null) : selectedReaderId,
             reassignNotes,
         ],
@@ -581,7 +598,13 @@ export function AssignmentFormBackendBase({
         setIsLoading(true);
 
         try {
-            const data: AssignmentFormData = { ...formData, ...overrides };
+            // Une note restée ouverte s'enregistre d'abord ; refusée, rien ne part.
+            if (noteFlushRef.current && !(await noteFlushRef.current.flush())) return;
+            const data: AssignmentFormData = {
+                ...formData,
+                ...(isEditMode ? { notes: savedNoteRef.current } : {}),
+                ...overrides,
+            };
             // Safety net: force every date field to "YYYY-MM-DD" before it leaves the
             // form, regardless of how it was hydrated. Keeps the wire format consistent
             // with the strict z.string().date() validators on the server. statusId is
@@ -644,13 +667,22 @@ export function AssignmentFormBackendBase({
     // brouillon, refus sur une facture émise, AssignmentEvent REOPENED). La raison,
     // facultative, rejoint les notes — AssignmentEvent n'a pas de champ texte, et
     // c'est là que le prochain permanent la lira.
-    const handleReopenConfirm = () => {
+    const handleReopenConfirm = async () => {
         setReopenOpen(false);
+        // La raison s'ajoute à la note enregistrée — une note ouverte l'est
+        // d'abord, le formulaire déjà verrouillé : sinon son bouton restait
+        // cliquable pendant ce premier envoi.
+        setIsLoading(true);
+        if (noteFlushRef.current && !(await noteFlushRef.current.flush())) {
+            setIsLoading(false);
+            return;
+        }
         const reason = reopenReason.trim();
         const reopenNote = `Rouverte le ${parisDateDisplay(new Date())}${reason ? ` : ${reason}` : ''}`;
+        const current = savedNoteRef.current;
         void submitForm(undefined, {
             returnedToECADate: null,
-            notes: formData.notes ? `${formData.notes}\n${reopenNote}` : reopenNote,
+            notes: current ? `${current}\n${reopenNote}` : reopenNote,
         });
     };
 
@@ -781,6 +813,31 @@ export function AssignmentFormBackendBase({
     return (
         <>
         <div>
+                {/* En modification, la note d'abord, en post-it, puis celle de la
+                    demande et les post-its liés — avant le premier champ (FilePostIts).
+                    À la création, la note reste un champ du formulaire, plus bas. */}
+                {isEditMode && (
+                    <div className="mb-6">
+                        <FilePostIts
+                            note={formData.notes}
+                            saveUrl={`/api/assignments/${assignmentId}/note`}
+                            onSaved={(notes) => {
+                                savedNoteRef.current = notes;
+                                setFormData((f) => ({ ...f, notes }));
+                            }}
+                            onDraftDirtyChange={setNoteDraftDirty}
+                            flushRef={noteFlushRef}
+                            linkedNote={linkedOrderNote && selectedOrder?.id === linkedOrderNote.orderId ? {
+                                title: 'Note de la demande',
+                                text: linkedOrderNote.notes,
+                                href: `/admin/orders?order=${linkedOrderNote.orderId}`,
+                                linkLabel: 'Voir la demande',
+                            } : null}
+                            postIts={{ kind: 'assignment', id: Number(assignmentId) }}
+                        />
+                    </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="space-y-6">
                     {/* Reader Selection/Display */}
                     <div className="space-y-2">
@@ -1276,15 +1333,18 @@ export function AssignmentFormBackendBase({
                         )}
                     </div>
 
-                    {/* Notes */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium text-foreground">Notes</label>
-                        <Textarea
-                            value={formData.notes}
-                            onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                            className="bg-card border-border text-foreground min-h-[100px]"
-                        />
-                    </div>
+                    {/* Notes — à la création seulement ; en modification, elle est en
+                        tête, en post-it (FilePostIts). */}
+                    {!isEditMode && (
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium text-foreground">Notes</label>
+                            <Textarea
+                                value={formData.notes}
+                                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                                className="bg-card border-border text-foreground min-h-[100px]"
+                            />
+                        </div>
+                    )}
 
                     {/* Submit Button */}
                     {/* No lecteur, no attribution — the submit stays disabled on

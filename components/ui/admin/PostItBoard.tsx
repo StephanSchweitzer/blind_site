@@ -452,6 +452,57 @@ function PostItForm({
     );
 }
 
+/**
+ * La feuille d'un post-it posé sur un dossier (FilePostIts) : le rose de la
+ * carte, un bout de scotch qui la tient en haut, un coin replié en bas — pour
+ * qu'on la reconnaisse du premier coup d'œil comme le papier qu'elle imite.
+ * Rien n'est penché : un texte incliné se lit moins bien, et ceux qui
+ * réclamaient des post-its sont aussi ceux qui lisent de plus près.
+ *
+ * Le décor est aria-hidden. Le coin est dessiné par clip-path, en ligne :
+ * aucune classe de forme n'existait, et une classe nouvelle sous `next dev`
+ * n'a pas de règle CSS avant le redémarrage du serveur.
+ */
+export function PostItPaper({
+    as: Tag = 'section',
+    className,
+    children,
+    ...rest
+}: {
+    as?: 'section' | 'article';
+    className?: string;
+    children: React.ReactNode;
+} & Omit<React.HTMLAttributes<HTMLElement>, 'className' | 'children'>) {
+    return (
+        <Tag
+            {...rest}
+            className={cn(
+                'relative rounded-lg border border-pink-600 bg-pink-50 px-4 py-3 text-foreground shadow-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-pink-500 dark:bg-pink-900/20',
+                className,
+            )}
+        >
+            {/* Le scotch, à cheval sur le bord du haut. */}
+            <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1/2 top-0 h-3 w-16 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-pink-100 shadow-sm dark:bg-pink-900/40"
+            />
+            {children}
+            {/* Le coin replié : le fond de la fenêtre là où la feuille manque, le
+                revers de la feuille juste à côté. */}
+            <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 bg-card"
+                style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
+            />
+            <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 text-pink-700 opacity-40 dark:text-pink-400"
+                style={{ background: 'currentColor', clipPath: 'polygon(0 0, 100% 0, 0 100%)' }}
+            />
+        </Tag>
+    );
+}
+
 const FILTER_PARAM: Record<PostItLinkKind, string> = {
     user: 'userId',
     order: 'orderId',
@@ -473,6 +524,9 @@ const FILTER_PARAM: Record<PostItLinkKind, string> = {
  *
  * `initialItems` quand le serveur les a déjà lus (le dossier) ; sinon ils sont
  * demandés à l'ouverture (les fenêtres d'édition).
+ *
+ * `layout="papers"` : une feuille par post-it (PostItPaper), sans cadre autour,
+ * pour se ranger dans la grille de FilePostIts à côté de la note du dossier.
  */
 export function LinkedPostIts({
     kind,
@@ -480,6 +534,7 @@ export function LinkedPostIts({
     initialItems,
     headingLevel: Heading = 'h3',
     className,
+    layout = 'section',
 }: {
     kind: PostItLinkKind;
     id: number;
@@ -487,6 +542,7 @@ export function LinkedPostIts({
     /** h3 dans une fenêtre, dont le titre est le h2 ; h2 sur le dossier. */
     headingLevel?: 'h2' | 'h3';
     className?: string;
+    layout?: 'section' | 'papers';
 }) {
     const [items, setItems] = useState<PostItItem[]>(initialItems ?? []);
     const [busyId, setBusyId] = useState<number | null>(null);
@@ -516,6 +572,22 @@ export function LinkedPostIts({
             setBusyId(null);
         }
     };
+
+    if (layout === 'papers') {
+        return (
+            <>
+                {items.map((item) => (
+                    <LinkedPostItPaper
+                        key={item.id}
+                        item={item}
+                        busy={busyId === item.id}
+                        headingLevel={Heading}
+                        onDone={() => void markDone(item)}
+                    />
+                ))}
+            </>
+        );
+    }
 
     return (
         <section
@@ -558,5 +630,55 @@ export function LinkedPostIts({
                 ))}
             </ul>
         </section>
+    );
+}
+
+/** Un post-it lié, en feuille dans la grille de FilePostIts. */
+function LinkedPostItPaper({
+    item,
+    busy,
+    headingLevel: Heading,
+    onDone,
+}: {
+    item: PostItItem;
+    busy: boolean;
+    headingLevel: 'h2' | 'h3';
+    onDone: () => void;
+}) {
+    const headingId = useId();
+    const name = excerpt(item.content);
+    return (
+        <PostItPaper as="article" aria-labelledby={headingId} className="flex flex-col gap-2">
+            <Heading id={headingId} className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <StickyNote className="h-4 w-4 text-pink-700 dark:text-pink-400" aria-hidden="true" />
+                Post-it
+                <span className="sr-only"> de {item.author?.name ?? 'auteur inconnu'} : {name}</span>
+            </Heading>
+            <p className="whitespace-pre-wrap break-words text-sm text-foreground">{item.content}</p>
+            <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pb-2">
+                <p className="text-sm text-muted-foreground">
+                    {item.author?.name ?? 'Auteur inconnu'} · {parisDate(new Date(item.createdAt), PERSON_DAY)}
+                    {item.remindOn && (
+                        item.due ? (
+                            <> · <span className="font-semibold text-blue-800 dark:text-blue-300">Rappel le {formatDay(item.remindOn)}</span></>
+                        ) : (
+                            <> · Rappel le {formatDay(item.remindOn)}</>
+                        )
+                    )}
+                </p>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onDone}
+                    disabled={busy}
+                    aria-label={`Marquer comme fait : ${name}`}
+                    className="gap-1.5 bg-card"
+                >
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    Fait
+                </Button>
+            </div>
+        </PostItPaper>
     );
 }
