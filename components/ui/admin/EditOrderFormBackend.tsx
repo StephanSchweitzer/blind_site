@@ -22,6 +22,7 @@ import { BillPrintNoticeDialog, type BillPrintNotice } from '@/admin/BillPrintNo
 import { ErrorToastBody } from '@/admin/AssignmentFormErrors';
 import { pagePricingToPayload } from '@/lib/orders/pagePricingForm';
 import OrderDeletedNotice from '@/admin/OrderDeletedNotice';
+import type { LastReopen } from '@/lib/lastReopen';
 
 // Edit Order Form using the base
 export function EditOrderFormBackend({
@@ -34,6 +35,7 @@ export function EditOrderFormBackend({
                                          initialBill,
                                          initialAssignment,
                                          deletedAt,
+                                         lastReopen,
                                          onRestored,
                                          dirtyRef,
                                      }: {
@@ -52,6 +54,8 @@ export function EditOrderFormBackend({
     initialAssignment: OrderAssignment | null;
     /** ISO string when this demande is soft-deleted; null/undefined otherwise. */
     deletedAt?: string | null;
+    /** Dernière réouverture, affichée sous le statut (lib/lastReopen.ts). */
+    lastReopen?: LastReopen | null;
     /** Fires once the demande is restored, so the caller can close/refresh. */
     onRestored?: () => void;
     /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
@@ -279,6 +283,7 @@ export function EditOrderFormBackend({
                 initialSelectedStaff={initialSelectedStaff}
                 initialBill={initialBill}
                 initialAssignment={initialAssignment}
+                lastReopen={lastReopen}
                 readOnly={!!deletedAt}
                 dirtyRef={dirtyRef}
             />

@@ -54,7 +54,9 @@ import { getUserDisplayName } from '@/lib/users/displayName';
 // Avant, c'était l'inverse : on choisissait « Terminé » et la date se remplissait.
 import { STATUS, deriveOrderStatus } from '@/lib/statusSync';
 import { costSuggestion } from '@/lib/pricing';
-import { parisDate, parisDateDisplay } from '@/lib/paris-day';
+import { parisDate } from '@/lib/paris-day';
+import type { LastReopen } from '@/lib/lastReopen';
+import { LastReopenLine } from '@/admin/LastReopenLine';
 import { PagePricingFields } from '@/admin/PagePricingFields';
 import { FilePostIts, type NoteFlush } from '@/admin/FilePostIts';
 import { type PagePricingForm, emptyPagePricing, pagePricingError } from '@/lib/orders/pagePricingForm';
@@ -110,6 +112,9 @@ export interface OrderFormData {
     notes: string;
     /** Case « Facturer cette demande à … » — envoyée seulement quand elle est proposée. */
     billToNewClient?: boolean;
+    /** Posée par « Rouvrir » seulement, jamais saisie dans le formulaire : la
+     *  raison va sur l'événement REOPENED, plus dans les notes. */
+    reopenReason?: string;
 }
 
 // Read-only context for the affectation linked to this order (if any).
@@ -145,6 +150,8 @@ interface OrderFormBackendBaseProps {
     // known yet (still loading, or creating) — the derived statut then falls back
     // to the saved one rather than flashing « Attente envoi vers lecteur ».
     initialAssignment?: OrderAssignment | null;
+    /** Dernière réouverture, affichée sous le statut (lib/lastReopen.ts). */
+    lastReopen?: LastReopen | null;
     /** Greys out and disables every field/button — set when the demande is soft-deleted. */
     readOnly?: boolean;
     /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
@@ -200,6 +207,7 @@ export function OrderFormBackendBase({
                                          initialSelectedStaff,
                                          initialBill,
                                          initialAssignment,
+                                         lastReopen,
                                          readOnly = false,
                                          dirtyRef,
                                      }: OrderFormBackendBaseProps) {
@@ -585,21 +593,16 @@ export function OrderFormBackendBase({
 
     const handleReopenConfirm = async () => {
         setReopenOpen(false);
-        // La raison s'ajoute à la note enregistrée — une note ouverte l'est
-        // d'abord, le formulaire déjà verrouillé : sinon son bouton restait
-        // cliquable pendant ce premier envoi.
+        // Une note ouverte s'enregistre d'abord, le formulaire déjà verrouillé :
+        // sinon son bouton restait cliquable pendant ce premier envoi. La raison,
+        // elle, ne touche plus à la note : elle part avec la date effacée et se
+        // lit sous le statut (OrderEvent.reason, lastReopen).
         setIsLoading(true);
         if (noteFlushRef.current && !(await noteFlushRef.current.flush())) {
             setIsLoading(false);
             return;
         }
-        const reason = reopenReason.trim();
-        const reopenNote = `Rouverte le ${parisDateDisplay(new Date())}${reason ? ` : ${reason}` : ''}`;
-        const current = savedNoteRef.current;
-        void submitForm({
-            closureDate: null,
-            notes: current ? `${current}\n${reopenNote}` : reopenNote,
-        }, true);
+        void submitForm({ closureDate: null, reopenReason: reopenReason.trim() }, true);
     };
 
     const handleDeleteClick = async () => {
@@ -1144,6 +1147,7 @@ export function OrderFormBackendBase({
                                     : '.'}
                             </p>
                         )}
+                        <LastReopenLine reopen={lastReopen} />
                         {/* Rouverture refusée sur une facture émise (statusRollbackLocked) :
                             le bandeau du haut le dit — « la date de clôture ne peut plus
                             être effacée » —, le bouton ci-dessous est seulement grisé. */}
@@ -1388,7 +1392,7 @@ export function OrderFormBackendBase({
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <Input
-                    placeholder="Raison de la réouverture (optionnel, ajoutée aux notes)"
+                    placeholder="Raison de la réouverture (optionnel)"
                     value={reopenReason}
                     onChange={(e) => setReopenReason(e.target.value)}
                     className="bg-field border-border text-foreground"

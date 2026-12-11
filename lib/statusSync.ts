@@ -351,6 +351,8 @@ export async function logOrderEvent(
         fromStatusId?: number | null;
         toStatusId?: number | null;
         performedById?: number | null;
+        /** REOPENED : la raison saisie dans « Rouvrir », vide ignorée. */
+        reason?: string | null;
     }
 ): Promise<void> {
     await tx.orderEvent.create({
@@ -360,6 +362,7 @@ export async function logOrderEvent(
             fromStatusId: params.fromStatusId ?? null,
             toStatusId: params.toStatusId ?? null,
             performedById: params.performedById ?? null,
+            reason: params.reason?.trim() || null,
         },
     });
 }
@@ -377,6 +380,8 @@ export async function logAssignmentEvent(
         fromStatusId?: number | null;
         toStatusId?: number | null;
         performedById?: number | null;
+        /** REOPENED : la raison saisie dans « Rouvrir », vide ignorée. */
+        reason?: string | null;
     }
 ): Promise<void> {
     await tx.assignmentEvent.create({
@@ -386,6 +391,7 @@ export async function logAssignmentEvent(
             fromStatusId: params.fromStatusId ?? null,
             toStatusId: params.toStatusId ?? null,
             performedById: params.performedById ?? null,
+            reason: params.reason?.trim() || null,
         },
     });
 }

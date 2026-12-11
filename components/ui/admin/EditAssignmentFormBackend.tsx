@@ -6,6 +6,7 @@ import { ToastAction } from "@/components/ui/toast";
 import { ReaderSummary, BookSummary, OrderSummary, AssignmentFormData, AssignmentReaderHistory } from '@/types';
 import { AssignmentFormBackendBase, type AssignmentSubmitOptions } from '@/admin/AssignmentFormBackendBase';
 import { getFieldErrorLines, ErrorToastBody, AudioConfirmationRequiredError } from '@/admin/AssignmentFormErrors';
+import type { LastReopen } from '@/lib/lastReopen';
 
 /** What finishing this attribution did to its demande — see PUT /api/assignments/[id]. */
 type BillDetached = {
@@ -30,6 +31,7 @@ export function EditAssignmentFormBackend({
                                               initialSelectedOrder,
                                               initialReaderHistory,
                                               linkedOrderNote,
+                                              lastReopen,
                                               dirtyRef,
                                           }: {
     assignmentId: string;
@@ -40,6 +42,7 @@ export function EditAssignmentFormBackend({
     initialSelectedOrder?: OrderSummary | null;
     initialReaderHistory: AssignmentReaderHistory[];
     linkedOrderNote?: { orderId: number; notes: string } | null;
+    lastReopen?: LastReopen | null;
     /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
     dirtyRef?: React.RefObject<boolean>;
 }) {
@@ -224,6 +227,7 @@ export function EditAssignmentFormBackend({
             initialSelectedOrder={initialSelectedOrder}
             initialReaderHistory={initialReaderHistory}
             linkedOrderNote={linkedOrderNote}
+            lastReopen={lastReopen}
             dirtyRef={dirtyRef}
         />
     );

@@ -728,6 +728,9 @@ model OrderEvent {
   fromStatusId  Int?
   toStatusId    Int?
   performedById Int?
+  /// REOPENED seulement : la raison saisie dans « Rouvrir ». Elle allait dans
+  /// les notes, où elle se mêlait à celles des permanents.
+  reason        String?
   createdAt     DateTime       @default(now())
   order         Orders         @relation(fields: [orderId], references: [id], onDelete: Cascade)
   fromStatus    Status?        @relation("OrderEventsFromStatus", fields: [fromStatusId], references: [id])
@@ -759,6 +762,9 @@ model AssignmentEvent {
   fromStatusId  Int?
   toStatusId    Int?
   performedById Int?
+  /// REOPENED seulement : la raison saisie dans « Rouvrir ». Elle allait dans
+  /// les notes, où elle se mêlait à celles des permanents.
+  reason        String?
   createdAt     DateTime            @default(now())
   assignment    Assignment          @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   fromStatus    Status?             @relation("AssignmentEventsFromStatus", fields: [fromStatusId], references: [id])

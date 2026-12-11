@@ -150,6 +150,9 @@ export const OrderUpdateInputSchema = z.object({
     // seulement quand l'auditeur change sur une demande « Terminé » hors facture
     // (voir billToNewClient dans PUT /api/orders/[id]).
     billToNewClient: z.boolean().optional(),
+    // Pas une colonne : la raison saisie dans « Rouvrir ». Elle va sur
+    // l'événement REOPENED (OrderEvent/AssignmentEvent.reason), plus dans les notes.
+    reopenReason: z.string().max(500).optional(),
 });
 
 export type OrderUpdateInput = z.infer<typeof OrderUpdateInputSchema>;

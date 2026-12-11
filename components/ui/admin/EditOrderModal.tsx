@@ -12,6 +12,7 @@ import { FormLoadingGate } from '@/components/ui/form-skeleton';
 import { pagePricingFromRow } from '@/lib/orders/pagePricingForm';
 import type { SerializedOrderTableRow } from '@/types/models/order.model';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
+import type { LastReopen } from '@/lib/lastReopen';
 
 /** Everything the edit form needs at mount, from one GET /api/orders/[id]. */
 export interface LoadedOrder {
@@ -23,6 +24,7 @@ export interface LoadedOrder {
     assignment: OrderAssignment | null;
     /** ISO string when this demande is soft-deleted; null otherwise. */
     deletedAt: string | null;
+    lastReopen: LastReopen | null;
 }
 
 type OrderResponse = SerializedOrderTableRow & {
@@ -31,6 +33,7 @@ type OrderResponse = SerializedOrderTableRow & {
     catalogue: Book | null;
     processedByStaff: User | null;
     assignment: OrderAssignment | null;
+    lastReopen?: LastReopen | null;
 };
 
 export async function loadOrderForEdit(orderId: string, signal: AbortSignal): Promise<LoadedOrder> {
@@ -66,6 +69,7 @@ export async function loadOrderForEdit(orderId: string, signal: AbortSignal): Pr
         bill: order.bill ?? null,
         assignment: order.assignment,
         deletedAt: order.deletedAt ?? null,
+        lastReopen: order.lastReopen ?? null,
     };
 }
 
@@ -111,6 +115,7 @@ export function EditOrderModal({
                                 initialBill={order.bill}
                                 initialAssignment={order.assignment}
                                 deletedAt={order.deletedAt}
+                                lastReopen={order.lastReopen}
                                 onRestored={() => onOpenChange(false)}
                                 dirtyRef={discard.dirtyRef}
                             />

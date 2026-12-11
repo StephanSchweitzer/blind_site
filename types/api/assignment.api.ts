@@ -100,6 +100,9 @@ export const AssignmentUpdateInputSchema = z.object({
     deliveryMethod: z.nativeEnum(DeliveryMethod).nullable().optional(),
     /** Réponse « oui » au dialogue : terminer une revue sans audio (guardAssignmentHasAudio). */
     confirmedWithoutAudio: z.boolean().optional(),
+    // Pas une colonne : la raison saisie dans « Rouvrir ». Elle va sur
+    // l'événement REOPENED (OrderEvent/AssignmentEvent.reason), plus dans les notes.
+    reopenReason: z.string().max(500).optional(),
 });
 
 export type AssignmentUpdateInput = z.infer<typeof AssignmentUpdateInputSchema>;
@@ -130,6 +133,9 @@ export interface AssignmentFormData {
     notes: string;
     processedByStaffId?: number | null;
     deliveryMethod?: DeliveryMethod | null;
+    /** Posée par « Rouvrir » seulement, jamais saisie dans le formulaire : la
+     *  raison va sur l'événement REOPENED, plus dans les notes. */
+    reopenReason?: string;
 }
 
 // ============================================================================

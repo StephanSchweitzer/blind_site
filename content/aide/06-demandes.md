@@ -191,7 +191,7 @@ Sous le livre, la ligne « Ce livre : 2 demandes · 1 attribution » n'apparaît
 
 ### Rouvrir une demande terminée
 
-Une demande « Terminé » se rouvre par le bouton « **Rouvrir la demande** », sous son statut, comme une [attribution](/admin/aide/attributions). Une fenêtre indique ce que deviendra la demande, et vous pouvez y donner la raison de la réouverture : elle est ajoutée aux notes avec la date du jour. La date de clôture est alors effacée, et le statut retombe sur celui que donne l'attribution (ou « À faire » pour une duplication). Les autres modifications du formulaire sont enregistrées en même temps.
+Une demande « Terminé » se rouvre par le bouton « **Rouvrir la demande** », sous son statut, comme une [attribution](/admin/aide/attributions). Une fenêtre indique ce que deviendra la demande, et vous pouvez y donner la raison de la réouverture. Elle ne va pas dans la note : elle s'affiche sous le statut, avec la date et le nom de qui a rouvert (« Rouverte le … par … : … »), jusqu'à la réouverture suivante. La date de clôture est alors effacée, et le statut retombe sur celui que donne l'attribution (ou « À faire » pour une duplication). Les autres modifications du formulaire sont enregistrées en même temps.
 
 Si la demande figure sur un brouillon de facture, elle en est retirée et y reviendra une fois close de nouveau. Si elle figure sur une facture déjà émise, elle ne peut pas être rouverte : sa date de clôture peut être corrigée, mais plus effacée, car la facture annonce la prestation comme rendue. Rouvrez la facture et retirez-en la demande d'abord.
 

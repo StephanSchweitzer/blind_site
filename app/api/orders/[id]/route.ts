@@ -43,6 +43,7 @@ import { resolvePagePricing } from '@/lib/orders/pagePricing';
 import { guardUserIsActive } from '@/lib/users/activityGuard';
 import { withAdmin } from '@/lib/auth/guards';
 import { getOrderLinkedAssignment } from '@/lib/orders/linkedAssignment';
+import { getLastOrderReopen } from '@/lib/lastReopen';
 import { DeletedBookError, guardLiveBooks, lockLiveBooks } from '@/lib/books/liveBookGuard';
 
 // Reprint notice returned to the client when an invoice-relevant field changes on a
@@ -196,7 +197,13 @@ export const GET = withAdmin(async (request, { params }) => {
         // au front d'afficher le bandeau « supprimée » (voir OrderDeletedNotice) :
         // deletedAt n'est retiré d'aucun select/include ci-dessus.
         if (withAssignment) {
-            return NextResponse.json({ ...order, assignment: await getOrderLinkedAssignment(orderId) });
+            // La fenêtre d'édition est seule à demander l'attribution : elle lit
+            // aussi la dernière réouverture, affichée sous le statut.
+            const [assignment, lastReopen] = await Promise.all([
+                getOrderLinkedAssignment(orderId),
+                getLastOrderReopen(orderId),
+            ]);
+            return NextResponse.json({ ...order, assignment, lastReopen });
         }
         return NextResponse.json(order);
     } catch (error) {
@@ -689,12 +696,16 @@ export const PUT = withAdmin(async (request, { me, params }) => {
             // order is created; this is every status transition after that, however
             // it was made (directly here, or pushed up from its attribution).
             if (statusIsChanging) {
+                const type = classifyStatusTransition(existingOrder.statusId, data.statusId!);
                 await logOrderEvent(tx, {
                     orderId,
-                    type: classifyStatusTransition(existingOrder.statusId, data.statusId!),
+                    type,
                     fromStatusId: existingOrder.statusId,
                     toStatusId: data.statusId,
                     performedById,
+                    // La raison de « Rouvrir la demande » — ni dans les notes, ni
+                    // sur une transition qui n'est pas une réouverture.
+                    reason: type === 'REOPENED' ? data.reopenReason : null,
                 });
             }
 

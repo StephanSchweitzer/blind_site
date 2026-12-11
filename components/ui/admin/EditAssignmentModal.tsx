@@ -16,6 +16,7 @@ import {
 } from '@/types';
 import { FormLoadingGate } from '@/components/ui/form-skeleton';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
+import type { LastReopen } from '@/lib/lastReopen';
 
 /** Everything the edit form needs at mount, from one GET /api/assignments/[id]. */
 export interface LoadedAssignment {
@@ -27,6 +28,8 @@ export interface LoadedAssignment {
     readerHistory: AssignmentReaderHistory[];
     /** La note de la demande liée, montrée en tête de l'attribution (FilePostIts). */
     linkedOrderNote: { orderId: number; notes: string } | null;
+    /** Dernière réouverture, affichée sous le statut (lib/lastReopen.ts). */
+    lastReopen: LastReopen | null;
 }
 
 const formatDateForForm = (date: string | Date | null | undefined): string | null => {
@@ -81,6 +84,7 @@ export async function loadAssignmentForEdit(assignmentId: string, signal: AbortS
         linkedOrderNote: assignmentData.order?.notes
             ? { orderId: assignmentData.order.id, notes: assignmentData.order.notes }
             : null,
+        lastReopen: assignmentData.lastReopen ?? null,
     };
 }
 
@@ -132,6 +136,7 @@ export function EditAssignmentModal({
                                 initialSelectedOrder={assignment.selectedOrder}
                                 initialReaderHistory={assignment.readerHistory}
                                 linkedOrderNote={assignment.linkedOrderNote}
+                                lastReopen={assignment.lastReopen}
                                 dirtyRef={discard.dirtyRef}
                             />
                         )}

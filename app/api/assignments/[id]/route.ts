@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getLastAssignmentReopen } from '@/lib/lastReopen';
 import { revalidateChangedBooks, snapshotPublicBooks } from '@/lib/revalidate-public';
 import { prisma } from '@/lib/prisma';
 import {
@@ -63,7 +64,8 @@ export const GET = withAdmin(async (_request, { params }) => {
             );
         }
 
-        return NextResponse.json(assignment);
+        // Sous le statut de la fiche : la dernière réouverture et sa raison.
+        return NextResponse.json({ ...assignment, lastReopen: await getLastAssignmentReopen(assignmentId) });
     } catch (error) {
         console.error('Error fetching assignment:', error);
         return NextResponse.json(
@@ -544,12 +546,15 @@ export const PUT = withAdmin(async (request, { me, params }) => {
             // where the assignment is created; this is every status transition
             // after that, made directly here.
             if (newStatusId !== undefined && newStatusId !== existingAssignment.statusId) {
+                const type = classifyStatusTransition(existingAssignment.statusId, newStatusId);
                 await logAssignmentEvent(tx, {
                     assignmentId,
-                    type: classifyStatusTransition(existingAssignment.statusId, newStatusId),
+                    type,
                     fromStatusId: existingAssignment.statusId,
                     toStatusId: newStatusId,
                     performedById,
+                    // La raison de « Rouvrir l'attribution » — voir OrderEvent.reason.
+                    reason: type === 'REOPENED' ? validation.data.reopenReason : null,
                 });
             }
 

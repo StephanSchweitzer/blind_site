@@ -57,7 +57,8 @@ import { getUserDisplayName, getUserNameOnly } from '@/lib/users/displayName';
 import { AudioLinkStatus, audioLinkStatusIsMissing } from '@/lib/audio-enums';
 import type { LinkedAssignment } from '@/types/models/order.model';
 import { AudioConfirmationRequiredError } from '@/admin/AssignmentFormErrors';
-import { parisDateDisplay } from '@/lib/paris-day';
+import type { LastReopen } from '@/lib/lastReopen';
+import { LastReopenLine } from '@/admin/LastReopenLine';
 import { type BillingStatus, getBillingStatusLabel } from '@/lib/billing-enums';
 
 // N3 — required fields, visual top→bottom (book derives from the order picker).
@@ -135,6 +136,8 @@ export interface AssignmentFormBackendBaseProps {
      * autre choisie dans le sélecteur, ce n'est plus sa note.
      */
     linkedOrderNote?: { orderId: number; notes: string } | null;
+    /** Dernière réouverture, affichée sous le statut (lib/lastReopen.ts). */
+    lastReopen?: LastReopen | null;
     /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
     dirtyRef?: React.RefObject<boolean>;
 }
@@ -209,6 +212,7 @@ export function AssignmentFormBackendBase({
                                               presetClientId,
                                               presetClient,
                                               linkedOrderNote,
+                                              lastReopen,
                                               dirtyRef,
                                           }: AssignmentFormBackendBaseProps) {
     const [isLoading, setIsLoading] = useState(false);
@@ -665,25 +669,19 @@ export function AssignmentFormBackendBase({
     // Rouvrir = vider la date de retour aux ECA : le statut dérivé redevient
     // « En cours », et le serveur fait le reste (demande rouverte, retrait d'un
     // brouillon, refus sur une facture émise, AssignmentEvent REOPENED). La raison,
-    // facultative, rejoint les notes — AssignmentEvent n'a pas de champ texte, et
-    // c'est là que le prochain permanent la lira.
+    // facultative, va sur cet événement (AssignmentEvent.reason) et se lit sous le
+    // statut : dans les notes, elle se mêlait à celles des permanents et faisait
+    // passer une attribution pour annotée.
     const handleReopenConfirm = async () => {
         setReopenOpen(false);
-        // La raison s'ajoute à la note enregistrée — une note ouverte l'est
-        // d'abord, le formulaire déjà verrouillé : sinon son bouton restait
-        // cliquable pendant ce premier envoi.
+        // Une note ouverte s'enregistre d'abord, le formulaire déjà verrouillé :
+        // sinon son bouton restait cliquable pendant ce premier envoi.
         setIsLoading(true);
         if (noteFlushRef.current && !(await noteFlushRef.current.flush())) {
             setIsLoading(false);
             return;
         }
-        const reason = reopenReason.trim();
-        const reopenNote = `Rouverte le ${parisDateDisplay(new Date())}${reason ? ` : ${reason}` : ''}`;
-        const current = savedNoteRef.current;
-        void submitForm(undefined, {
-            returnedToECADate: null,
-            notes: current ? `${current}\n${reopenNote}` : reopenNote,
-        });
+        void submitForm(undefined, { returnedToECADate: null, reopenReason: reopenReason.trim() });
     };
 
     const handleDeleteClick = async () => {
@@ -1254,6 +1252,7 @@ export function AssignmentFormBackendBase({
                         <p className="text-sm text-muted-foreground">
                             Déterminé automatiquement par les dates ci-dessus.
                         </p>
+                        <LastReopenLine reopen={lastReopen} />
                         {/* Only the audio reason gets spelled out — it depends on a bucket
                             state nobody can see from this form, unlike the dates above
                             (those sit right here and explain themselves). The computed
@@ -1432,7 +1431,7 @@ export function AssignmentFormBackendBase({
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <Input
-                    placeholder="Raison de la réouverture (optionnel, ajoutée aux notes)"
+                    placeholder="Raison de la réouverture (optionnel)"
                     value={reopenReason}
                     onChange={(e) => setReopenReason(e.target.value)}
                     className="bg-field border-border text-foreground"
