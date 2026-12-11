@@ -1,6 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
+import { cancelNavigation } from '@/components/NavigationFeedback';
 import { Button } from "@/components/ui/button";
 import { AdminSearchField } from "@/components/ui/admin/AdminSearchField";
 import {
@@ -213,7 +214,11 @@ export function ArticlesTable({ initial, initialQuery }: ArticlesTableProps) {
 
     // La barre de pages donne une adresse (lien réel, pour l'ouvrir ailleurs) ;
     // ici on n'en lit que la page et la taille, la liste se recharge seule.
+    // Aucune page ne se charge : la barre de chargement, partie au clic sur le
+    // lien, s'arrête ici — elle attendrait sinon un changement d'URL que Next ne
+    // lui signale pas (voir cancelNavigation).
     const navigate = useCallback((href: string) => {
+        cancelNavigation();
         const params = new URL(href, window.location.origin).searchParams;
         setPageSize(parsePageSizeParam(params.get('perPage')));
         setCurrentPage(parsePageParam(params.get('page')));

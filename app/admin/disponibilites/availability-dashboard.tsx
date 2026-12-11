@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { cancelNavigation } from '@/components/NavigationFeedback';
 import {
     ArrowDownNarrowWide,
     ArrowDownWideNarrow,
@@ -205,7 +206,15 @@ function compareIdle(a: ReaderRow, b: ReaderRow): number {
  * il bouge, on revient page 1 — ajusté pendant le rendu, sans effet (cf.
  * react-hooks/set-state-in-effect). La page et la taille se lisent dans l'URL
  * au chargement, pour qu'un lien de la barre de pages ouvert dans un autre
- * onglet tombe au même endroit ; un clic simple, lui, ne fait que changer l'état.
+ * onglet tombe au même endroit ; un clic simple change l'état, puis la page
+ * affichée est réécrite dans l'URL (`history.replaceState`, sans requête), pour
+ * qu'un rechargement ne ramène pas à la page 1.
+ *
+ * Aucune page ne se charge au clic : `navigate` arrête donc la barre de
+ * chargement (components/NavigationFeedback.tsx), partie au clic sur le lien.
+ * Elle attend un changement d'URL que Next ne lui signale pas — il ignore un
+ * `replaceState` qui garde son propre état d'historique — et restait affichée
+ * jusqu'à son garde-fou de dix secondes, relancé à chaque clic.
  */
 function usePagedRows<T>(rows: T[], resetKey: string, sizes: readonly number[]) {
     const searchParams = useSearchParams();
@@ -222,7 +231,22 @@ function usePagedRows<T>(rows: T[], resetKey: string, sizes: readonly number[]) 
     const info = pageInfo(Math.min(page, totalPages), pageSize, rows.length);
     const offset = pageSkip(info.page, pageSize);
 
+    // La page réellement affichée — ramenée à 1 par un filtre, bornée au
+    // nombre de pages —, les autres paramètres (?person=…) gardés tels quels.
+    const defaultSize = sizes[0];
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        if (info.page > 1) params.set('page', String(info.page));
+        else params.delete('page');
+        if (pageSize !== defaultSize) params.set('perPage', String(pageSize));
+        else params.delete('perPage');
+        const qs = params.toString();
+        if (`?${qs}` === window.location.search || (!qs && !window.location.search)) return;
+        window.history.replaceState(window.history.state, '', qs ? `?${qs}` : window.location.pathname);
+    }, [info.page, pageSize, defaultSize]);
+
     const navigate = (href: string) => {
+        cancelNavigation();
         const params = new URL(href, window.location.origin).searchParams;
         setPageSize(parsePageSizeParam(params.get('perPage'), sizes));
         setPage(parsePageParam(params.get('page')));

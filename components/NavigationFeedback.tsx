@@ -70,6 +70,11 @@ export function announceNavigation(href: string): void {
  * enregistrées l'a retenue, et le permanent a choisi « Rester sur la page ».
  * Sans cela, la barre et le curseur d'attente restaient jusqu'au garde-fou de
  * dix secondes, comme si quelque chose chargeait encore.
+ *
+ * Même chose pour les listes paginées en mémoire (catalogue, dernières infos,
+ * lecteurs de /admin/disponibilites) : leur lien de page change l'état, pas la
+ * page, et l'URL qu'elles réécrivent par `history.replaceState` (en gardant
+ * l'état d'historique de Next) ne passe pas par `useSearchParams`.
  */
 export function cancelNavigation(): void {
     active?.finish();
