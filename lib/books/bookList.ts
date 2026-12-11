@@ -970,12 +970,15 @@ export async function listPublicBooks(query: BookListQuery): Promise<BookListPag
         since: null,
         includeHidden: false,
     });
+    // searchSuggestions mis de côté : étalé avec `...rest`, il gardait le type
+    // des lignes entières, qui ne sont plus un PublicBook (cdCount).
+    const { searchSuggestions, ...rest } = result;
     return {
-        ...result,
+        ...rest,
         books: result.books.map(toPublicBook),
-        ...(result.searchSuggestions
+        ...(searchSuggestions
             ? {
-                searchSuggestions: result.searchSuggestions.map((s) => ({
+                searchSuggestions: searchSuggestions.map((s) => ({
                     ...s,
                     rows: s.rows.map(toPublicBook),
                 })),

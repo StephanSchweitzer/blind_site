@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { ChevronDown, ChevronUp, Volume2, Filter, Clock, Calendar, User, X } from 'lucide-react';
 import { formatPublicationDate } from '@/lib/calendar-date';
+import { CdCountNote } from '@/components/CdCountNote';
 
 interface BookModalProps {
     book: PublicBook | null;
@@ -283,6 +284,7 @@ export const BookModal: React.FC<BookModalProps> = ({
                                         <p className="text-gray-900 dark:text-gray-100 font-medium">
                                             {formatMinutes(book.readingDurationMinutes)}
                                         </p>
+                                        <CdCountNote book={book} className="mt-1.5" />
                                     </div>
                                 </div>
                             )}

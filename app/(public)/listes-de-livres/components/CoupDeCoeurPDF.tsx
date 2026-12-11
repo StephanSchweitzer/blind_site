@@ -1,7 +1,7 @@
 // CoupDeCoeurPDF.tsx
 import { Document, Page, View, Text, Image, StyleSheet, Font } from '@react-pdf/renderer';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
-import type { PublicBook } from '@/lib/books/publicBook';
+import { multiCdCount, type PublicBook } from '@/lib/books/publicBook';
 import { groupListByGenre, sectionTitle } from '@/lib/books/listGenres';
 import { DEFAULT_LIST_LAYOUT, layoutLeading, type ListLayout } from '@/lib/books/listLayout';
 
@@ -231,7 +231,7 @@ const frenchQuotes = (text: string) => {
     return depth === 0 ? out : text;
 };
 
-/** « Éditions Hermann, 2011, 381 p., durée d'écoute : 11 h 53 » — vide si rien n'est connu. */
+/** « Éditions Hermann, 2011, 381 p., durée d'écoute : 11 h 53, 2 CD » — vide si rien n'est connu. */
 const formatBookMeta = (book: PublicBook) => {
     const parts: string[] = [];
     // Trimmé : « Gallimard , 2026 » quand l'éditeur a été saisi avec une espace finale.
@@ -248,6 +248,10 @@ const formatBookMeta = (book: PublicBook) => {
         const min = String(book.readingDurationMinutes % 60).padStart(2, '0');
         parts.push(`durée d'écoute${NBSP}: ${h}${NBSP}h${NBSP}${min}`);
     }
+    // Juste après la durée : un enregistrement de plusieurs CD coûte plus cher
+    // (3 € par CD, lib/pricing.ts), le lecteur le sait avant de demander.
+    const cds = multiCdCount(book);
+    if (cds) parts.push(`${cds}${NBSP}CD`);
     return parts.join(', ');
 };
 

@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { toPublicBook } from '@/lib/books/publicBook';
+import { multiCdCount, toPublicBook, type PublicBook } from '@/lib/books/publicBook';
 import { visibleListEntries } from '@/lib/books/listEntries';
 import { toListLayout } from '@/lib/books/listLayout';
 import type { ListVersionSnapshot } from '@/lib/books/listVersions';
@@ -38,7 +38,7 @@ export async function buildListSnapshot(listId: number): Promise<ListVersionSnap
                 // instantanés identiques se comparent égaux (sameSnapshot).
                 .sort((a, b) => a.bookId - b.bookId)
                 .map((entry) => ({
-                    book: toPublicBook(entry.book),
+                    book: snapshotBook(toPublicBook(entry.book)),
                     note: entry.note,
                     position: entry.position,
                     featured: entry.featured,
@@ -47,6 +47,20 @@ export async function buildListSnapshot(listId: number): Promise<ListVersionSnap
         layout: toListLayout(layoutRow),
     };
     return JSON.parse(JSON.stringify(snapshot)) as ListVersionSnapshot;
+}
+
+/**
+ * La fiche telle qu'une version la garde : `cdCount` seulement quand il
+ * s'imprime (« 2 CD », CoupDeCoeurPDF). sameSnapshot compare le JSON, pas le
+ * PDF : un `cdCount: 1` ou `null`, qui n'imprime rien, ferait passer pour
+ * modifiée chaque liste finalisée avant que le champ existe — « Imprimer »
+ * proposerait une nouvelle version partout. Une liste qui contient un
+ * enregistrement de plusieurs CD, elle, s'imprime vraiment autrement depuis :
+ * elle est bien signalée.
+ */
+function snapshotBook(book: PublicBook): PublicBook {
+    const { cdCount, ...rest } = book;
+    return multiCdCount(book) ? { ...rest, cdCount } : rest;
 }
 
 /** JSON aux clés triées : jsonb ne rend pas les clés dans l'ordre où on les a écrites. */

@@ -69,7 +69,7 @@ export const getCoupsDeCoeurPage = unstable_cache(
 
         return { items, total };
     },
-    ['coups-de-coeur-page-v7'],
+    ['coups-de-coeur-page-v8'],
     { tags: [CACHE_TAGS.coupsDeCoeur], revalidate: 86400 },
 );
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PublicBook } from '@/lib/books/publicBook';
+import { CdCountNote } from '@/components/CdCountNote';
 import { genreFamily, GENRE_FAMILY_SPINE } from '@/lib/books/genreFamily';
 
 interface BookListProps {
@@ -100,11 +101,12 @@ export const BookList: React.FC<BookListProps> = ({ books, onBookClick }) => {
                             </div>
                         )}
 
-                        <p className="text-sm text-muted-foreground mb-3 flex items-center gap-1.5">
+                        <p className="text-sm text-muted-foreground mb-3 flex flex-wrap items-center gap-1.5">
                             <svg aria-hidden="true" focusable="false" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                             {formatDuration(book.readingDurationMinutes)}
+                            <CdCountNote book={book} />
                         </p>
 
                         <div className="flex items-center justify-between">

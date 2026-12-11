@@ -57,6 +57,6 @@ export const getCatalogueData = unstable_cache(
             totalPages: Math.ceil(totalBooks / CATALOGUE_PAGE_SIZE),
         };
     },
-    ['catalogue-initial-v3'],
+    ['catalogue-initial-v4'],
     { tags: [CACHE_TAGS.catalogue], revalidate: 86400 },
 );
