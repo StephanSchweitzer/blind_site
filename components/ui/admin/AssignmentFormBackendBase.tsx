@@ -59,6 +59,7 @@ import type { LinkedAssignment } from '@/types/models/order.model';
 import { AudioConfirmationRequiredError } from '@/admin/AssignmentFormErrors';
 import type { LastReopen } from '@/lib/lastReopen';
 import { LastReopenLine } from '@/admin/LastReopenLine';
+import { ReaderAvailabilityLines } from '@/admin/ReaderAvailabilityLines';
 import { type BillingStatus, getBillingStatusLabel } from '@/lib/billing-enums';
 
 // N3 — required fields, visual top→bottom (book derives from the order picker).
@@ -858,6 +859,7 @@ export function AssignmentFormBackendBase({
                                                 {currentReader.email && (
                                                     <div className="text-sm text-muted-foreground break-words">{currentReader.email}</div>
                                                 )}
+                                                <ReaderAvailabilityLines reader={currentReader} />
                                             </div>
                                         </div>
                                         {/* Un vrai bouton plutôt qu'une carte cliquable que

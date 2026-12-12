@@ -56,6 +56,8 @@ Le bouton « Effacer les filtres » les retire tous d'un coup.
 
 ### Trier et parcourir la liste
 
+Une demande qui porte une note la montre dans la liste : sous le titre du livre, une ligne rose précédée d'un petit post-it en donne les premiers mots. La note entière est en tête de la demande, à un clic.
+
 La liste s'ouvre sur les demandes les plus récentes. Cliquez sur le titre d'une colonne — N°, Auditeur, Livre, Date demande, Statut — pour trier selon cette colonne ; un second clic inverse l'ordre. Le tri par statut suit le circuit d'une demande, de « À faire » à « Terminée ».
 
 Au-dessus du tableau, la ligne « 26–50 sur 20 184 demandes » dit quelles demandes sont affichées et combien il y en a en tout. Les flèches à côté passent d'une page à l'autre, et « Lignes par page » affiche 25, 50 ou 100 demandes à la fois. Sous le tableau, les numéros de page mènent directement à une page, et le champ « Aller à la page » à n'importe laquelle — la page 400, par exemple, sans cliquer 399 fois.

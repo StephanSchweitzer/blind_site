@@ -65,6 +65,7 @@ import {
 import { orderStatusStyle } from '@/lib/orders/statusDisplay';
 import { ForcedBillBadge } from '@/components/ui/admin/BillOrderPicker';
 import { cn } from '@/lib/utils';
+import { RowNote } from '@/admin/RowNote';
 
 type OrdersTableProps = {
     initialOrders: SerializedOrderTableRow[];
@@ -625,6 +626,7 @@ export default function OrdersTable({
                                                             <div className="text-sm text-muted-foreground">
                                                                 {order.catalogue.author}
                                                             </div>
+                                                            <RowNote note={order.notes} />
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="whitespace-nowrap tabular-nums text-foreground">

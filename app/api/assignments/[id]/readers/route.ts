@@ -43,6 +43,14 @@ export const GET = withAdmin(async (_request, { params }) => {
                         email: true,
                         firstName: true,
                         lastName: true,
+                        // Comme assignmentIncludeConfigs.all : la fiche recharge
+                        // l'historique après une réattribution, et la carte du
+                        // nouveau lecteur garde ainsi son indisponibilité et ses
+                        // notes de disponibilité (ReaderAvailabilityLines).
+                        activityStatus: true,
+                        unavailableFrom: true,
+                        unavailableUntil: true,
+                        availabilityNotes: true,
                     },
                 },
             },

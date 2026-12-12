@@ -19,6 +19,12 @@ export type ReaderSummary = Pick<User, 'id' | 'email' | 'firstName' | 'lastName'
     // Carried from the search payload so the assignment form can pre-fill the
     // delivery method default from the reader's profile preference.
     preferredDeliveryMethod?: DeliveryMethod | null;
+    // Chargés avec l'attribution seulement (assignmentIncludeConfigs.all), pour la
+    // carte du lecteur : indisponibilité et notes de disponibilité.
+    activityStatus?: string;
+    unavailableFrom?: Date | string | null;
+    unavailableUntil?: Date | string | null;
+    availabilityNotes?: string | null;
 };
 export type UserSummary = Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>;
 export type UserMinimal = Pick<User, 'id' | 'firstName' | 'lastName'>;

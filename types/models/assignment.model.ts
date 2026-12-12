@@ -223,6 +223,11 @@ export const assignmentIncludeConfigs = {
                         firstName: true,
                         lastName: true,
                         email: true,
+                        // La carte du lecteur sur la fiche (ReaderAvailabilityLines).
+                        activityStatus: true,
+                        unavailableFrom: true,
+                        unavailableUntil: true,
+                        availabilityNotes: true,
                     },
                 },
             },

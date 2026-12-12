@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/select';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Search, Plus, FilterX } from 'lucide-react';
+import { RowNote } from '@/admin/RowNote';
 import { AddAssignmentModal } from '@/admin/AddAssignmentModal';
 import { EditAssignmentModal, loadAssignmentForEdit } from '@/admin/EditAssignmentModal';
 import { useRecordLoader } from '@/hooks/useRecordLoader';
@@ -504,6 +505,7 @@ export default function AssignmentsTable({
                                                         <div className="text-sm text-muted-foreground">
                                                             {assignment.catalogue.author}
                                                         </div>
+                                                        <RowNote note={assignment.notes} />
                                                     </div>
                                                 </TableCell>
                                                 <TableCell className="text-foreground whitespace-nowrap">
