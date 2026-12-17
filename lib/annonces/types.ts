@@ -78,6 +78,27 @@ export interface AnnouncementComment {
     mentionsMe: boolean;
 }
 
+/**
+ * Les nouveaux commentaires (depuis votre « Vu ») qui vous citent. Un ancien qui
+ * vous cite garde sa mention dans la liste, mais ne se compte plus : c'est
+ * « Vu » qui éteint le signal, comme pour « nouveau » — déplier les
+ * commentaires ou masquer la section n'éteint rien.
+ */
+export const newMentionsOf = (item: AnnouncementItem): number =>
+    item.comments.filter((comment) => comment.isNew && comment.mentionsMe).length;
+
+/**
+ * « , qui vous mentionne » quand tout ce qui est compté vous cite, « , dont 2
+ * qui vous mentionnent » quand une partie seulement : la suite d'un compte, sur
+ * le bouton des commentaires (des commentaires) comme sur le titre replié du
+ * tableau de bord (des annonces). Vide quand rien ne vous cite.
+ */
+export function mentionPhrase(mentions: number, counted: number): string {
+    if (mentions === 0) return '';
+    const verb = mentions > 1 ? 'qui vous mentionnent' : 'qui vous mentionne';
+    return mentions === counted ? `, ${verb}` : `, dont ${mentions} ${verb}`;
+}
+
 /** Un commentaire répond à une annonce ; il n'a pas à être plus long qu'elle. */
 export const ANNOUNCEMENT_COMMENT_MAX_LENGTH = 1000;
 

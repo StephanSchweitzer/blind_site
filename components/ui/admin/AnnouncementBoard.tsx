@@ -25,6 +25,8 @@ import {
     ANNOUNCEMENT_MAX_LENGTH,
     ANNOUNCEMENT_MAX_LINKS,
     ANNOUNCEMENT_REACTIONS,
+    mentionPhrase,
+    newMentionsOf,
     type AnnouncementComment,
     type AnnouncementInput,
     type AnnouncementItem,
@@ -88,7 +90,7 @@ export function AnnouncementBoard({
     page = 1,
     limit = 24,
     headingLevel = 'h3',
-    onTotalChange,
+    onItemsChange,
 }: {
     initialItems: AnnouncementItem[];
     initialTotal: number;
@@ -98,8 +100,8 @@ export function AnnouncementBoard({
     limit?: number;
     /** Le niveau des titres (cachés) des cartes, sous celui de la section. */
     headingLevel?: 'h2' | 'h3';
-    /** Le nombre après chaque rechargement — le titre replié du tableau de bord l'affiche. */
-    onTotalChange?: (total: number) => void;
+    /** Les annonces et leur nombre après chaque rechargement — le titre replié du tableau de bord en tire son compte et ses mentions. */
+    onItemsChange?: (items: AnnouncementItem[], total: number) => void;
 }) {
     const [items, setItems] = useState(initialItems);
     const [total, setTotal] = useState(initialTotal);
@@ -124,8 +126,8 @@ export function AnnouncementBoard({
         const data = await res.json();
         setItems(data.items);
         setTotal(data.total);
-        onTotalChange?.(data.total);
-    }, [mode, page, limit, onTotalChange]);
+        onItemsChange?.(data.items, data.total);
+    }, [mode, page, limit, onItemsChange]);
 
     const run = useCallback(async (id: number, what: string, action: () => Promise<unknown>) => {
         setBusyId(id);
@@ -385,20 +387,6 @@ function AnnouncementCard({
 }
 
 /**
- * Parmi les nouveaux commentaires, ceux qui vous citent (« @Marie », Marie
- * étant vous) : « · 1 nouveau, qui vous mentionne », « · 3 nouveaux, dont 1
- * qui vous mentionne ». Seuls les nouveaux comptent — le bouton dit ce qui a
- * changé depuis votre « Vu » ; un ancien commentaire qui vous cite garde sa
- * mention dans la liste.
- */
-function mentionsSuffix(item: AnnouncementItem): string {
-    const mentions = item.comments.filter((comment) => comment.isNew && comment.mentionsMe).length;
-    if (mentions === 0) return '';
-    const verb = mentions > 1 ? 'qui vous mentionnent' : 'qui vous mentionne';
-    return mentions === item.newComments ? `, ${verb}` : `, dont ${mentions} ${verb}`;
-}
-
-/**
  * Les commentaires d'une annonce : une liste plate sous la carte, repliée sauf
  * quand un collègue a écrit depuis votre « Vu » — c'est pour eux que l'annonce
  * est revenue dans « En cours ». On répond à quelqu'un en écrivant « @Marie » :
@@ -488,7 +476,7 @@ function CommentThread({
     };
 
     const toggleLabel = count === 0 ? 'Commenter' : `Commentaires (${count})`;
-    const newLabel = item.newComments > 0 ? `· ${item.newComments} nouveau${item.newComments > 1 ? 'x' : ''}${mentionsSuffix(item)}` : null;
+    const newLabel = item.newComments > 0 ? `· ${item.newComments} nouveau${item.newComments > 1 ? 'x' : ''}${mentionPhrase(newMentionsOf(item), item.newComments)}` : null;
 
     return (
         <div className="space-y-3 border-t border-border pt-3">

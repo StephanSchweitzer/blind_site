@@ -1,11 +1,21 @@
 'use client';
 
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useCallback, useId, useState, useSyncExternalStore } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AnnouncementBoard } from '@/admin/AnnouncementBoard';
 import { AideLink } from '@/components/ui/admin/AideLink';
+import { sectionAccent } from '@/components/admin/section-icons';
 import { cn } from '@/lib/utils';
-import type { AnnouncementItem } from '@/lib/annonces/types';
+import { mentionPhrase, newMentionsOf, type AnnouncementItem } from '@/lib/annonces/types';
+
+const ACCENT = sectionAccent('Annonces');
+
+/**
+ * Les annonces dont un nouveau commentaire vous cite — des annonces, pas des
+ * commentaires, pour que « Annonces · 3, dont 1 qui vous mentionne » compte la
+ * même chose des deux côtés de la virgule. « Vu » sur l'annonce l'éteint.
+ */
+const mentionedIn = (items: AnnouncementItem[]): number => items.filter((item) => newMentionsOf(item) > 0).length;
 
 // La clé d'avant le renommage : qui avait masqué les post-its retrouve les annonces masquées.
 const SHOWN_KEY = 'eca.dashboard.postIts.shown';
@@ -58,8 +68,11 @@ function writeShown(shown: boolean) {
  * Affichée par défaut — elle l'était avant le bouton, et une annonce est faite
  * pour être vue. Masquée, le titre garde le nombre d'annonces que vous n'avez
  * pas encore vues (« Annonces · 3 ») : un titre seul se lirait pareil chaque
- * jour et ne donnerait aucune raison de rouvrir. Masquer la section ne marque
- * rien comme vu : seul le bouton « Vu » le fait.
+ * jour et ne donnerait aucune raison de rouvrir. Si un nouveau commentaire vous
+ * cite, il le dit aussi (« Annonces · 3, dont 1 qui vous mentionne ») : c'est
+ * le seul endroit du tableau de bord où une mention peut rester cachée. Pas de
+ * toast à l'arrivée sur la page — l'annonce est déjà là, dépliée. Masquer la
+ * section ne marque rien comme vu : seul le bouton « Vu » le fait.
  *
  * Le bouton est DANS le h2 (le motif « disclosure » des titres) : la section
  * reste dans le plan des titres, ce qu'un <summary> aurait aplati. Le tableau
@@ -70,6 +83,11 @@ export function DashboardAnnouncements({ initialItems, initialTotal }: { initial
     const boardId = useId();
     const shown = useSyncExternalStore(subscribe, readShown, () => true);
     const [total, setTotal] = useState(initialTotal);
+    const [mentioned, setMentioned] = useState(() => mentionedIn(initialItems));
+    const onItemsChange = useCallback((items: AnnouncementItem[], count: number) => {
+        setTotal(count);
+        setMentioned(mentionedIn(items));
+    }, []);
 
     return (
         <section className="mb-10" aria-labelledby="dashboard-annonces">
@@ -86,6 +104,9 @@ export function DashboardAnnouncements({ initialItems, initialTotal }: { initial
                         {!shown && total > 0 && (
                             <span className="font-normal text-muted-foreground">
                                 · <span className="tabular-nums">{countFormat.format(total)}</span>
+                                {mentioned > 0 && (
+                                    <span className={cn('font-semibold', ACCENT.text)}>{mentionPhrase(mentioned, total)}</span>
+                                )}
                             </span>
                         )}
                         <ChevronDown
@@ -97,7 +118,7 @@ export function DashboardAnnouncements({ initialItems, initialTotal }: { initial
                 <AideLink section="page-principale" anchor="annonces" />
             </div>
             <div id={boardId} hidden={!shown}>
-                <AnnouncementBoard initialItems={initialItems} initialTotal={initialTotal} mode="dashboard" onTotalChange={setTotal} />
+                <AnnouncementBoard initialItems={initialItems} initialTotal={initialTotal} mode="dashboard" onItemsChange={onItemsChange} />
             </div>
         </section>
     );
