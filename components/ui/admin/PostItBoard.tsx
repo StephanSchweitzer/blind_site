@@ -454,10 +454,14 @@ function PostItForm({
 
 /**
  * La feuille d'un post-it posé sur un dossier (FilePostIts) : le rose de la
- * carte, un bout de scotch qui la tient en haut, un coin replié en bas — pour
- * qu'on la reconnaisse du premier coup d'œil comme le papier qu'elle imite.
- * Rien n'est penché : un texte incliné se lit moins bien, et ceux qui
- * réclamaient des post-its sont aussi ceux qui lisent de plus près.
+ * carte et un coin replié en bas — pour qu'on la reconnaisse du premier coup
+ * d'œil comme le papier qu'elle imite. Rien n'est penché : un texte incliné se
+ * lit moins bien, et ceux qui réclamaient des post-its sont aussi ceux qui
+ * lisent de plus près.
+ *
+ * Il y avait aussi un bout de scotch à cheval sur le bord du haut ; il a été
+ * retiré (2026-12-16) : opaque sur la bordure, il se lisait comme un trou
+ * dans le cadre plutôt que comme du scotch, et ne portait rien.
  *
  * Le décor est aria-hidden. Le coin est dessiné par clip-path, en ligne :
  * aucune classe de forme n'existait, et une classe nouvelle sous `next dev`
@@ -481,11 +485,6 @@ export function PostItPaper({
                 className,
             )}
         >
-            {/* Le scotch, à cheval sur le bord du haut. */}
-            <span
-                aria-hidden="true"
-                className="pointer-events-none absolute left-1/2 top-0 h-3 w-16 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-pink-100 shadow-sm dark:bg-pink-900/40"
-            />
             {children}
             {/* Le coin replié : le fond de la fenêtre là où la feuille manque, le
                 revers de la feuille juste à côté. */}

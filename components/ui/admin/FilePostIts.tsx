@@ -277,9 +277,9 @@ export function FilePostIts({
                 la largeur, deux se la partagent, trois tiennent côte à côte sur un
                 écran large, et sur un téléphone elles s'empilent — auto-fit, que
                 ne permettait aucune classe déjà compilée (voir PostItPaper).
-                pt-2 : le scotch dépasse du haut de la première rangée ; vide (ni
-                note, ni note liée, ni post-it), la grille ne prend aucune place. */}
-            <div className="grid gap-3 pt-2 empty:hidden" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))' }}>
+                Vide (ni note, ni note liée, ni post-it), la grille ne prend
+                aucune place. */}
+            <div className="grid gap-3 empty:hidden" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))' }}>
                 {!editing && ownNote}
                 {hasLinkedNote && <LinkedNote {...linkedNote} startHere={!hasNote} />}
                 {postIts && <LinkedPostIts kind={postIts.kind} id={postIts.id} layout="papers" />}
