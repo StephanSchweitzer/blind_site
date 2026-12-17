@@ -1,27 +1,31 @@
 'use client';
 
-import React, { useCallback, useId, useState } from 'react';
-import { Check, EyeOff, Link2, Megaphone, Pencil, Plus, RotateCcw, SmilePlus, Undo2, X } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Check, ChevronDown, EyeOff, Link2, Megaphone, MessageSquare, Pencil, Plus, RotateCcw, SmilePlus, Trash2, Undo2, X } from 'lucide-react';
 import { IntentLink } from '@/components/admin/IntentLink';
+import { sectionAccent } from '@/components/admin/section-icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { toast } from '@/hooks/use-toast';
 import { apiErrorToast, ApiErrorMessage } from '@/admin/ApiErrorMessage';
 import { DatePickerField, fromDayString, toDayString } from '@/admin/DatePickerField';
 import { UserSearchCombobox, type UserSearchResult } from '@/admin/UserSearchCombobox';
 import { readUserError, toUserFacingError, UserFacingError } from '@/lib/user-error';
-import { parisDate } from '@/lib/paris-day';
+import { parisDate, parisDateTimeDisplay } from '@/lib/paris-day';
 import { cn } from '@/lib/utils';
 import { useDirtyTracking, useDiscardGuard } from '@/hooks/useDiscardGuard';
 import {
+    ANNOUNCEMENT_COMMENT_MAX_LENGTH,
     ANNOUNCEMENT_LINK_LABELS,
     ANNOUNCEMENT_MAX_LENGTH,
     ANNOUNCEMENT_MAX_LINKS,
     ANNOUNCEMENT_REACTIONS,
+    type AnnouncementComment,
     type AnnouncementInput,
     type AnnouncementItem,
     type AnnouncementLinkKind,
@@ -38,10 +42,13 @@ import {
  * parcourt mal au clavier et pas du tout au lecteur d'écran. L'ordre est celui
  * du serveur, de la plus récente à la plus ancienne (lib/annonces/annonces.ts).
  *
- * Le rose reste la couleur de la section (section-icons.ts), mais sur un bord
- * seulement : la feuille rose pleine est désormais la note d'un dossier
- * (FilePostIts), et une annonce ne doit pas se lire comme elle.
+ * La couleur est celle de la section (SECTION_ACCENT['Annonces'] dans
+ * section-icons.ts), prise par ACCENT, jamais écrite ici : le rose est devenu
+ * celui de la note d'un dossier (FilePostIts), et une annonce ne doit pas se
+ * lire comme elle.
  */
+
+const ACCENT = sectionAccent('Annonces');
 
 type Mode = 'dashboard' | AnnouncementState;
 
@@ -188,7 +195,10 @@ export function AnnouncementBoard({
             {items.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-border px-5 py-4 text-sm text-muted-foreground">{EMPTY[mode]}</p>
             ) : (
-                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                // `items-start` : chaque carte garde sa hauteur. Étirées à la plus
+                // haute de la rangée, des commentaires dépliés laissaient leurs
+                // voisines en grands cadres vides.
+                <ul className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {items.map((item) => (
                         <li key={item.id}>
                             <AnnouncementCard
@@ -199,6 +209,7 @@ export function AnnouncementBoard({
                                 onWithdrawn={(withdrawn) => setWithdrawn(item, withdrawn)}
                                 onEdit={() => setEditing(item)}
                                 onReact={(kind, on) => react(item, kind, on)}
+                                onChanged={(updated) => setItems((current) => current.map((other) => (other.id === updated.id ? updated : other)))}
                             />
                         </li>
                     ))}
@@ -230,6 +241,7 @@ function AnnouncementCard({
     onWithdrawn,
     onEdit,
     onReact,
+    onChanged,
 }: {
     item: AnnouncementItem;
     busy: boolean;
@@ -238,17 +250,21 @@ function AnnouncementCard({
     onWithdrawn: (withdrawn: boolean) => void;
     onEdit: () => void;
     onReact: (kind: AnnouncementReactionKind, on: boolean) => Promise<void>;
+    /** L'annonce telle que le serveur la rend après un commentaire : la carte la remplace. */
+    onChanged: (updated: AnnouncementItem) => void;
 }) {
     const headingId = useId();
     const name = excerpt(item.content);
     const written = `${item.author?.name ?? 'Auteur inconnu'} · ${parisDate(new Date(item.createdAt), PERSON_DAY)}`;
+    // Pas encore vue, ou commentée par un autre depuis votre « Vu » : « Vu » la range (de nouveau).
+    const toSee = !item.seenByMe || item.newComments > 0;
 
     return (
         <article
             aria-labelledby={headingId}
             className={cn(
                 'flex h-full flex-col gap-3 rounded-lg border bg-card p-4 text-foreground',
-                item.past ? 'border-border' : 'border-pink-600 dark:border-pink-500',
+                item.past ? 'border-border' : ACCENT.border,
             )}
         >
             <Heading id={headingId} className="sr-only">
@@ -309,13 +325,13 @@ function AnnouncementCard({
                             type="button"
                             size="sm"
                             variant="outline"
-                            onClick={() => onSeen(!item.seenByMe)}
+                            onClick={() => onSeen(toSee)}
                             disabled={busy}
-                            aria-label={`${item.seenByMe ? 'Remettre en cours' : 'Vu'} : ${name}`}
+                            aria-label={`${toSee ? 'Vu' : 'Remettre en cours'} : ${name}`}
                             className="gap-1.5 bg-card"
                         >
-                            {item.seenByMe ? <RotateCcw className="h-4 w-4" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
-                            {item.seenByMe ? 'Remettre en cours' : 'Vu'}
+                            {toSee ? <Check className="h-4 w-4" aria-hidden="true" /> : <RotateCcw className="h-4 w-4" aria-hidden="true" />}
+                            {toSee ? 'Vu' : 'Remettre en cours'}
                         </Button>
                     )}
                     {item.canEdit && item.withdrawnAt && (
@@ -362,14 +378,288 @@ function AnnouncementCard({
                         </Button>
                     )}
                 </div>
+                <CommentThread item={item} name={name} onChanged={onChanged} />
             </div>
         </article>
     );
 }
 
 /**
+ * Les commentaires d'une annonce : une liste plate sous la carte, repliée sauf
+ * quand un collègue a écrit depuis votre « Vu » — c'est pour eux que l'annonce
+ * est revenue dans « En cours ». On répond à quelqu'un en écrivant « @Marie » :
+ * pas de fil, pas de notification.
+ *
+ * Passée, l'annonce se relit sans se discuter : plus de champ, et la partie
+ * disparaît tout à fait si personne n'avait rien écrit.
+ *
+ * Pas de toast après publication, correction ou suppression : le commentaire
+ * paraît, change ou disparaît sous les yeux, comme une réaction.
+ */
+function CommentThread({
+    item,
+    name,
+    onChanged,
+}: {
+    item: AnnouncementItem;
+    name: string;
+    onChanged: (updated: AnnouncementItem) => void;
+}) {
+    const ids = { panel: useId(), field: useId() };
+    const confirm = useConfirm();
+    const toggleRef = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(item.newComments > 0);
+    const [draft, setDraft] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<UserFacingError | null>(null);
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const [deletingId, setDeletingId] = useState<number | null>(null);
+    // Le bouton qui a disparu sous le clavier (l'éditeur fermé, le commentaire
+    // supprimé) : le focus revient à son voisin au lieu de retomber sur la page.
+    const [focusAfter, setFocusAfter] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (focusAfter === null) return;
+        const target = focusAfter === 'toggle' ? toggleRef.current : document.getElementById(focusAfter);
+        target?.focus();
+    }, [focusAfter, item]);
+
+    const count = item.comments.length;
+    if (item.past && count === 0) return null;
+
+    const base = `/api/annonces/${item.id}/commentaires`;
+    const remaining = ANNOUNCEMENT_COMMENT_MAX_LENGTH - draft.length;
+    const editButtonId = (commentId: number) => `${ids.panel}-modifier-${commentId}`;
+
+    const publish = async (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!draft.trim() || saving) return;
+        setSaving(true);
+        setError(null);
+        try {
+            onChanged(await send(base, { method: 'POST', body: JSON.stringify({ content: draft }) }));
+            setDraft('');
+        } catch (err) {
+            setError(toUserFacingError(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const remove = async (comment: AnnouncementComment) => {
+        const ok = await confirm({
+            title: 'Supprimer ce commentaire ?',
+            description: comment.mine
+                ? 'Il disparaît de l’annonce pour tout le monde.'
+                : `Le commentaire de ${comment.author?.name ?? 'son auteur'} disparaît de l’annonce pour tout le monde.`,
+            confirmLabel: 'Supprimer',
+            destructive: true,
+        });
+        if (!ok) return;
+        setDeletingId(comment.id);
+        try {
+            onChanged(await send(`${base}/${comment.id}`, { method: 'DELETE' }));
+            setFocusAfter('toggle');
+        } catch (err) {
+            toast(apiErrorToast(err, { title: 'Supprimer le commentaire impossible', action: `Supprimer le commentaire #${comment.id} — annonce #${item.id}` }));
+        } finally {
+            setDeletingId(null);
+        }
+    };
+
+    const closeEditor = (commentId: number) => {
+        setEditingId(null);
+        setFocusAfter(editButtonId(commentId));
+    };
+
+    const toggleLabel = count === 0 ? 'Commenter' : `Commentaires (${count})`;
+    const newLabel = item.newComments > 0 ? `· ${item.newComments} nouveau${item.newComments > 1 ? 'x' : ''}` : null;
+
+    return (
+        <div className="space-y-3 border-t border-border pt-3">
+            <Button
+                ref={toggleRef}
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => { setFocusAfter(null); setOpen((value) => !value); }}
+                aria-expanded={open}
+                aria-controls={ids.panel}
+                aria-label={`${toggleLabel}${newLabel ? ` ${newLabel}` : ''} : ${name}`}
+                className="gap-1.5"
+            >
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                {toggleLabel}
+                {newLabel && <span className={cn('font-semibold', ACCENT.text)}>{newLabel}</span>}
+                <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+            </Button>
+
+            <div id={ids.panel} hidden={!open} className="space-y-3">
+                {count > 0 && (
+                    <ul className="space-y-3" aria-label={`Commentaires : ${name}`}>
+                        {item.comments.map((comment) => (
+                            <li key={comment.id} className="space-y-1">
+                                <p className="text-sm text-muted-foreground">
+                                    {comment.author?.name ?? 'Auteur inconnu'} · {parisDateTimeDisplay(comment.createdAt)}
+                                    {comment.editedAt && ' · modifié'}
+                                    {comment.isNew && <span className={cn('font-semibold', ACCENT.text)}> · nouveau</span>}
+                                </p>
+                                {editingId === comment.id ? (
+                                    <CommentEditor
+                                        comment={comment}
+                                        url={`${base}/${comment.id}`}
+                                        onSaved={(updated) => { onChanged(updated); closeEditor(comment.id); }}
+                                        onCancel={() => closeEditor(comment.id)}
+                                    />
+                                ) : (
+                                    <>
+                                        <p className="whitespace-pre-wrap break-words text-sm text-foreground">{comment.content}</p>
+                                        {((comment.mine && !item.past) || comment.canDelete) && (
+                                            <div className="flex flex-wrap gap-1">
+                                                {comment.mine && !item.past && (
+                                                    <Button
+                                                        id={editButtonId(comment.id)}
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        onClick={() => { setFocusAfter(null); setEditingId(comment.id); }}
+                                                        disabled={deletingId === comment.id}
+                                                        aria-label={`Modifier le commentaire : ${excerpt(comment.content)}`}
+                                                        className="h-8 gap-1 px-2"
+                                                    >
+                                                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                                                        Modifier
+                                                    </Button>
+                                                )}
+                                                {comment.canDelete && (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        onClick={() => void remove(comment)}
+                                                        disabled={deletingId === comment.id}
+                                                        aria-label={`Supprimer le commentaire : ${excerpt(comment.content)}`}
+                                                        className="h-8 gap-1 px-2"
+                                                    >
+                                                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                                        Supprimer
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {!item.past && (
+                    <form onSubmit={publish} className="space-y-2">
+                        <label htmlFor={ids.field} className="text-sm font-medium text-foreground">
+                            Votre commentaire
+                        </label>
+                        <Textarea
+                            id={ids.field}
+                            value={draft}
+                            onChange={(e) => { setDraft(e.target.value); setError(null); }}
+                            maxLength={ANNOUNCEMENT_COMMENT_MAX_LENGTH}
+                            rows={2}
+                            required
+                            aria-describedby={`${ids.field}-hint ${ids.field}-count`}
+                        />
+                        <p id={`${ids.field}-hint`} className="text-sm text-muted-foreground">
+                            Pour répondre à quelqu’un, écrivez « @ » et son prénom.
+                        </p>
+                        <p id={`${ids.field}-count`} className="text-sm text-muted-foreground">
+                            {remaining} caractère{remaining > 1 ? 's' : ''} restant{remaining > 1 ? 's' : ''}
+                        </p>
+                        {error && (
+                            <div role="alert" className="rounded-md border border-red-500 bg-red-100 px-4 py-3 text-sm text-red-900 dark:bg-red-900/30 dark:text-red-200">
+                                <ApiErrorMessage error={error} action={`Commenter l’annonce #${item.id}`} />
+                            </div>
+                        )}
+                        <div className="flex justify-end">
+                            <Button type="submit" size="sm" disabled={saving || !draft.trim()}>
+                                {saving ? 'Enregistrement…' : 'Publier'}
+                            </Button>
+                        </div>
+                    </form>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** Corriger son commentaire en place : le texte devient un champ, « Enregistrer » ou « Annuler ». */
+function CommentEditor({
+    comment,
+    url,
+    onSaved,
+    onCancel,
+}: {
+    comment: AnnouncementComment;
+    url: string;
+    onSaved: (updated: AnnouncementItem) => void;
+    onCancel: () => void;
+}) {
+    const fieldId = useId();
+    const [text, setText] = useState(comment.content);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<UserFacingError | null>(null);
+    const remaining = ANNOUNCEMENT_COMMENT_MAX_LENGTH - text.length;
+
+    const save = async (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!text.trim() || saving) return;
+        setSaving(true);
+        setError(null);
+        try {
+            onSaved(await send(url, { method: 'PATCH', body: JSON.stringify({ content: text }) }));
+        } catch (err) {
+            setError(toUserFacingError(err));
+            setSaving(false);
+        }
+    };
+
+    return (
+        <form onSubmit={save} className="space-y-2">
+            <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
+                Votre commentaire
+            </label>
+            <Textarea
+                id={fieldId}
+                value={text}
+                onChange={(e) => { setText(e.target.value); setError(null); }}
+                maxLength={ANNOUNCEMENT_COMMENT_MAX_LENGTH}
+                rows={2}
+                required
+                autoFocus
+                aria-describedby={`${fieldId}-count`}
+            />
+            <p id={`${fieldId}-count`} className="text-sm text-muted-foreground">
+                {remaining} caractère{remaining > 1 ? 's' : ''} restant{remaining > 1 ? 's' : ''}
+            </p>
+            {error && (
+                <div role="alert" className="rounded-md border border-red-500 bg-red-100 px-4 py-3 text-sm text-red-900 dark:bg-red-900/30 dark:text-red-200">
+                    <ApiErrorMessage error={error} action={`Modifier le commentaire #${comment.id}`} />
+                </div>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={onCancel} disabled={saving}>
+                    Annuler
+                </Button>
+                <Button type="submit" size="sm" disabled={saving || !text.trim()}>
+                    {saving ? 'Enregistrement…' : 'Enregistrer'}
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+/**
  * Les réactions données, une pastille par émoji avec son nombre. La pastille
- * est un bouton : la vôtre (bordée de rose) se retire, les autres s'ajoutent.
+ * est un bouton : la vôtre (bordée de la couleur des annonces) se retire, les autres s'ajoutent.
  * Qui a réagi se lit au survol et au focus — l'infobulle CSS est cachée aux
  * lecteurs d'écran, qui ont déjà les noms dans l'aria-label.
  */
@@ -401,7 +691,7 @@ function ReactionRow({
                             className={cn(
                                 'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm tabular-nums hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
                                 reaction.mine
-                                    ? 'border-pink-600 bg-card font-semibold dark:border-pink-500'
+                                    ? cn('bg-card font-semibold', ACCENT.border)
                                     : 'border-border bg-card',
                             )}
                         >
@@ -464,7 +754,7 @@ function ReactionPicker({
                                 }}
                                 className={cn(
                                     'flex h-10 w-10 items-center justify-center rounded-md border text-xl hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                    given ? 'border-pink-600 dark:border-pink-500' : 'border-transparent',
+                                    given ? ACCENT.border : 'border-transparent',
                                 )}
                             >
                                 <span aria-hidden="true">{reaction.emoji}</span>
@@ -556,7 +846,7 @@ function AnnouncementForm({
         <form onSubmit={submit} className="space-y-5">
             <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 text-foreground">
-                    <Megaphone className="h-5 w-5 text-pink-700 dark:text-pink-400" aria-hidden="true" />
+                    <Megaphone className={cn('h-5 w-5', ACCENT.text)} aria-hidden="true" />
                     {item ? 'Modifier l’annonce' : 'Ajouter une annonce'}
                 </DialogTitle>
                 <DialogDescription>Tous les permanents la verront sur le tableau de bord, jusqu’à ce qu’ils cliquent « Vu ».</DialogDescription>

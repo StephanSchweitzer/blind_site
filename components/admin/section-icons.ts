@@ -102,12 +102,16 @@ export const SECTION_ACCENT: Record<string, SectionAccent> = {
     'Historique': 'violet',
     'Infos pratiques': 'teal',
     'Nous rejoindre': 'orange',
-    // Rose, emprunté aux Listes de livres, depuis le temps des post-its : le jaune
-    // des Demandes les mettait côte à côte dans la grille Gestion du tableau de
-    // bord, et les Listes de livres sont seules dans la section Livres. Les
-    // annonces l'ont gardé ; la feuille rose PLEINE, elle, est la note d'un
-    // dossier (FilePostIts) — une carte d'annonce n'a que le bord rose.
-    'Annonces': 'pink',
+    // Bleu, emprunté au Catalogue (2026-12-17). Le rose est devenu celui de la
+    // note d'une demande ou d'une attribution (FilePostIts) : une annonce ne doit
+    // pas se lire comme une note. Le bleu est la seule teinte qu'aucune voisine
+    // ne rappelle — Paiements (vert), Statistiques (violet) et Attributions
+    // (cyan) dans la grille Gestion, Doublons (ambre) juste au-dessus de la
+    // partie Annonces du tableau de bord — et le Catalogue vit dans une autre
+    // section, Livres. Les cartes d'annonce, l'icône de leur page et de leur
+    // formulaire, la réaction que vous avez donnée et la mention « nouveau » des
+    // commentaires le prennent d'ici (AnnouncementBoard, ACCENT).
+    'Annonces': 'blue',
 };
 
 // Static class strings, so Tailwind's JIT keeps them (they live in source).

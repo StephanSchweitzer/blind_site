@@ -51,7 +51,33 @@ export interface AnnouncementItem {
     canEdit: boolean;
     /** Seules les réactions données, dans l'ordre de ANNOUNCEMENT_REACTIONS. */
     reactions: AnnouncementReactionSummary[];
+    /** Les commentaires non supprimés, du plus ancien au plus récent. */
+    comments: AnnouncementComment[];
+    /**
+     * Les commentaires d'autres que vous écrits depuis votre « Vu » : tant qu'il
+     * y en a, l'annonce revient dans votre « En cours ». Toujours 0 si vous ne
+     * l'avez pas encore vue — tout y est nouveau.
+     */
+    newComments: number;
 }
+
+export interface AnnouncementComment {
+    id: number;
+    content: string;
+    author: AnnouncementPerson | null;
+    createdAt: string;
+    /** Corrigé par son auteur : « modifié » sous le commentaire. */
+    editedAt: string | null;
+    /** Votre commentaire : vous seul le corrigez. */
+    mine: boolean;
+    /** Vous, ou un super admin : supprimer. */
+    canDelete: boolean;
+    /** Écrit par un autre depuis votre « Vu ». */
+    isNew: boolean;
+}
+
+/** Un commentaire répond à une annonce ; il n'a pas à être plus long qu'elle. */
+export const ANNOUNCEMENT_COMMENT_MAX_LENGTH = 1000;
 
 /**
  * Les trois onglets. « En cours » et « Vues » sont propres à chacun (le « Vu »

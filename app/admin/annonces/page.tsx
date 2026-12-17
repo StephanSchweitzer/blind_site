@@ -1,9 +1,9 @@
 // app/admin/annonces/page.tsx
 import { redirect } from 'next/navigation';
-import { Megaphone } from 'lucide-react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { AdminCard } from '@/components/ui/admin';
 import { AideLink } from '@/components/ui/admin/AideLink';
+import { AdminPageHeader } from '@/components/ui/admin/AdminPageHeader';
 import { AnnouncementBoard } from '@/admin/AnnouncementBoard';
 import { getCurrentUser } from '@/lib/auth/guards';
 import { listCurrentAnnouncements, listPastAnnouncements } from '@/lib/annonces/annonces';
@@ -48,15 +48,11 @@ export default async function AnnoncesPage({ searchParams }: PageProps) {
 
     return (
         <AdminCard className="p-6 md:p-8 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="flex items-center gap-3 text-2xl font-semibold text-foreground">
-                    <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-md bg-pink-100 dark:bg-pink-900/40">
-                        <Megaphone className="h-5 w-5 text-pink-800 dark:text-pink-300" />
-                    </span>
-                    Annonces
-                </h1>
-                <AideLink section="page-principale" anchor="annonces" />
-            </div>
+            <AdminPageHeader
+                title="Annonces"
+                section="Annonces"
+                aide={<AideLink section="page-principale" anchor="annonces" />}
+            />
 
             <nav aria-label="Annonces en cours, vues ou passées" className="flex gap-1 border-b border-border">
                 {STATES.map((state) => (
@@ -67,8 +63,8 @@ export default async function AnnoncesPage({ searchParams }: PageProps) {
                         className={cn(
                             '-mb-px border-b-2 px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             etat === state
-                                ? 'border-pink-600 text-foreground dark:border-pink-500'
-                                : 'border-transparent text-muted-foreground hover:text-foreground',
+                                ? 'border-primary text-foreground'
+                                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
                         )}
                     >
                         {ANNOUNCEMENT_STATE_LABELS[state]}

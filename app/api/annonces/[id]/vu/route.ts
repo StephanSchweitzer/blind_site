@@ -16,7 +16,7 @@ const GONE = 'Cette annonce est introuvable.';
  * pouvant être repliée, et « Vu par » ne vaut que si chacun l'a dit.
  *
  * L'état voulu plutôt qu'une bascule : deux clics, ou deux onglets, aboutissent
- * au même état. Ni journal (AnnouncementSeen n'est pas dans AUDITED_MODELS) ni
+ * au même état — à l'heure du « Vu » près, que chaque clic avance. Ni journal (AnnouncementSeen n'est pas dans AUDITED_MODELS) ni
  * `updatedAt` de l'annonce touché.
  */
 export const PUT = withAdmin(async (req, { me, params }) => {
@@ -35,7 +35,9 @@ export const PUT = withAdmin(async (req, { me, params }) => {
 
     const key = { announcementId: id, userId: me.id };
     if (body.on) {
-        await prisma.announcementSeen.upsert({ where: { announcementId_userId: key }, create: key, update: {} });
+        // Un nouveau « Vu » avance l'heure : les commentaires lus jusque-là cessent
+        // d'être nouveaux, et l'annonce quitte de nouveau « En cours ».
+        await prisma.announcementSeen.upsert({ where: { announcementId_userId: key }, create: key, update: { seenAt: new Date() } });
     } else {
         await prisma.announcementSeen.deleteMany({ where: key });
     }

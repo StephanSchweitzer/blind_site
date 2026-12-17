@@ -267,6 +267,17 @@ const SOURCES: Record<string, LabelSource> = {
         fromSnapshot: (snap) => label(announcementExcerpt(snap.content)),
     },
 
+    // Un commentaire se nomme par ses premiers mots, l'annonce qu'il commente en dessous.
+    AnnouncementComment: {
+        query: (ids) => Prisma.sql`
+            SELECT c.id::text AS key, c.content, a.content AS "announcementContent"
+            FROM "AnnouncementComment" c
+            LEFT JOIN "Announcement" a ON a.id = c."announcementId"
+            WHERE c.id IN (${Prisma.join(ids)})`,
+        build: (row) => label(announcementExcerpt(row.content), announcementExcerpt(row.announcementContent)),
+        fromSnapshot: (snap) => label(announcementExcerpt(snap.content)),
+    },
+
     // No fromSnapshot: AudioTrackEvent rows are create-only, so a DELETE
     // snapshot never happens. The live join names a row inserted one at a time
     // (a renommage, a restauration); a batch — a folder upload, « vider le
@@ -346,6 +357,9 @@ const FK_FIELD_TARGETS: Record<string, string> = {
     'News.authorId': 'User',
     'Announcement.authorId': 'User',
     'Announcement.withdrawnById': 'User',
+    'AnnouncementComment.authorId': 'User',
+    'AnnouncementComment.deletedById': 'User',
+    'AnnouncementComment.announcementId': 'Announcement',
     'AudioTrackEvent.performedById': 'User',
     'AudioTrackEvent.bookId': 'Book',
 };

@@ -67,6 +67,7 @@ export const MODEL_LABELS: Record<string, string> = {
     Payment: 'Paiement',
     News: 'Actualité',
     Announcement: 'Annonce',
+    AnnouncementComment: 'Commentaire d’annonce',
     Status: 'Statut',
     MediaFormat: 'Format de média',
     Civility: 'Civilité',
@@ -103,6 +104,8 @@ export function recordHref(model: string, recordId: string): string | null {
             return `/admin/news?news=${recordId}`;
         case 'Announcement':
             return '/admin/annonces?etat=passees';
+        case 'AnnouncementComment':
+            return '/admin/annonces';
         // No standalone screen for one AudioTrackEvent row: it is a log line,
         // not a record, and this recordId points at nothing a URL can open. The
         // link comes from its label's `linked` instead, which names the book —
@@ -299,6 +302,9 @@ const FIELD_LABELS: Record<string, string> = {
     endsOn: 'Dernier jour',
     withdrawnAt: 'Retirée le',
     withdrawnById: 'Retirée par',
+    editedAt: 'Modifié le',
+    deletedById: 'Supprimé par',
+    announcementId: 'Annonce',
     active: 'Actif',
     sortOrder: 'Ordre',
     iconKey: 'Icône',

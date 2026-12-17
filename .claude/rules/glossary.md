@@ -33,7 +33,7 @@ these mostly kept their original English names even though the French rename hap
 | availability / planning | Disponibilités | `/admin/disponibilites`; `/api/availability`; `lib/users/availability.ts` |
 | stats / audit log | Statistiques / Journal | `AuditEvent`; `/admin/stats`; `/api/stats/*`; `lib/audit/` |
 | site content pages | Pages | `SiteContact`, `TeamMember`, `HistoryEvent`, `PracticalInfo`, `MembershipOption` |
-| announcements / dashboard messages | Annonces *(formerly « post-its », renamed 2026-12-16)* | `Announcement` model (+ `AnnouncementLink`, `AnnouncementSeen`, `AnnouncementReaction`); `/admin/annonces`; `/api/annonces`; dashboard section; `lib/annonces/` |
+| announcements / dashboard messages | Annonces *(formerly « post-its », renamed 2026-12-16)* | `Announcement` model (+ `AnnouncementLink`, `AnnouncementSeen`, `AnnouncementReaction`, `AnnouncementComment` — « Commentaires »); `/admin/annonces`; `/api/annonces`; dashboard section; `lib/annonces/` |
 | post-it (since 2026-12-16) | the pink **note** of a demande / attribution *(never « pense-bête »)* | `Orders.notes` / `Assignment.notes`, shown by `FilePostIts`; `lib/record-note.ts` |
 
 Enum-to-label maps live in `lib/user-enums.ts` (member types, access levels, save types,

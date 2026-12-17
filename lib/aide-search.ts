@@ -73,6 +73,8 @@ export const AIDE_SYNONYMS: Record<string, string[]> = {
     postit: ['annonces'],
     post: ['annonces'],
     memo: ['annonces'],
+    // « discussion », qu'on tape, mène aux « commentaires » des annonces.
+    discussion: ['commentaires'],
 
     // L'argent.
     reglement: ['paiement'],

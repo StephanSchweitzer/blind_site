@@ -139,7 +139,7 @@ checked by hand. Prod: `pnpm prisma migrate status`, then `MIGRATE_DEPLOY_HOST=<
 **before** pushing the code: `main` deploys straight to Vercel, and code that reads the new
 tables against an old database breaks the dashboard.
 
-### Phase 2: comments (only if people ask for them)
+### Phase 2: comments (built 2026-12-17, as described below; edit is the author's only, delete the author's or a super admin's)
 
 `AnnouncementComment` (author, text, created, edited, soft-deleted), **flat** under each
 annonce. To reply, write « @Marie » or quote; no nesting, no notifications, no email. The
@@ -151,7 +151,7 @@ go unseen and the thread dies.
 
 1. The counts from step 1: is the shared to-do use big enough to keep « Fait » for everyone?
 2. Open post-its with a reminder: drop the date (recommended), or turn it into « Jusqu'au »?
-3. The annonces' colour, now that pink means notes.
+3. The annonces' colour, now that pink means notes. → **Decided 2026-12-17: blue**, borrowed from Catalogue (the only hue no neighbour recalls; see `section-icons.ts`).
 4. « Vu par 3 sur 7 », i.e. also who **hasn't** seen it: useful for "did everyone see
    that the office is closed?", but it puts names in a "not yet" list. Yes or no?
 5. Who can « Retirer pour tous »: author and super admin (recommended), or any permanent as

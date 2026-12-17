@@ -97,6 +97,8 @@ model User {
   announcementLinks         AnnouncementLink[]     @relation("AnnouncementLinkUser")
   announcementsSeen         AnnouncementSeen[]
   announcementReactions     AnnouncementReaction[]
+  announcementComments      AnnouncementComment[]  @relation("AnnouncementCommentAuthor")
+  commentsDeletedByUser     AnnouncementComment[]  @relation("AnnouncementCommentDeletedBy")
 
   @@index([deletedAt])
 }
@@ -1273,10 +1275,32 @@ model Announcement {
   links         AnnouncementLink[]
   seen          AnnouncementSeen[]
   reactions     AnnouncementReaction[]
+  comments      AnnouncementComment[]
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
 
   @@index([withdrawnAt])
+}
+
+/// Un commentaire sous une annonce : une liste plate, sans fil de réponses (on
+/// répond par « @Marie »), ni notification, ni courriel. Supprimé, il est
+/// seulement masqué (`deletedAt`) : le journal des modifications garde la trace
+/// de ce qui a été écrit, et un commentaire disparu ne rouvre aucune annonce.
+model AnnouncementComment {
+  id             Int          @id @default(autoincrement())
+  announcementId Int
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  authorId       Int?
+  author         User?        @relation("AnnouncementCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  content        String
+  createdAt      DateTime     @default(now())
+  /// Posé par l'auteur quand il corrige son texte : « modifié » sous le commentaire.
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  deletedById    Int?
+  deletedBy      User?        @relation("AnnouncementCommentDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  @@index([announcementId, createdAt])
 }
 
 /// Ce qu'une annonce cite : une fiche, une demande, une attribution ou une

@@ -7,10 +7,12 @@ import { parisDayKey } from '@/lib/paris-day';
 import { getUserDisplayName, getUserNameOnly } from '@/lib/users/displayName';
 import { recordHref } from '@/lib/audit/labels';
 import {
+    ANNOUNCEMENT_COMMENT_MAX_LENGTH,
     ANNOUNCEMENT_LINK_LABELS,
     ANNOUNCEMENT_MAX_LENGTH,
     ANNOUNCEMENT_MAX_LINKS,
     ANNOUNCEMENT_REACTIONS,
+    type AnnouncementComment,
     type AnnouncementInput,
     type AnnouncementItem,
     type AnnouncementLink,
@@ -23,9 +25,10 @@ import {
  * Les annonces : lecture, mise en forme et validation, partagées par le tableau
  * de bord, la page /admin/annonces et l'API (app/api/annonces).
  *
- * Les droits : tout permanent lit les annonces, clique « Vu » pour lui-même et
- * réagit ; seuls l'auteur et un super admin modifient une annonce, la retirent
- * pour tous ou la remettent. Aucune ne se supprime : passée, elle reste dans
+ * Les droits : tout permanent lit les annonces, clique « Vu » pour lui-même,
+ * réagit et commente ; seuls l'auteur et un super admin modifient une annonce,
+ * la retirent pour tous ou la remettent. Un commentaire, seul son auteur le
+ * corrige ; son auteur ou un super admin le supprime. Aucune ne se supprime : passée, elle reste dans
  * « Passées », comme référence (app/api/annonces/[id]).
  *
  * « Passée » se calcule à la lecture — retirée, ou son dernier jour derrière —
@@ -51,7 +54,12 @@ export const ANNOUNCEMENT_INCLUDE = {
             bill: { select: { id: true, deletedAt: true, isActive: true, client: { select: NAMED_SELECT } } },
         },
     },
-    seen: { select: { userId: true, user: { select: PERSON_SELECT } }, orderBy: { seenAt: 'asc' } },
+    seen: { select: { userId: true, seenAt: true, user: { select: PERSON_SELECT } }, orderBy: { seenAt: 'asc' } },
+    comments: {
+        where: { deletedAt: null },
+        select: { id: true, content: true, createdAt: true, editedAt: true, authorId: true, author: { select: PERSON_SELECT } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    },
     reactions: { select: { kind: true, userId: true, user: { select: PERSON_SELECT } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
 } satisfies Prisma.AnnouncementInclude;
 
@@ -114,8 +122,31 @@ function reactionsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementReactio
     });
 }
 
+/**
+ * « Nouveau » se mesure à votre dernier « Vu » : ce qu'un autre a écrit depuis.
+ * Vos propres commentaires ne le sont jamais — ils ne vous rouvrent rien.
+ */
+function commentsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementComment[] {
+    const seenAt = row.seen.find((seen) => seen.userId === me.id)?.seenAt ?? null;
+    const superAdmin = isSuperAdmin(me.accessLevel);
+    return row.comments.map((comment) => {
+        const mine = comment.authorId !== null && comment.authorId === me.id;
+        return {
+            id: comment.id,
+            content: comment.content,
+            author: person(comment.author),
+            createdAt: comment.createdAt.toISOString(),
+            editedAt: comment.editedAt?.toISOString() ?? null,
+            mine,
+            canDelete: mine || superAdmin,
+            isNew: seenAt !== null && !mine && comment.createdAt > seenAt,
+        };
+    });
+}
+
 export function serializeAnnouncement(row: AnnouncementRow, me: CurrentUser, today = parisDayKey(new Date())): AnnouncementItem {
     const endsOn = dayString(row.endsOn);
+    const comments = commentsOf(row, me);
     return {
         id: row.id,
         content: row.content,
@@ -131,8 +162,17 @@ export function serializeAnnouncement(row: AnnouncementRow, me: CurrentUser, tod
         seenBy: namesWithYou(row.seen, me),
         canEdit: canEditAnnouncement(me, row.authorId),
         reactions: reactionsOf(row, me),
+        comments,
+        newComments: comments.filter((comment) => comment.isNew).length,
     };
 }
+
+/**
+ * Dans votre « En cours » : pas encore vue par vous, ou commentée par un autre
+ * depuis votre « Vu ». Le « Vu » reste posé (« Vu par » ne ment pas) ; c'est
+ * la discussion qui la ramène, et un nouveau « Vu » la range de nouveau.
+ */
+export const isInMyCurrent = (item: AnnouncementItem): boolean => !item.seenByMe || item.newComments > 0;
 
 // ── lecture ─────────────────────────────────────────────────────────────────
 
@@ -158,28 +198,29 @@ function pastWhere(): Prisma.AnnouncementWhereInput {
 export const CURRENT_ANNOUNCEMENTS_CAP = 200;
 
 /**
- * « En cours » (pas encore vues par vous) ou « Vues » (vues par vous, encore
- * affichées pour les autres) : de la plus récente à la plus ancienne.
+ * « En cours » (pas encore vues par vous, ou commentées depuis votre « Vu ») ou
+ * « Vues » (vues par vous, encore affichées pour les autres) : de la plus
+ * récente à la plus ancienne.
+ *
+ * Le partage se fait après lecture, pas en SQL : « commentée depuis votre Vu »
+ * compare deux colonnes de deux tables, que Prisma ne sait pas écrire, et les
+ * annonces en cours tiennent toutes sous CURRENT_ANNOUNCEMENTS_CAP.
  */
 export async function listCurrentAnnouncements(
     me: CurrentUser,
     state: 'en-cours' | 'vues',
 ): Promise<{ items: AnnouncementItem[]; total: number }> {
-    const where: Prisma.AnnouncementWhereInput = {
-        ...currentWhere(),
-        seen: state === 'vues' ? { some: { userId: me.id } } : { none: { userId: me.id } },
-    };
-    const [rows, total] = await Promise.all([
-        prisma.announcement.findMany({
-            where,
-            include: ANNOUNCEMENT_INCLUDE,
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            take: CURRENT_ANNOUNCEMENTS_CAP,
-        }),
-        prisma.announcement.count({ where }),
-    ]);
+    const rows = await prisma.announcement.findMany({
+        where: currentWhere(),
+        include: ANNOUNCEMENT_INCLUDE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: CURRENT_ANNOUNCEMENTS_CAP,
+    });
     const today = parisDayKey(new Date());
-    return { items: rows.map((row) => serializeAnnouncement(row, me, today)), total };
+    const items = rows
+        .map((row) => serializeAnnouncement(row, me, today))
+        .filter((item) => isInMyCurrent(item) === (state === 'en-cours'));
+    return { items, total: items.length };
 }
 
 /** « Passées », page par page, de la plus récente à la plus ancienne. */
@@ -320,4 +361,27 @@ export async function syncAnnouncementLinks(announcementId: number, wanted: Link
             data: added.map((link) => ({ announcementId, [TARGET_COLUMN[link.kind]]: link.id })),
         });
     }
+}
+
+// ── commentaires ────────────────────────────────────────────────────────────
+
+export type CommentValidation = { ok: true; content: string } | { ok: false; status: number; error: string };
+
+export function validateCommentInput(body: unknown): CommentValidation {
+    const raw = (body as { content?: unknown } | null)?.content;
+    if (typeof raw !== 'string') return { ok: false, status: 400, error: 'Le commentaire est vide.' };
+    const content = raw.trim();
+    if (!content) return { ok: false, status: 400, error: 'Le commentaire est vide.' };
+    if (content.length > ANNOUNCEMENT_COMMENT_MAX_LENGTH) {
+        return { ok: false, status: 400, error: `Un commentaire tient en ${ANNOUNCEMENT_COMMENT_MAX_LENGTH} caractères au plus.` };
+    }
+    return { ok: true, content };
+}
+
+/** Passée, une annonce se relit mais ne se discute plus : ni nouveau commentaire, ni correction. */
+export const PAST_ANNOUNCEMENT_COMMENT_ERROR = 'Cette annonce est passée : elle ne reçoit plus de commentaires.';
+
+export function isAnnouncementPast(row: { withdrawnAt: Date | null; endsOn: Date | null }, today = parisDayKey(new Date())): boolean {
+    const endsOn = dayString(row.endsOn);
+    return row.withdrawnAt !== null || (endsOn !== null && endsOn < today);
 }
