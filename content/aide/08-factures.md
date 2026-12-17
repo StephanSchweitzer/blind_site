@@ -19,6 +19,8 @@ Une facture porte l'un de ces quatre états :
 
 Sur la page principale des factures, on trouve (1) un tableau présentant les factures existantes, (2) la barre de recherche et (3) quelques filtres que l'on peut appliquer à la recherche et au tableau. Vous pouvez filtrer les résultats par état, par type (« Factures standard » ou « Revue », les factures des revues, au stade [pro-forma](#les-factures-pro-forma) tant qu'elles sont en brouillon) et/ou par « Factures à relancer ». Les trois se combinent, sauf « Factures à relancer » qui remplace le filtre d'état. Le bouton « Effacer les filtres » les retire tous d'un coup. Une facture à relancer est une facture « Émise » depuis **plus de 30 jours** et pas encore réglée : elle apparaît sur fond orange clair, avec une petite horloge à côté de son état, et la page principale la compte « à relancer ».
 
+Une facture qui porte une note la montre dans le tableau : sous le nom de l'auditeur, une ligne rose précédée d'un petit post-it en donne les premiers mots. La note entière est en tête de la facture, à un clic.
+
 L'URL de cette page est https://eca-aveugles.fr/admin/bills
 
 ![Factures - capture 1](/admin/aide/images/factures-01.jpg)
@@ -95,6 +97,8 @@ Si le règlement est déjà arrivé, choisissez « **Payée** » dans « État d
 ## Modification et impression des factures
 
 Pour modifier une facture ou télécharger la version PDF à envoyer au client, cliquez sur la ligne correspondante. Cela ouvre le modal de modification de la facture. Si des [annonces](/admin/aide/page-principale#annonces) en cours sont liées à la facture, elles s'affichent en haut du modal, encadrées de bleu.
+
+Juste en dessous vient la **note** de la facture, sur fond rose comme un post-it, comme sur une [demande](/admin/aide/demandes) : un arrangement de paiement, une relance faite, une adresse à vérifier. Cliquez sur « **Ajouter une note** », ou sur « **Modifier** » s'il y en a déjà une. Elle s'enregistre seule, par son bouton « **Enregistrer la note** » ; « Annuler » la laisse telle qu'elle était. La note se modifie dans tous les états, même sur une facture payée ou soldée, et elle **ne s'imprime jamais** sur la facture : elle reste entre permanents.
 
 ### Un brouillon
 

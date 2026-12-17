@@ -1,7 +1,7 @@
 'use client';
 
 import { StickySubmitBar } from '@/components/ui/admin/StickySubmitBar';
-import React, { useEffect, useState, useId } from 'react';
+import React, { useEffect, useRef, useState, useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -31,6 +31,7 @@ import { useInvalidField } from '@/hooks/useInvalidField';
 import { UserSearchCombobox } from '@/admin/UserSearchCombobox';
 import { BillSearchCombobox, type BillSearchResult } from '@/admin/BillSearchCombobox';
 import { PaymentStatusSteps } from '@/admin/PaymentStatusSteps';
+import { FilePostIts, type NoteFlush } from '@/admin/FilePostIts';
 import { isRequestablePaymentType } from '@/lib/payments/status';
 import { parisDateDisplay } from '@/lib/paris-day';
 
@@ -123,6 +124,18 @@ interface PaymentFormBackendBaseProps {
     onDirtyChange?: (dirty: boolean) => void;
     /** Tenu à jour tant que le formulaire diffère de ce qu'il a chargé (useDiscardGuard). */
     dirtyRef?: React.RefObject<boolean>;
+    /**
+     * Le paiement enregistré, en modification : ses observations deviennent sa
+     * note, en post-it en tête du formulaire (FilePostIts), qui s'enregistre
+     * seule (PATCH /api/payments/[id]/note). Absent à la création, où elles
+     * restent un champ du formulaire.
+     */
+    paymentId?: number;
+    /** La note vient d'être enregistrée par son post-it. */
+    onNoteSaved?: (notes: string) => void;
+    /** Une note modifiée et pas encore enregistrée — à part de `onDirtyChange`,
+     *  qui avertit les documents : la note ne s'imprime pas. */
+    onNoteDraftDirtyChange?: (dirty: boolean) => void;
 }
 
 const NONE = 'NONE';
@@ -143,6 +156,9 @@ export function PaymentFormBackendBase({
                                            locked = false,
                                            onDirtyChange,
                                            dirtyRef,
+                                           paymentId,
+                                           onNoteSaved,
+                                           onNoteDraftDirtyChange,
                                        }: PaymentFormBackendBaseProps) {
     const [isLoading, setIsLoading] = useState(false);
     const { toastError, toastFailure } = useFormToast();
@@ -217,6 +233,17 @@ export function PaymentFormBackendBase({
             : String(new Date().getFullYear())
     );
     const [observations, setObservations] = useState(initialData?.observations ?? '');
+    // En modification, les observations sont la note du post-it, qui
+    // s'enregistre seule : elles sortent des modifications du formulaire (sinon
+    // l'enregistrer laisserait croire à des changements en attente), mais son
+    // brouillon compte — fermer la fenêtre le perdrait. Comme une demande
+    // (OrderFormBackendBase).
+    const notePostIt = paymentId !== undefined;
+    const [noteDraftDirty, setNoteDraftDirty] = useState(false);
+    // La dernière note enregistrée, lue à l'envoi du formulaire : l'état React
+    // de cet envoi-là ne l'a pas encore vue si elle vient d'être enregistrée.
+    const savedNoteRef = useRef(initialData?.observations ?? '');
+    const noteFlushRef = useRef<NoteFlush>(null);
     const initialFiscalite = initialData?.fiscalite ?? null;
     const [fiscalite, setFiscalite] = useState<boolean>(Boolean(initialFiscalite));
     const [comptable, setComptable] = useState<string>(initialData?.comptable ?? '');
@@ -238,16 +265,19 @@ export function PaymentFormBackendBase({
     const snapshot = JSON.stringify([
         type, selectedClient?.id ?? null, amount, paymentMethod, dateKey(creationDate), dateKey(issueDate),
         received, dateKey(paymentDate), dateKey(requestDate), paymentReference, receiptNumber, cotisationYear,
-        observations, fiscalite, comptable, isAllocated, dateKey(allocationDate), selectedBill?.id ?? null,
+        notePostIt ? null : observations, fiscalite, comptable, isAllocated, dateKey(allocationDate), selectedBill?.id ?? null,
     ]);
     const [initialSnapshot] = useState(snapshot);
     const dirty = snapshot !== initialSnapshot;
     // Quitter la page perdrait la saisie autant que fermer la fenêtre (useDiscardGuard).
-    useWarnIfUnsavedChanges({ unsaved: dirty });
+    useWarnIfUnsavedChanges({ unsaved: dirty || noteDraftDirty });
     useEffect(() => {
         onDirtyChange?.(dirty);
-        if (dirtyRef) dirtyRef.current = dirty;
-    }, [dirty, onDirtyChange, dirtyRef]);
+        if (dirtyRef) dirtyRef.current = dirty || noteDraftDirty;
+    }, [dirty, noteDraftDirty, onDirtyChange, dirtyRef]);
+    useEffect(() => {
+        onNoteDraftDirtyChange?.(noteDraftDirty);
+    }, [noteDraftDirty, onNoteDraftDirtyChange]);
     // Démonté, le formulaire n'a plus rien à perdre (voir useDirtyTracking).
     useEffect(() => {
         if (!dirtyRef) return;
@@ -295,7 +325,9 @@ export function PaymentFormBackendBase({
 
         setIsLoading(true);
         try {
-            const paymentId = await onSubmit({
+            // Une note restée ouverte s'enregistre d'abord ; refusée, rien ne part.
+            if (noteFlushRef.current && !(await noteFlushRef.current.flush())) return;
+            const savedId = await onSubmit({
                 clientId: selectedClient?.id ?? null,
                 type,
                 amount: amt,
@@ -317,12 +349,14 @@ export function PaymentFormBackendBase({
                 // Vidée seulement quand on DÉCOCHE « Affectée » ; intacte, la date
                 // d'origine repart telle quelle, cochée ou non.
                 allocationDate: isAllocated || allocationUntouched ? allocationDate : null,
-                observations: observations.trim() || null,
+                // En modification, la note telle qu'enregistrée par son post-it :
+                // le PATCH la retrouve inchangée et n'y touche pas.
+                observations: notePostIt ? savedNoteRef.current || null : observations.trim() || null,
                 billId: type === PaymentType.ENREGISTREMENT ? selectedBill?.id ?? null : null,
             });
             // Enregistré : fermer ne doit plus rien demander.
             if (dirtyRef) dirtyRef.current = false;
-            if (onSuccess) onSuccess(paymentId);
+            if (onSuccess) onSuccess(savedId);
         } catch (err) {
             toastFailure(err);
         } finally {
@@ -333,12 +367,29 @@ export function PaymentFormBackendBase({
     return (
         <div>
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    {/* La note, en post-it, avant le bandeau et le premier champ —
+                        comme sur une demande, une attribution ou une facture. Hors du
+                        fieldset verrouillé : un reçu émis ne fige pas la note. */}
+                    {notePostIt && (
+                        <FilePostIts
+                            note={observations}
+                            saveUrl={`/api/payments/${paymentId}/note`}
+                            onSaved={(notes) => {
+                                savedNoteRef.current = notes;
+                                setObservations(notes);
+                                onNoteSaved?.(notes);
+                            }}
+                            onDraftDirtyChange={setNoteDraftDirty}
+                            flushRef={noteFlushRef}
+                        />
+                    )}
+
                     {locked && initialData?.receiptNumber && (
                         <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
                             Reçu n° {initialData.receiptNumber}
                             {initialData.issueDate ? ` émis le ${parisDateDisplay(new Date(initialData.issueDate))}` : ''} :
                             le montant, le type, la personne, les dates et la référence ne se modifient plus.
-                            Les observations et les détails comptables restent modifiables.
+                            La note et les détails comptables restent modifiables.
                         </p>
                     )}
 
@@ -581,7 +632,9 @@ export function PaymentFormBackendBase({
 
                     </fieldset>
 
-                    {/* Observations */}
+                    {/* Observations — à la création seulement ; en modification,
+                        elles sont en tête, en post-it (FilePostIts). */}
+                    {!notePostIt && (
                     <div className="space-y-2">
                         <label className="text-sm font-medium text-foreground">Observations</label>
                         <textarea
@@ -592,6 +645,7 @@ export function PaymentFormBackendBase({
                             className="w-full rounded-md bg-card border border-border text-foreground placeholder:text-muted-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/50"
                         />
                     </div>
+                    )}
 
                     {/* Advanced / accounting details */}
                     <div className="border-t border-border pt-3">

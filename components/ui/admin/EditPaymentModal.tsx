@@ -70,14 +70,21 @@ export function EditPaymentModal({
     // Le formulaire a des modifications non enregistrées : les documents, eux,
     // partent de la version enregistrée (PaymentDocumentActions le dit).
     const [formDirty, setFormDirty] = useState(false);
+    // La note, elle, ne s'imprime pas : son brouillon ne compte que pour la fermeture.
+    const [noteDirty, setNoteDirty] = useState(false);
     const discard = useDiscardGuard({
-        dirty: formDirty,
-        description: 'Les modifications apportées à ce paiement n’ont pas été enregistrées. En fermant, elles seront perdues.',
+        dirty: formDirty || noteDirty,
+        description: formDirty
+            ? 'Les modifications apportées à ce paiement n’ont pas été enregistrées. En fermant, elles seront perdues.'
+            : 'Votre note n’a pas été enregistrée. En fermant, elle sera perdue.',
     });
     // Fermée, la fenêtre ne garde rien : la suivante repart propre, même
     // pendant le chargement, avant que son formulaire ne soit monté.
     const close = (open: boolean) => {
-        if (!open) setFormDirty(false);
+        if (!open) {
+            setFormDirty(false);
+            setNoteDirty(false);
+        }
         onOpenChange(open);
     };
 
@@ -197,6 +204,15 @@ export function EditPaymentModal({
                             initialData={toInitialData(payment)}
                             locked={!payment.canEditLockedFields}
                             onDirtyChange={setFormDirty}
+                            paymentId={payment.id}
+                            onNoteDraftDirtyChange={setNoteDirty}
+                            onNoteSaved={(notes) => {
+                                // Le formulaire se remonte sur un document imprimé (la
+                                // clé) : il doit repartir de la note enregistrée.
+                                setPayment((p) => (p ? { ...p, observations: notes || null } : p));
+                                // La liste derrière montre ses premiers mots (RowNote).
+                                onPaymentUpdated?.();
+                            }}
                             onSubmit={handleSubmit}
                             submitButtonText="Enregistrer les modifications"
                             loadingText="Enregistrement..."
@@ -217,6 +233,7 @@ export function EditPaymentModal({
                                     if (paymentId === null || !onRequestDelete) return;
                                     // La liste ferme la fenêtre pour ouvrir la suppression : comme toute fermeture, elle ne garde rien.
                                     setFormDirty(false);
+                                    setNoteDirty(false);
                                     onRequestDelete(paymentId);
                                 }}
                                 className="bg-red-600 hover:bg-red-700 text-white flex items-center gap-2"

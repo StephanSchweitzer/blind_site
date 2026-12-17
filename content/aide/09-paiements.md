@@ -16,7 +16,9 @@ L'URL de cette page est https://eca-aveugles.fr/admin/payments
 
 ## Retrouver un paiement
 
-Vous pouvez rechercher un paiement par le nom de la personne, le numéro du paiement, le numéro de la facture ou la référence de règlement (un numéro de chèque, par exemple).
+Vous pouvez rechercher un paiement par le nom de la personne, le numéro du paiement, le numéro de la facture ou la référence de règlement (un numéro de chèque, par exemple), ou par un mot de sa note.
+
+Un paiement qui porte une note la montre dans le tableau : sous le nom de la personne, une ligne rose précédée d'un petit post-it en donne les premiers mots. La note entière est en tête du paiement, à un clic.
 
 (1) « **Exporter (CSV)** » enregistre la liste telle qu'elle est affichée (il n'apparaît pas sur une liste vide). (2) Le bouton « **Filtres** » ouvre les filtres : type, méthode de paiement, statut et (3) période.
 
@@ -100,13 +102,15 @@ Les documents portent le numéro du paiement : demandez à la personne de le rep
 
 Les documents s'impriment depuis la version **enregistrée** du paiement. Si vous avez modifié le formulaire sans l'enregistrer, une fenêtre « Modifications non enregistrées » vous le signale avant d'imprimer : « Revenir au formulaire » pour enregistrer d'abord, ou « Imprimer sans mes modifications ». Avant un changement de statut (envoyer la demande, émettre le reçu, revenir d'une étape), elle vous prévient que vos modifications seraient perdues.
 
-Une fois le reçu émis, le montant, le type, la personne, les dates, la méthode et la référence du paiement ne se modifient plus : le reçu est parti, la base doit continuer de dire la même chose. Les observations et les détails comptables restent modifiables. Seul un super admin peut corriger un paiement dont le reçu est émis.
+Une fois le reçu émis, le montant, le type, la personne, les dates, la méthode et la référence du paiement ne se modifient plus : le reçu est parti, la base doit continuer de dire la même chose. La note et les détails comptables restent modifiables. Seul un super admin peut corriger un paiement dont le reçu est émis.
 
 Le reçu atteste un encaissement. Ce n'est pas un reçu fiscal : il ne mentionne aucune réduction d'impôt.
 
 ## Modification des paiements
 
 Pour modifier un paiement, cliquez sur la ligne que vous souhaitez modifier. Cela ouvrira le modal « Modifier le paiement ».
+
+En tête du formulaire, avant le premier champ, vient la **note** du paiement, sur fond rose comme un post-it, comme sur une [demande](/admin/aide/demandes). C'est le champ « Observations » de la fenêtre « Ajouter un paiement » : une fois le paiement créé, il devient sa note. Cliquez sur « **Ajouter une note** », ou sur « **Modifier** » s'il y en a déjà une. Elle s'enregistre seule, par son bouton « **Enregistrer la note** » ; si vous cliquez sur « Enregistrer les modifications » alors qu'elle est encore ouverte, elle est enregistrée d'abord. Elle ne s'imprime ni sur la demande de paiement ni sur le reçu.
 
 Ce fonctionnement est identique à celui de la fenêtre « Ajouter un paiement », à la différence que vous pouvez également (1) supprimer le paiement en bas de la page en cliquant sur le bouton « Supprimer le paiement ». (2) Pour enregistrer les modifications, cliquez sur le bouton « Enregistrer les modifications » ; cela met à jour l'entrée de la base de données avec les nouvelles informations que vous avez saisies dans les champs.
 

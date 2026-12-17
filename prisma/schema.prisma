@@ -379,6 +379,11 @@ model Bill {
   /// issueDraftIfOverThreshold) ne regardent que STANDARD : sans ça, une pro-forma
   /// remise en brouillon serait ramassée comme « le brouillon de l'auditeur ».
   kind              BillKind           @default(STANDARD)
+  /// La note de la facture, en post-it en tête de sa fiche (FilePostIts), comme
+  /// celle d'une demande ou d'une attribution. Écrite seule, par
+  /// PATCH /api/bills/[id]/note : modifiable dans tous les états, même payée ou
+  /// soldée — elle ne s'imprime jamais sur la facture (BillPDF ne la lit pas).
+  notes             String?
   isActive          Boolean            @default(true)
   deletedAt         DateTime?
   client            User               @relation(fields: [clientId], references: [id])

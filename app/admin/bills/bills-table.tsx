@@ -46,6 +46,7 @@ import { CopyIdButton } from '@/admin/CopyableId';
 import { MobileFilters } from '@/admin/MobileFilters';
 import type { SerializedBillTableRow as Bill } from '@/types/models/bill.model';
 import { getUserNameOnly } from '@/lib/users/displayName';
+import { RowNote } from '@/admin/RowNote';
 import { parisDate } from '@/lib/paris-day';
 import { AideLink } from '@/components/ui/admin/AideLink';
 import { AdminPageHeader } from "@/components/ui/admin/AdminPageHeader";
@@ -377,12 +378,20 @@ export default function BillsTable({
                                                                 {BILL_KIND_LABELS.PROFORMA}
                                                             </div>
                                                         )}
+                                                        {/* Sans colonne Auditeur (dans la fiche d'un
+                                                            auditeur), la note se range sous le numéro. */}
+                                                        {presetClient && (
+                                                            <div className="whitespace-normal font-normal">
+                                                                <RowNote note={bill.notes} />
+                                                            </div>
+                                                        )}
                                                     </TableCell>
                                                     {!presetClient && (
                                                         <TableCell className="text-foreground">
                                                             <div>
                                                                 <div className="font-medium">{getUserNameOnly(bill.client) || 'N/A'}</div>
                                                                 <div className="text-sm text-muted-foreground">{bill.client.email}</div>
+                                                                <RowNote note={bill.notes} />
                                                             </div>
                                                         </TableCell>
                                                     )}

@@ -2,7 +2,9 @@ import { StickyNote } from 'lucide-react';
 
 /**
  * Dans une ligne de la liste des demandes ou des attributions : la note du
- * dossier, ses premiers mots, sous le titre du livre.
+ * dossier, ses premiers mots, sous le titre du livre. Dans celle des factures
+ * ou des paiements, sous la personne — ou sous le numéro, quand la liste est
+ * dans la fiche d'un membre et n'a pas de colonne de personne.
  *
  * Les premiers mots plutôt qu'une simple icône : une icône qu'il faut ouvrir
  * pour lire, c'est encore « il fallait aller voir », le défaut même que le

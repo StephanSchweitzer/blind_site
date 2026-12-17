@@ -23,6 +23,7 @@ import { AddPaymentFormBackend } from './PaymentFormBackendBase';
 import { BillPDFButton } from './BillPDFButton';
 import { CopyableId } from './CopyableId';
 import { LinkedAnnouncements } from './AnnouncementBoard';
+import { FilePostIts } from './FilePostIts';
 import { BillHistory, BillEventDTO } from './BillHistory';
 import { BillDeletedNotice } from './BillDeletedNotice';
 import { parisDate } from '@/lib/paris-day';
@@ -70,6 +71,8 @@ interface BillDetail {
     /** Faux (avec `deletedAt`) pour une facture supprimée : la modale la montre en lecture seule. */
     isActive: boolean;
     deletedAt: string | null;
+    /** La note, en post-it en tête de la fenêtre — jamais sur la facture imprimée. */
+    notes: string | null;
     client: {
         id: number;
         email: string | null;
@@ -184,12 +187,16 @@ export function EditBillModal({
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
     const [statusError, setStatusError] = useState<string | null>(null);
 
-    // Sur une facture, rien ne se saisit sauf le statut : rattacher ou retirer
-    // une demande s'enregistre aussitôt. Ce qui se perd en fermant, c'est un
-    // statut choisi sans « Confirmer ».
+    // Sur une facture, rien ne se saisit sauf le statut et la note : rattacher
+    // ou retirer une demande s'enregistre aussitôt. Ce qui se perd en fermant,
+    // c'est un statut choisi sans « Confirmer », ou une note modifiée sans
+    // « Enregistrer la note ».
+    const [noteDraftDirty, setNoteDraftDirty] = useState(false);
     const discard = useDiscardGuard({
-        dirty: pendingState !== null,
-        description: 'Vous avez choisi un nouveau statut sans cliquer sur « Confirmer ». En fermant, il sera perdu.',
+        dirty: pendingState !== null || noteDraftDirty,
+        description: noteDraftDirty
+            ? 'Votre note n’a pas été enregistrée. En fermant, elle sera perdue.'
+            : 'Vous avez choisi un nouveau statut sans cliquer sur « Confirmer ». En fermant, il sera perdu.',
     });
     const paymentGuard = useDiscardGuard({
         description: 'Ce paiement n’a pas encore été créé. En fermant, tout ce qui a été saisi sera perdu.',
@@ -228,6 +235,7 @@ export function EditBillModal({
         setBill(null);
         setError(null);
         setPendingState(null);
+        setNoteDraftDirty(false);
         setIsAddingPayment(false);
         setStatusError(null);
         setShowAddPanel(false);
@@ -495,6 +503,22 @@ export function EditBillModal({
                 {bill && !isLoading && (
                     <div className="space-y-5">
                         {!isDeleted && <LinkedAnnouncements kind="bill" id={bill.id} />}
+                        {/* La note, en post-it, avant tout le reste — comme sur une
+                            demande ou une attribution. Hors du bloc inerte : sur une
+                            facture supprimée elle se lit encore, sans se modifier. */}
+                        {(!isDeleted || !!bill.notes) && (
+                            <FilePostIts
+                                note={bill.notes ?? ''}
+                                saveUrl={`/api/bills/${bill.id}/note`}
+                                onSaved={(notes) => {
+                                    setBill((b) => (b ? { ...b, notes: notes || null } : b));
+                                    // La liste derrière montre ses premiers mots (RowNote).
+                                    onBillUpdated?.();
+                                }}
+                                onDraftDirtyChange={setNoteDraftDirty}
+                                disabled={isDeleted}
+                            />
+                        )}
                         {isDeleted && (
                             <BillDeletedNotice
                                 billId={bill.id}

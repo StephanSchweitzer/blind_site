@@ -46,6 +46,7 @@ import { DeletePaymentModal } from '@/admin/DeletePaymentModal';
 import { CopyIdButton } from '@/admin/CopyableId';
 import type { SerializedPaymentTableRow as Payment } from '@/types/models/payment.model';
 import { getUserNameOnly } from '@/lib/users/displayName';
+import { RowNote } from '@/admin/RowNote';
 import { parseEntityId } from '@/lib/search-query';
 import { parisDateDisplay } from '@/lib/paris-day';
 import { BillingStatus, getBillingStatusLabel, getBillingStatusColor } from '@/lib/billing-enums';
@@ -655,6 +656,13 @@ export default function PaymentsTable({
                                                             ↳ facture #{payment.bill?.id}
                                                         </div>
                                                     )}
+                                                    {/* Sans colonne de personne (dans la fiche d'un
+                                                        membre), la note se range sous le numéro. */}
+                                                    {presetClient && (
+                                                        <div className="whitespace-normal font-normal">
+                                                            <RowNote note={payment.observations} />
+                                                        </div>
+                                                    )}
                                                 </TableCell>
                                                 {!presetClient && (
                                                     <TableCell className="text-foreground">
@@ -666,6 +674,7 @@ export default function PaymentsTable({
                                                         ) : (
                                                             <span className="text-muted-foreground italic">Anonyme</span>
                                                         )}
+                                                        <RowNote note={payment.observations} />
                                                     </TableCell>
                                                 )}
                                                 <TableCell>

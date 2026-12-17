@@ -1,7 +1,8 @@
 /**
- * La note d'une demande ou d'une attribution, enregistrée seule depuis son
- * post-it (FilePostIts) : PATCH /api/orders/[id]/note et
- * PATCH /api/assignments/[id]/note.
+ * La note d'une demande, d'une attribution, d'une facture ou d'un paiement,
+ * enregistrée seule depuis son post-it (FilePostIts) : PATCH
+ * /api/orders/[id]/note, /api/assignments/[id]/note, /api/bills/[id]/note et
+ * /api/payments/[id]/note (qui l'écrit dans `observations`).
  *
  * Seule, et non par le PUT du formulaire : le PUT rejoue toutes les règles du
  * dossier (date de clôture, facture émise, statut…), et une consigne urgente ne
