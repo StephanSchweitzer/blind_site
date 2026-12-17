@@ -204,7 +204,14 @@ export function AnnouncementBoard({
                 // `items-start` : chaque carte garde sa hauteur. Étirées à la plus
                 // haute de la rangée, des commentaires dépliés laissaient leurs
                 // voisines en grands cadres vides.
-                <ul className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                //
+                // La largeur d'une colonne vient de la rangée de boutons, pas de la
+                // fenêtre : « Remettre en cours · Réagir · Modifier · Retirer pour
+                // tous » tient sur une ligne (~585 px avec le cadre de la carte), même
+                // sous un texte court. 37rem = cette rangée au plus large ; `min(…,100%)`
+                // laisse la colonne rétrécir (et les boutons passer à la ligne) quand
+                // l'écran lui-même est plus étroit.
+                <ul className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[repeat(auto-fill,minmax(min(37rem,100%),1fr))]">
                     {items.map((item) => (
                         <li key={item.id}>
                             <AnnouncementCard
@@ -328,7 +335,8 @@ function AnnouncementCard({
                         </>
                     ) : null}
                 </p>
-                <div className="flex flex-wrap gap-2">
+                {/* Une seule ligne dès `lg` ; en dessous (mobile, tablette), les boutons passent à la ligne. */}
+                <div className="flex flex-wrap gap-2 lg:flex-nowrap">
                     {!item.past && (
                         <Button
                             type="button"
