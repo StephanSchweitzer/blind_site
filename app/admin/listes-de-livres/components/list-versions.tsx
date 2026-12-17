@@ -80,6 +80,13 @@ interface FinalizeListDialogProps {
      * site, et les enregistrer les y publie, ce qui se dit avant de le faire.
      */
     unsaved: { publicVisible: boolean } | null;
+    /**
+     * La mise en page réglée dans l'aperçu n'est pas enregistrée. La version
+     * garde la mise en page enregistrée (buildListSnapshot) : la fenêtre le dit,
+     * comme l'impression (décembre 2026 : 11 pt vus dans l'aperçu, une version
+     * finalisée en 12, imprimée en 12).
+     */
+    unsavedLayout: boolean;
     /** Enregistre la liste ; rend null si c'est fait, sinon le message d'erreur. */
     saveFirst: () => Promise<string | null>;
     onClose: () => void;
@@ -87,13 +94,14 @@ interface FinalizeListDialogProps {
 }
 
 /** « Finaliser la liste… » : garde une copie de la liste enregistrée et de sa mise en page. */
-export function FinalizeListDialog({ listId, unsaved, saveFirst, onClose, onFinalized }: FinalizeListDialogProps) {
+export function FinalizeListDialog({ listId, unsaved, unsavedLayout, saveFirst, onClose, onFinalized }: FinalizeListDialogProps) {
     const [draft, setDraft] = useState('');
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // Figé à l'ouverture : l'enregistrement rend la liste « propre » en plein
     // envoi, et le bouton ne doit pas changer de nom sous le curseur.
     const [mustSave] = useState(unsaved);
+    const [layoutLeftOut] = useState(unsavedLayout);
     const discard = useDiscardGuard({
         dirty: !pending && draft.trim() !== '',
         description: 'La liste n’a pas été finalisée. En fermant, la note saisie sera perdue.',
@@ -162,6 +170,16 @@ export function FinalizeListDialog({ listId, unsaved, saveFirst, onClose, onFina
                             : 'Vos modifications seront enregistrées avant de finaliser.'}
                     </p>
                 )}
+                {/* Les mots de l'avertissement d'impression (CoupDeCoeurPDFButton) :
+                    la mise en page de l'aperçu n'entre pas dans la version. */}
+                {layoutLeftOut && (
+                    <p className="text-sm text-muted-foreground">
+                        {/* Espaces insécables dans les guillemets : un « seul en fin de ligne. */}
+                        {'Vous avez réglé la mise en page dans l’aperçu sans cliquer sur « Enregistrer la mise en page ». ' +
+                            'La version gardera la mise en page enregistrée, pas celle de l’aperçu. Pour garder celle de l’aperçu, ' +
+                            'annulez, cliquez sur « Enregistrer la mise en page » dans l’aperçu, puis finalisez.'}
+                    </p>
+                )}
                 {error && (
                     <Alert variant="destructive">
                         <AlertDescription>{error}</AlertDescription>
@@ -173,7 +191,11 @@ export function FinalizeListDialog({ listId, unsaved, saveFirst, onClose, onFina
                     </Button>
                     <Button type="button" variant="save" disabled={pending} onClick={() => void submit()}>
                         {pending && <Loader2 className="animate-spin" />}
-                        {mustSave ? 'Enregistrer et finaliser' : 'Finaliser'}
+                        {mustSave
+                            ? 'Enregistrer et finaliser'
+                            : layoutLeftOut
+                                ? 'Finaliser sans la nouvelle mise en page'
+                                : 'Finaliser'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

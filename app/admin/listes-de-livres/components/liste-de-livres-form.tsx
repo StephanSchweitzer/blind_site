@@ -535,7 +535,9 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                                             <span className={nothingToFinalize ? 'opacity-50' : undefined}>Finaliser la liste…</span>
                                             {nothingToFinalize && lastVersion && (
                                                 <span className="block text-xs text-muted-foreground">
-                                                    {`Aucun changement depuis la ${listVersionLabel(lastVersion).toLowerCase()}`}
+                                                    {/* « enregistré » quand l'aperçu montre une autre mise en
+                                                        page : elle n'entrerait pas dans la version. */}
+                                                    {`Aucun changement${layoutUnsaved ? ' enregistré' : ''} depuis la ${listVersionLabel(lastVersion).toLowerCase()}`}
                                                 </span>
                                             )}
                                         </span>
@@ -787,6 +789,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                 <FinalizeListDialog
                     listId={listId}
                     unsaved={isDirty ? { publicVisible: active } : null}
+                    unsavedLayout={layoutUnsaved}
                     saveFirst={saveBeforeFinalize}
                     onClose={() => setIsFinalizeOpen(false)}
                     onFinalized={(version) => {
