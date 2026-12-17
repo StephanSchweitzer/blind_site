@@ -385,10 +385,25 @@ function AnnouncementCard({
 }
 
 /**
+ * Parmi les nouveaux commentaires, ceux qui vous citent (« @Marie », Marie
+ * étant vous) : « · 1 nouveau, qui vous mentionne », « · 3 nouveaux, dont 1
+ * qui vous mentionne ». Seuls les nouveaux comptent — le bouton dit ce qui a
+ * changé depuis votre « Vu » ; un ancien commentaire qui vous cite garde sa
+ * mention dans la liste.
+ */
+function mentionsSuffix(item: AnnouncementItem): string {
+    const mentions = item.comments.filter((comment) => comment.isNew && comment.mentionsMe).length;
+    if (mentions === 0) return '';
+    const verb = mentions > 1 ? 'qui vous mentionnent' : 'qui vous mentionne';
+    return mentions === item.newComments ? `, ${verb}` : `, dont ${mentions} ${verb}`;
+}
+
+/**
  * Les commentaires d'une annonce : une liste plate sous la carte, repliée sauf
  * quand un collègue a écrit depuis votre « Vu » — c'est pour eux que l'annonce
  * est revenue dans « En cours ». On répond à quelqu'un en écrivant « @Marie » :
- * pas de fil, pas de notification.
+ * pas de fil, pas de notification ; le commentaire qui vous cite porte
+ * « vous mentionne » (calculé par le serveur, lib/annonces/annonces.ts).
  *
  * Passée, l'annonce se relit sans se discuter : plus de champ, et la partie
  * disparaît tout à fait si personne n'avait rien écrit.
@@ -473,7 +488,7 @@ function CommentThread({
     };
 
     const toggleLabel = count === 0 ? 'Commenter' : `Commentaires (${count})`;
-    const newLabel = item.newComments > 0 ? `· ${item.newComments} nouveau${item.newComments > 1 ? 'x' : ''}` : null;
+    const newLabel = item.newComments > 0 ? `· ${item.newComments} nouveau${item.newComments > 1 ? 'x' : ''}${mentionsSuffix(item)}` : null;
 
     return (
         <div className="space-y-3 border-t border-border pt-3">
@@ -503,6 +518,7 @@ function CommentThread({
                                     {comment.author?.name ?? 'Auteur inconnu'} · {parisDateTimeDisplay(comment.createdAt)}
                                     {comment.editedAt && ' · modifié'}
                                     {comment.isNew && <span className={cn('font-semibold', ACCENT.text)}> · nouveau</span>}
+                                    {comment.mentionsMe && <span className={cn('font-semibold', ACCENT.text)}> · vous mentionne</span>}
                                 </p>
                                 {editingId === comment.id ? (
                                     <CommentEditor

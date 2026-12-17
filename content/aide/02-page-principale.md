@@ -100,6 +100,8 @@ Pour en dire plus, cliquez sur « **Commenter** » (ou « **Commentaires** », s
 
 Si un collègue commente une annonce que vous avez déjà vue, elle **revient** sur votre tableau de bord : « Commentaires (3) · 1 nouveau » le signale, les commentaires sont déjà dépliés, et le nouveau porte la mention « nouveau ». Cliquez de nouveau sur « Vu » pour la ranger. Vos propres commentaires ne la font jamais revenir. Aucun courriel n'est envoyé. L'écriture, la modification et la suppression d'un commentaire figurent dans le [journal des modifications](/admin/aide/statistiques).
 
+Un commentaire qui vous cite par « @ » et votre prénom (« @Marie », avec ou sans accents ni majuscules) porte la mention « **vous mentionne** », et le bouton le dit aussi quand il est nouveau : « Commentaires (3) · 1 nouveau, qui vous mentionne ». Seul le prénom entier compte : « @Marie » ne cite pas Marie-Claire. Si deux permanents ont le même prénom, tous deux sont cités. Être cité ne fait pas revenir une annonce de plus qu'un autre commentaire, et n'envoie aucun courriel.
+
 Seuls l'auteur d'une annonce et les Super Admins peuvent la **modifier**, ou la **retirer pour tous** : « Retirer pour tous » la fait passer tout de suite dans « Passées », pour tout le monde. L'onglet « **Passées** » réunit les annonces retirées et celles arrivées au bout de leur dernier jour, avec qui les a retirées ou jusqu'à quand elles étaient affichées ; « Remettre pour tous » y ramène une annonce retirée. Une annonce ne se supprime pas : passée, elle reste là, où l'on peut la relire comme référence. Comme les autres modifications, l'écriture, la modification et le retrait d'une annonce figurent dans le [journal des modifications](/admin/aide/statistiques).
 
 ## Les listes

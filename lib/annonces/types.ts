@@ -74,6 +74,8 @@ export interface AnnouncementComment {
     canDelete: boolean;
     /** Écrit par un autre depuis votre « Vu ». */
     isNew: boolean;
+    /** Écrit par un autre, avec « @ » et votre prénom : « vous mentionne » sur la carte. */
+    mentionsMe: boolean;
 }
 
 /** Un commentaire répond à une annonce ; il n'a pas à être plus long qu'elle. */

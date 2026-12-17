@@ -6,6 +6,7 @@ import { toDayStart } from '@/lib/users/activityStatus';
 import { parisDayKey } from '@/lib/paris-day';
 import { getUserDisplayName, getUserNameOnly } from '@/lib/users/displayName';
 import { recordHref } from '@/lib/audit/labels';
+import { foldForSearchKey } from '@/lib/search-normalize';
 import {
     ANNOUNCEMENT_COMMENT_MAX_LENGTH,
     ANNOUNCEMENT_LINK_LABELS,
@@ -123,12 +124,32 @@ function reactionsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementReactio
 }
 
 /**
+ * « @Marie » vous cite si Marie est votre prénom — sans tenir compte des
+ * accents ni des majuscules (« @stephane » cite Stéphane), le prénom entier
+ * (« @Marie » ne cite pas Marielle, ni Marie-Claire).
+ *
+ * Calculé à la lecture, pas enregistré : rien n'est à tenir à jour quand un
+ * commentaire est corrigé ou un prénom changé. Deux permanents du même prénom
+ * se voient cités tous deux ; le texte ne dit pas mieux lequel. Cela ne sert
+ * qu'à signaler le commentaire sur la carte : ni courriel, ni notification.
+ */
+function mentionMatcher(firstName: string | null): ((content: string) => boolean) | null {
+    const name = firstName ? foldForSearchKey(firstName) : '';
+    if (!name) return null;
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`(?:^|[^\\p{L}\\p{N}])@${escaped}(?![\\p{L}\\p{N}-])`, 'u');
+    return (content) => pattern.test(foldForSearchKey(content));
+}
+
+/**
  * « Nouveau » se mesure à votre dernier « Vu » : ce qu'un autre a écrit depuis.
- * Vos propres commentaires ne le sont jamais — ils ne vous rouvrent rien.
+ * Vos propres commentaires ne le sont jamais — ils ne vous rouvrent rien, et
+ * ne vous citent pas.
  */
 function commentsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementComment[] {
     const seenAt = row.seen.find((seen) => seen.userId === me.id)?.seenAt ?? null;
     const superAdmin = isSuperAdmin(me.accessLevel);
+    const mentionsMe = mentionMatcher(me.firstName);
     return row.comments.map((comment) => {
         const mine = comment.authorId !== null && comment.authorId === me.id;
         return {
@@ -140,6 +161,7 @@ function commentsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementComment[
             mine,
             canDelete: mine || superAdmin,
             isNew: seenAt !== null && !mine && comment.createdAt > seenAt,
+            mentionsMe: !mine && mentionsMe !== null && mentionsMe(comment.content),
         };
     });
 }
