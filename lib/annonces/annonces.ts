@@ -6,7 +6,7 @@ import { toDayStart } from '@/lib/users/activityStatus';
 import { parisDayKey } from '@/lib/paris-day';
 import { getUserDisplayName, getUserNameOnly } from '@/lib/users/displayName';
 import { recordHref } from '@/lib/audit/labels';
-import { foldForSearchKey } from '@/lib/search-normalize';
+import type { AccessLevel } from '@/lib/user-enums';
 import {
     ANNOUNCEMENT_COMMENT_MAX_LENGTH,
     ANNOUNCEMENT_LINK_LABELS,
@@ -20,6 +20,11 @@ import {
     type AnnouncementLinkKind,
     type AnnouncementPerson,
     type AnnouncementReactionSummary,
+    ANNOUNCEMENT_COMMENT_MAX_MENTIONS,
+    findMentions,
+    mentionLabels,
+    type MentionCandidate,
+    type MentionPerson,
 } from './types';
 
 /**
@@ -39,6 +44,7 @@ import {
 
 const PERSON_SELECT = { id: true, firstName: true, lastName: true, email: true } as const;
 const NAMED_SELECT = { ...PERSON_SELECT, civility: { select: { name: true } } } as const;
+const MENTION_SELECT = { id: true, firstName: true, lastName: true } as const;
 
 export const ANNOUNCEMENT_INCLUDE = {
     author: { select: PERSON_SELECT },
@@ -58,7 +64,15 @@ export const ANNOUNCEMENT_INCLUDE = {
     seen: { select: { userId: true, seenAt: true, user: { select: PERSON_SELECT } }, orderBy: { seenAt: 'asc' } },
     comments: {
         where: { deletedAt: null },
-        select: { id: true, content: true, createdAt: true, editedAt: true, authorId: true, author: { select: PERSON_SELECT } },
+        select: {
+            id: true,
+            content: true,
+            createdAt: true,
+            editedAt: true,
+            authorId: true,
+            author: { select: PERSON_SELECT },
+            mentions: { select: { user: { select: MENTION_SELECT } }, orderBy: { userId: 'asc' } },
+        },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     },
     reactions: { select: { kind: true, userId: true, user: { select: PERSON_SELECT } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
@@ -124,32 +138,15 @@ function reactionsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementReactio
 }
 
 /**
- * « @Marie » vous cite si Marie est votre prénom — sans tenir compte des
- * accents ni des majuscules (« @stephane » cite Stéphane), le prénom entier
- * (« @Marie » ne cite pas Marielle, ni Marie-Claire).
- *
- * Calculé à la lecture, pas enregistré : rien n'est à tenir à jour quand un
- * commentaire est corrigé ou un prénom changé. Deux permanents du même prénom
- * se voient cités tous deux ; le texte ne dit pas mieux lequel. Cela ne sert
- * qu'à signaler le commentaire sur la carte : ni courriel, ni notification.
- */
-function mentionMatcher(firstName: string | null): ((content: string) => boolean) | null {
-    const name = firstName ? foldForSearchKey(firstName) : '';
-    if (!name) return null;
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`(?:^|[^\\p{L}\\p{N}])@${escaped}(?![\\p{L}\\p{N}-])`, 'u');
-    return (content) => pattern.test(foldForSearchKey(content));
-}
-
-/**
  * « Nouveau » se mesure à votre dernier « Vu » : ce qu'un autre a écrit depuis.
- * Vos propres commentaires ne le sont jamais — ils ne vous rouvrent rien, et
- * ne vous citent pas.
+ * Vos propres commentaires ne le sont jamais — ils ne vous rouvrent rien.
+ * « Vous mentionne » : l'auteur vous a choisi dans la liste « @ » (les lignes
+ * AnnouncementCommentMention, que syncCommentMentions tient d'accord avec le
+ * texte) — plus aucune devinette sur un prénom.
  */
 function commentsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementComment[] {
     const seenAt = row.seen.find((seen) => seen.userId === me.id)?.seenAt ?? null;
     const superAdmin = isSuperAdmin(me.accessLevel);
-    const mentionsMe = mentionMatcher(me.firstName);
     return row.comments.map((comment) => {
         const mine = comment.authorId !== null && comment.authorId === me.id;
         return {
@@ -161,7 +158,8 @@ function commentsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementComment[
             mine,
             canDelete: mine || superAdmin,
             isNew: seenAt !== null && !mine && comment.createdAt > seenAt,
-            mentionsMe: !mine && mentionsMe !== null && mentionsMe(comment.content),
+            mentions: comment.mentions.map(({ user }) => user),
+            mentionsMe: !mine && comment.mentions.some((mention) => mention.user.id === me.id),
         };
     });
 }
@@ -387,7 +385,13 @@ export async function syncAnnouncementLinks(announcementId: number, wanted: Link
 
 // ── commentaires ────────────────────────────────────────────────────────────
 
-export type CommentValidation = { ok: true; content: string } | { ok: false; status: number; error: string };
+/**
+ * `mentions` : les permanents choisis dans la liste « @ », par id. Absent
+ * (null), une correction garde ceux que le commentaire avait déjà.
+ */
+export type CommentValidation =
+    | { ok: true; content: string; mentions: number[] | null }
+    | { ok: false; status: number; error: string };
 
 export function validateCommentInput(body: unknown): CommentValidation {
     const raw = (body as { content?: unknown } | null)?.content;
@@ -397,7 +401,70 @@ export function validateCommentInput(body: unknown): CommentValidation {
     if (content.length > ANNOUNCEMENT_COMMENT_MAX_LENGTH) {
         return { ok: false, status: 400, error: `Un commentaire tient en ${ANNOUNCEMENT_COMMENT_MAX_LENGTH} caractères au plus.` };
     }
-    return { ok: true, content };
+    const rawMentions = (body as { mentions?: unknown }).mentions;
+    if (rawMentions === undefined || rawMentions === null) return { ok: true, content, mentions: null };
+    if (!Array.isArray(rawMentions) || !rawMentions.every((id) => Number.isSafeInteger(id) && id > 0)) {
+        return { ok: false, status: 400, error: 'Requête invalide' };
+    }
+    const mentions = [...new Set(rawMentions as number[])];
+    if (mentions.length > ANNOUNCEMENT_COMMENT_MAX_MENTIONS) {
+        return { ok: false, status: 400, error: `Un commentaire cite ${ANNOUNCEMENT_COMMENT_MAX_MENTIONS} personnes au plus.` };
+    }
+    return { ok: true, content, mentions };
+}
+
+const PERMANENT_LEVELS: AccessLevel[] = ['admin', 'super_admin'];
+
+type TransactionClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/**
+ * Met les mentions d'un commentaire d'accord avec son texte : un id demandé
+ * n'est gardé que s'il désigne un permanent (pas l'auteur lui-même) et que son
+ * « @Prénom » est bien dans le texte (findMentions, le même test que la carte).
+ * Synchronisées, jamais remplacées en bloc — ce que la correction ne touche pas
+ * reste tel quel. `wanted` null : celles du commentaire, revérifiées contre le
+ * nouveau texte. À appeler dans la transaction qui écrit le commentaire.
+ */
+export async function syncCommentMentions(
+    tx: TransactionClient,
+    comment: { id: number; authorId: number | null; content: string },
+    wanted: number[] | null,
+): Promise<void> {
+    const existing = (await tx.announcementCommentMention.findMany({ where: { commentId: comment.id }, select: { userId: true } }))
+        .map((row) => row.userId);
+    const ids = (wanted ?? existing).filter((id) => id !== comment.authorId);
+    const people = ids.length === 0
+        ? []
+        : await tx.user.findMany({ where: { id: { in: ids }, accessLevel: { in: PERMANENT_LEVELS } }, select: MENTION_SELECT });
+    const keep = new Set(findMentions(comment.content, people).map((mention) => mention.id));
+    const gone = existing.filter((id) => !keep.has(id));
+    const added = [...keep].filter((id) => !existing.includes(id));
+    if (gone.length > 0) await tx.announcementCommentMention.deleteMany({ where: { commentId: comment.id, userId: { in: gone } } });
+    if (added.length > 0) await tx.announcementCommentMention.createMany({ data: added.map((userId) => ({ commentId: comment.id, userId })) });
+}
+
+/**
+ * La liste « @ » : les permanents (accès Permanent ou Super Admin), vous
+ * excepté, par prénom puis nom. Le libellé inséré est le prénom, ou « Prénom
+ * Nom » quand un autre permanent porte le même prénom.
+ */
+export async function listMentionCandidates(me: CurrentUser): Promise<MentionCandidate[]> {
+    const rows = await prisma.user.findMany({
+        where: { accessLevel: { in: PERMANENT_LEVELS } },
+        select: MENTION_SELECT,
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }, { id: 'asc' }],
+    });
+    const firstKey = (row: MentionPerson) => row.firstName?.trim().toLowerCase() ?? '';
+    const sharedFirst = new Map<string, number>();
+    for (const row of rows) sharedFirst.set(firstKey(row), (sharedFirst.get(firstKey(row)) ?? 0) + 1);
+    return rows
+        .filter((row) => row.id !== me.id)
+        .flatMap((row) => {
+            const labels = mentionLabels(row);
+            if (labels.length === 0) return [];
+            const shared = (sharedFirst.get(firstKey(row)) ?? 0) > 1;
+            return [{ ...row, name: person({ ...row, email: null })!.name, label: shared ? labels[0] : labels[labels.length - 1] }];
+        });
 }
 
 /** Passée, une annonce se relit mais ne se discute plus : ni nouveau commentaire, ni correction. */

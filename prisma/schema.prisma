@@ -18,13 +18,13 @@ model News {
 }
 
 model User {
-  id                        Int                    @id @default(autoincrement())
-  email                     String?                @unique
+  id                        Int                          @id @default(autoincrement())
+  email                     String?                      @unique
   password                  String?
-  memberType                MemberType             @default(auditeur)
-  accessLevel               AccessLevel            @default(member)
-  createdAt                 DateTime               @default(now())
-  passwordNeedsChange       Boolean                @default(true)
+  memberType                MemberType                   @default(auditeur)
+  accessLevel               AccessLevel                  @default(member)
+  createdAt                 DateTime                     @default(now())
+  passwordNeedsChange       Boolean                      @default(true)
   firstName                 String?
   lastName                  String?
   homePhone                 String?
@@ -34,8 +34,8 @@ model User {
   nonProfitAffiliation      String?
   /// LEGACY: replaced by activityStatus + UserActivityEvent. For `db push`: keep
   /// this for the first push, run backfill.sql, THEN delete it and push again.
-  isActive                  Boolean?               @default(true)
-  activityStatus            UserActivityStatus     @default(ACTIVE)
+  isActive                  Boolean?                     @default(true)
+  activityStatus            UserActivityStatus           @default(ACTIVE)
   activityChangedAt         DateTime?
   /// UNAVAILABLE window, both ends inclusive, stored as UTC-midnight days.
   /// The EFFECTIVE status is computed from these at read time
@@ -43,62 +43,63 @@ model User {
   /// has elapsed, reads as ACTIVE. Nothing rewrites these rows on a schedule.
   unavailableFrom           DateTime?
   unavailableUntil          DateTime?
-  lastUpdated               DateTime?              @updatedAt
+  lastUpdated               DateTime?                    @updatedAt
   /// Lower-case, accent-folded « prénom nom email », maintained by the
   /// `user_search_key` trigger — never written by the app (whatever it writes is
   /// overwritten). Searched through `searchKeyVariants` (lib/search-normalize.ts).
   /// Created in prisma/migrations/0_baseline (Part 2).
-  searchKey                 String                 @default("")
+  searchKey                 String                       @default("")
   /// Soft-delete marker. When set, the user is treated as deleted everywhere:
   /// a global Prisma query extension (lib/prisma.ts) excludes rows with a
   /// non-null deletedAt from all user list/search reads.
   deletedAt                 DateTime?
   preferredDeliveryMethod   DeliveryMethod?
-  paymentThreshold          Decimal?               @default(21.00) @db.Decimal(10, 2)
-  currentBalance            Decimal?               @default(0.00) @db.Decimal(10, 2)
+  paymentThreshold          Decimal?                     @default(21.00) @db.Decimal(10, 2)
+  currentBalance            Decimal?                     @default(0.00) @db.Decimal(10, 2)
   preferredMediaFormatId    Int?
-  preferredMediaFormat      MediaFormat?           @relation("UserPreferredMediaFormat", fields: [preferredMediaFormatId], references: [id])
-  isAvailable               Boolean?               @default(true)
+  preferredMediaFormat      MediaFormat?                 @relation("UserPreferredMediaFormat", fields: [preferredMediaFormatId], references: [id])
+  isAvailable               Boolean?                     @default(true)
   availabilityNotes         String?
   specialization            String?
   saveType                  SaveType?
-  maxConcurrentAssignments  Int?                   @default(3)
+  maxConcurrentAssignments  Int?                         @default(3)
   notes                     String?
   civilityId                Int?
   civilityOther             String?
   addresses                 Address[]
-  assignmentsProcessedBy    Assignment[]           @relation("AssignmentsProcessedBy")
+  assignmentsProcessedBy    Assignment[]                 @relation("AssignmentsProcessedBy")
   assignmentReaders         AssignmentReader[]
   bills                     Bill[]
   books                     Book[]
   CoupsDeCoeur              CoupsDeCoeur[]
-  bookListVersionsFinalized BookListVersion[]      @relation("BookListVersionsFinalizedBy")
-  bookListVersionsDeleted   BookListVersion[]      @relation("BookListVersionsDeletedBy")
-  News                      News[]                 @relation("UserNews")
-  ordersAsAveugle           Orders[]               @relation("OrdersAsAveugle")
-  ordersProcessedBy         Orders[]               @relation("OrdersProcessedBy")
+  bookListVersionsFinalized BookListVersion[]            @relation("BookListVersionsFinalizedBy")
+  bookListVersionsDeleted   BookListVersion[]            @relation("BookListVersionsDeletedBy")
+  News                      News[]                       @relation("UserNews")
+  ordersAsAveugle           Orders[]                     @relation("OrdersAsAveugle")
+  ordersProcessedBy         Orders[]                     @relation("OrdersProcessedBy")
   payments                  Payment[]
-  billEventsPerformed       BillEvent[]            @relation("BillEventsPerformedBy")
-  orderEventsPerformed      OrderEvent[]           @relation("OrderEventsPerformedBy")
-  assignmentEventsPerformed AssignmentEvent[]      @relation("AssignmentEventsPerformedBy")
-  bookMergeEventsPerformed  BookMergeEvent[]       @relation("BookMergeEventsPerformedBy")
-  bookReviewEventsPerformed BookReviewEvent[]      @relation("BookReviewEventsPerformedBy")
-  activityEvents            UserActivityEvent[]    @relation("UserActivityEvents")
-  activityEventsPerformed   UserActivityEvent[]    @relation("UserActivityEventsBy")
-  audioTracksDeleted        DeletedAudioTrack[]    @relation("AudioTracksDeletedBy")
-  audioTracksRestored       DeletedAudioTrack[]    @relation("AudioTracksRestoredBy")
-  audioTracksPurged         DeletedAudioTrack[]    @relation("AudioTracksPurgedBy")
-  audioTrackEvents          AudioTrackEvent[]      @relation("AudioTrackEventsPerformedBy")
+  billEventsPerformed       BillEvent[]                  @relation("BillEventsPerformedBy")
+  orderEventsPerformed      OrderEvent[]                 @relation("OrderEventsPerformedBy")
+  assignmentEventsPerformed AssignmentEvent[]            @relation("AssignmentEventsPerformedBy")
+  bookMergeEventsPerformed  BookMergeEvent[]             @relation("BookMergeEventsPerformedBy")
+  bookReviewEventsPerformed BookReviewEvent[]            @relation("BookReviewEventsPerformedBy")
+  activityEvents            UserActivityEvent[]          @relation("UserActivityEvents")
+  activityEventsPerformed   UserActivityEvent[]          @relation("UserActivityEventsBy")
+  audioTracksDeleted        DeletedAudioTrack[]          @relation("AudioTracksDeletedBy")
+  audioTracksRestored       DeletedAudioTrack[]          @relation("AudioTracksRestoredBy")
+  audioTracksPurged         DeletedAudioTrack[]          @relation("AudioTracksPurgedBy")
+  audioTrackEvents          AudioTrackEvent[]            @relation("AudioTrackEventsPerformedBy")
   languages                 ReaderLanguage[]
-  civility                  Civility?              @relation(fields: [civilityId], references: [id])
+  civility                  Civility?                    @relation(fields: [civilityId], references: [id])
   passwordResetTokens       PasswordResetToken[]
-  announcementsWritten      Announcement[]         @relation("AnnouncementAuthor")
-  announcementsWithdrawn    Announcement[]         @relation("AnnouncementWithdrawnBy")
-  announcementLinks         AnnouncementLink[]     @relation("AnnouncementLinkUser")
+  announcementsWritten      Announcement[]               @relation("AnnouncementAuthor")
+  announcementsWithdrawn    Announcement[]               @relation("AnnouncementWithdrawnBy")
+  announcementLinks         AnnouncementLink[]           @relation("AnnouncementLinkUser")
   announcementsSeen         AnnouncementSeen[]
   announcementReactions     AnnouncementReaction[]
-  announcementComments      AnnouncementComment[]  @relation("AnnouncementCommentAuthor")
-  commentsDeletedByUser     AnnouncementComment[]  @relation("AnnouncementCommentDeletedBy")
+  announcementComments      AnnouncementComment[]        @relation("AnnouncementCommentAuthor")
+  commentsDeletedByUser     AnnouncementComment[]        @relation("AnnouncementCommentDeletedBy")
+  announcementMentions      AnnouncementCommentMention[]
 
   @@index([deletedAt])
 }
@@ -1287,20 +1288,37 @@ model Announcement {
 /// seulement masqué (`deletedAt`) : le journal des modifications garde la trace
 /// de ce qui a été écrit, et un commentaire disparu ne rouvre aucune annonce.
 model AnnouncementComment {
-  id             Int          @id @default(autoincrement())
+  id             Int                          @id @default(autoincrement())
   announcementId Int
-  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  announcement   Announcement                 @relation(fields: [announcementId], references: [id], onDelete: Cascade)
   authorId       Int?
-  author         User?        @relation("AnnouncementCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  author         User?                        @relation("AnnouncementCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   content        String
-  createdAt      DateTime     @default(now())
+  createdAt      DateTime                     @default(now())
   /// Posé par l'auteur quand il corrige son texte : « modifié » sous le commentaire.
   editedAt       DateTime?
   deletedAt      DateTime?
   deletedById    Int?
-  deletedBy      User?        @relation("AnnouncementCommentDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  deletedBy      User?                        @relation("AnnouncementCommentDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  mentions       AnnouncementCommentMention[]
 
   @@index([announcementId, createdAt])
+}
+
+/// Un permanent choisi dans la liste « @ » d'un commentaire : c'est cette ligne,
+/// pas le texte, qui fait « vous mentionne ». Le texte garde « @Marie » ; la
+/// ligne dit laquelle. Synchronisée à chaque écriture du commentaire (une
+/// mention dont le « @Prénom » a disparu du texte s'en va). Pas dans
+/// AUDITED_MODELS : le journal garde déjà le texte du commentaire, « @Marie »
+/// compris — comme une réaction, une mention n'y a rien à ajouter.
+model AnnouncementCommentMention {
+  commentId Int
+  comment   AnnouncementComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
 }
 
 /// Ce qu'une annonce cite : une fiche, une demande, une attribution ou une

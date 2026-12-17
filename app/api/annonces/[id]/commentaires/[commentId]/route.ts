@@ -8,6 +8,7 @@ import {
     isAnnouncementPast,
     PAST_ANNOUNCEMENT_COMMENT_ERROR,
     serializeAnnouncement,
+    syncCommentMentions,
     validateCommentInput,
 } from '@/lib/annonces/annonces';
 
@@ -32,10 +33,12 @@ async function respond(announcementId: number, me: Parameters<typeof serializeAn
 }
 
 /**
- * PATCH /api/annonces/[id]/commentaires/[commentId] — { content }
+ * PATCH /api/annonces/[id]/commentaires/[commentId] — { content, mentions? }
  *   Corriger SON commentaire, sur une annonce en cours. Les mots d'un collègue
  *   restent les siens : un super admin peut supprimer un commentaire, pas le
- *   réécrire.
+ *   réécrire. Les mentions suivent le texte : celle dont le « @Prénom » a été
+ *   effacé s'en va (syncCommentMentions) ; sans `mentions`, celles d'avant sont
+ *   revérifiées contre le nouveau texte.
  */
 export const PATCH = withAdmin(async (req, { me, params }) => {
     const { id, commentId } = await ids(params);
@@ -57,7 +60,14 @@ export const PATCH = withAdmin(async (req, { me, params }) => {
     }
     if (isAnnouncementPast(comment.announcement)) return NextResponse.json({ error: PAST_ANNOUNCEMENT_COMMENT_ERROR }, { status: 409 });
 
-    await prisma.announcementComment.update({ where: { id: commentId }, data: { content: checked.content, editedAt: new Date() } });
+    await prisma.$transaction(async (tx) => {
+        const updated = await tx.announcementComment.update({
+            where: { id: commentId },
+            data: { content: checked.content, editedAt: new Date() },
+            select: { id: true, authorId: true, content: true },
+        });
+        await syncCommentMentions(tx, updated, checked.mentions);
+    });
     return respond(id, me);
 });
 

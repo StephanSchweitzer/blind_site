@@ -74,9 +74,81 @@ export interface AnnouncementComment {
     canDelete: boolean;
     /** Écrit par un autre depuis votre « Vu ». */
     isNew: boolean;
-    /** Écrit par un autre, avec « @ » et votre prénom : « vous mentionne » sur la carte. */
+    /** Les permanents choisis dans la liste « @ » — en bleu dans le texte, gardés quand on le corrige. */
+    mentions: MentionPerson[];
+    /** Écrit par un autre, qui vous a choisi dans la liste « @ » : « vous mentionne » sur la carte. */
     mentionsMe: boolean;
 }
+
+// ── mentions ────────────────────────────────────────────────────────────────
+
+/** Un permanent qu'on peut citer : le texte porte « @Prénom », la ligne dit lequel. */
+export interface MentionPerson {
+    id: number;
+    firstName: string | null;
+    lastName: string | null;
+}
+
+/** Une ligne de la liste « @ » : MentionPerson, plus ce qui s'affiche et ce qui s'insère. */
+export interface MentionCandidate extends MentionPerson {
+    /** « Prénom Nom », pour la liste. */
+    name: string;
+    /**
+     * Ce qui suit le « @ » dans le texte : le prénom, ou « Prénom Nom » quand un
+     * autre permanent porte le même prénom — le lecteur doit savoir lequel.
+     */
+    label: string;
+}
+
+/**
+ * Les façons dont une mention peut s'écrire, la plus longue d'abord : « Marie
+ * Dupont » (insérée quand deux Marie existent), puis « Marie ». Sans prénom, le
+ * nom seul.
+ */
+export function mentionLabels(person: MentionPerson): string[] {
+    const first = person.firstName?.trim();
+    const last = person.lastName?.trim();
+    if (!first) return last ? [last] : [];
+    return last ? [`${first} ${last}`, first] : [first];
+}
+
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+
+/**
+ * Où le texte cite ces personnes : chaque « @Marie » (ou « @Marie Dupont »)
+ * précédé d'un début de texte ou d'un non-mot, et suivi d'une fin ou d'un
+ * caractère qui n'est ni lettre, ni chiffre, ni tiret (« @Marie » ne cite pas
+ * Marie-Claire). Majuscules indifférentes ; accents exacts — la liste insère
+ * le prénom tel qu'il est écrit. La plus longue étiquette l'emporte.
+ *
+ * Partagée par le serveur (qui ne garde une mention que si son « @ » est encore
+ * dans le texte) et la carte (qui la met en bleu) : les deux voient pareil.
+ */
+export function findMentions(content: string, people: MentionPerson[]): { start: number; end: number; id: number }[] {
+    const candidates = people
+        .flatMap((person) => mentionLabels(person).map((label) => ({ id: person.id, text: `@${label}`.toLowerCase() })))
+        .sort((a, b) => b.text.length - a.text.length);
+    if (candidates.length === 0) return [];
+    const lower = content.toLowerCase();
+    const found: { start: number; end: number; id: number }[] = [];
+    let from = 0;
+    for (let at = lower.indexOf('@', from); at !== -1; at = lower.indexOf('@', from)) {
+        from = at + 1;
+        if (at > 0 && WORD_CHAR.test(content[at - 1])) continue;
+        const match = candidates.find(({ text }) => {
+            if (!lower.startsWith(text, at)) return false;
+            const after = content[at + text.length];
+            return after === undefined || !(WORD_CHAR.test(after) || after === '-');
+        });
+        if (!match) continue;
+        found.push({ start: at, end: at + match.text.length, id: match.id });
+        from = at + match.text.length;
+    }
+    return found;
+}
+
+/** Au plus autant de mentions par commentaire : au-delà, c'est une annonce. */
+export const ANNOUNCEMENT_COMMENT_MAX_MENTIONS = 20;
 
 /**
  * Les nouveaux commentaires (depuis votre « Vu ») qui vous citent. Un ancien qui

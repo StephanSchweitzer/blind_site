@@ -14,8 +14,6 @@ export interface CurrentUser {
     id: number;
     email: string | null;
     accessLevel: string;
-    /** For « @Prénom » in annonce comments (lib/annonces/annonces.ts) — never for authorization. */
-    firstName: string | null;
     /** Read from the DB, not the token — see mayUseBackOffice. */
     passwordNeedsChange: boolean;
 }
@@ -59,7 +57,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     if (!email) return null;
     const me = await prisma.user.findFirst({
         where: { email },
-        select: { id: true, email: true, accessLevel: true, firstName: true, passwordNeedsChange: true },
+        select: { id: true, email: true, accessLevel: true, passwordNeedsChange: true },
     });
     if (me) setAuditActor({ actorId: me.id, actorEmail: me.email });
     return me;

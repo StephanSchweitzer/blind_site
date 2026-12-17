@@ -15,6 +15,7 @@ import { toast } from '@/hooks/use-toast';
 import { apiErrorToast, ApiErrorMessage } from '@/admin/ApiErrorMessage';
 import { DatePickerField, fromDayString, toDayString } from '@/admin/DatePickerField';
 import { UserSearchCombobox, type UserSearchResult } from '@/admin/UserSearchCombobox';
+import { MentionTextarea } from '@/admin/MentionTextarea';
 import { readUserError, toUserFacingError, UserFacingError } from '@/lib/user-error';
 import { parisDate, parisDateTimeDisplay } from '@/lib/paris-day';
 import { cn } from '@/lib/utils';
@@ -27,8 +28,10 @@ import {
     ANNOUNCEMENT_REACTIONS,
     mentionPhrase,
     newMentionsOf,
+    findMentions,
     type AnnouncementComment,
     type AnnouncementInput,
+    type MentionPerson,
     type AnnouncementItem,
     type AnnouncementLinkKind,
     type AnnouncementReactionKind,
@@ -386,12 +389,39 @@ function AnnouncementCard({
     );
 }
 
+const MENTION_HINT = 'Pour citer quelqu’un, écrivez « @ » puis choisissez-le dans la liste.';
+
+/**
+ * Le texte d'un commentaire, ses mentions en bleu : les « @Prénom » choisis
+ * dans la liste « @ » — ceux qui, chez la personne citée, font « vous
+ * mentionne ». Un « @ » tapé sans choisir reste du texte ordinaire, ce qui dit
+ * à l'auteur, d'un coup d'œil, qui a vraiment été cité.
+ */
+function CommentText({ comment }: { comment: AnnouncementComment }) {
+    const spans = findMentions(comment.content, comment.mentions);
+    if (spans.length === 0) return <>{comment.content}</>;
+    const parts: React.ReactNode[] = [];
+    let at = 0;
+    for (const span of spans) {
+        if (span.start > at) parts.push(comment.content.slice(at, span.start));
+        parts.push(
+            <span key={span.start} className={cn('font-semibold', ACCENT.text)}>
+                {comment.content.slice(span.start, span.end)}
+            </span>,
+        );
+        at = span.end;
+    }
+    if (at < comment.content.length) parts.push(comment.content.slice(at));
+    return <>{parts}</>;
+}
+
 /**
  * Les commentaires d'une annonce : une liste plate sous la carte, repliée sauf
  * quand un collègue a écrit depuis votre « Vu » — c'est pour eux que l'annonce
- * est revenue dans « En cours ». On répond à quelqu'un en écrivant « @Marie » :
+ * est revenue dans « En cours ». On répond à quelqu'un en le citant (« @Marie ») :
  * pas de fil, pas de notification ; le commentaire qui vous cite porte
- * « vous mentionne » (calculé par le serveur, lib/annonces/annonces.ts).
+ * « vous mentionne ». La liste « @ » est dans MentionTextarea, et c'est elle
+ * qui décide qui est cité : un nom tapé à la main ne cite personne.
  *
  * Passée, l'annonce se relit sans se discuter : plus de champ, et la partie
  * disparaît tout à fait si personne n'avait rien écrit.
@@ -413,6 +443,7 @@ function CommentThread({
     const toggleRef = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(item.newComments > 0);
     const [draft, setDraft] = useState('');
+    const [draftMentions, setDraftMentions] = useState<MentionPerson[]>([]);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<UserFacingError | null>(null);
     const [editingId, setEditingId] = useState<number | null>(null);
@@ -440,8 +471,9 @@ function CommentThread({
         setSaving(true);
         setError(null);
         try {
-            onChanged(await send(base, { method: 'POST', body: JSON.stringify({ content: draft }) }));
+            onChanged(await send(base, { method: 'POST', body: JSON.stringify({ content: draft, mentions: draftMentions.map((m) => m.id) }) }));
             setDraft('');
+            setDraftMentions([]);
         } catch (err) {
             setError(toUserFacingError(err));
         } finally {
@@ -517,7 +549,9 @@ function CommentThread({
                                     />
                                 ) : (
                                     <>
-                                        <p className="whitespace-pre-wrap break-words text-sm text-foreground">{comment.content}</p>
+                                        <p className="whitespace-pre-wrap break-words text-sm text-foreground">
+                                            <CommentText comment={comment} />
+                                        </p>
                                         {((comment.mine && !item.past) || comment.canDelete) && (
                                             <div className="flex flex-wrap gap-1">
                                                 {comment.mine && !item.past && (
@@ -563,17 +597,19 @@ function CommentThread({
                         <label htmlFor={ids.field} className="text-sm font-medium text-foreground">
                             Votre commentaire
                         </label>
-                        <Textarea
+                        <MentionTextarea
                             id={ids.field}
                             value={draft}
-                            onChange={(e) => { setDraft(e.target.value); setError(null); }}
+                            onValueChange={(value) => { setDraft(value); setError(null); }}
+                            mentions={draftMentions}
+                            onMentionsChange={setDraftMentions}
                             maxLength={ANNOUNCEMENT_COMMENT_MAX_LENGTH}
                             rows={2}
                             required
                             aria-describedby={`${ids.field}-hint ${ids.field}-count`}
                         />
                         <p id={`${ids.field}-hint`} className="text-sm text-muted-foreground">
-                            Pour répondre à quelqu’un, écrivez « @ » et son prénom.
+                            {MENTION_HINT}
                         </p>
                         <p id={`${ids.field}-count`} className="text-sm text-muted-foreground">
                             {remaining} caractère{remaining > 1 ? 's' : ''} restant{remaining > 1 ? 's' : ''}
@@ -609,6 +645,7 @@ function CommentEditor({
 }) {
     const fieldId = useId();
     const [text, setText] = useState(comment.content);
+    const [mentions, setMentions] = useState<MentionPerson[]>(comment.mentions);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<UserFacingError | null>(null);
     const remaining = ANNOUNCEMENT_COMMENT_MAX_LENGTH - text.length;
@@ -619,7 +656,7 @@ function CommentEditor({
         setSaving(true);
         setError(null);
         try {
-            onSaved(await send(url, { method: 'PATCH', body: JSON.stringify({ content: text }) }));
+            onSaved(await send(url, { method: 'PATCH', body: JSON.stringify({ content: text, mentions: mentions.map((m) => m.id) }) }));
         } catch (err) {
             setError(toUserFacingError(err));
             setSaving(false);
@@ -631,16 +668,21 @@ function CommentEditor({
             <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                 Votre commentaire
             </label>
-            <Textarea
+            <MentionTextarea
                 id={fieldId}
                 value={text}
-                onChange={(e) => { setText(e.target.value); setError(null); }}
+                onValueChange={(value) => { setText(value); setError(null); }}
+                mentions={mentions}
+                onMentionsChange={setMentions}
                 maxLength={ANNOUNCEMENT_COMMENT_MAX_LENGTH}
                 rows={2}
                 required
                 autoFocus
-                aria-describedby={`${fieldId}-count`}
+                aria-describedby={`${fieldId}-hint ${fieldId}-count`}
             />
+            <p id={`${fieldId}-hint`} className="text-sm text-muted-foreground">
+                {MENTION_HINT}
+            </p>
             <p id={`${fieldId}-count`} className="text-sm text-muted-foreground">
                 {remaining} caractère{remaining > 1 ? 's' : ''} restant{remaining > 1 ? 's' : ''}
             </p>
