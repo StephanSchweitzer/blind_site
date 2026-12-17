@@ -88,7 +88,7 @@ Pour masquer les annonces du tableau de bord, cliquez sur le titre « **Annonces
 Pour en écrire une, cliquez sur « **Ajouter une annonce** ». Seul le texte est obligatoire (1 000 caractères au plus). Deux champs facultatifs le complètent :
 
 - **Jusqu'au** : le dernier jour où l'annonce s'affiche. Le lendemain, elle passe d'elle-même dans « Passées », pour tout le monde. Sans date, elle reste jusqu'à ce qu'on la retire.
-- **Dossiers cités** : une ou plusieurs fiches, demandes, attributions ou factures (dix au plus). Choisissez le type ; pour une fiche, cherchez la personne par son nom ; pour les trois autres, indiquez leur numéro (celui qu'affichent les listes, « Demande #812 ») et cliquez sur « Ajouter ». Chaque dossier cité devient un lien sur l'annonce, qui l'ouvre directement ; « Retirer » l'enlève de la liste. Si un dossier est supprimé plus tard, son lien reste, barré. Les annonces ne s'affichent pas dans les dossiers eux-mêmes : un dossier montre sa propre note.
+- **Liée à** : une ou plusieurs fiches, demandes, attributions ou factures (dix au plus). Choisissez le type ; pour une fiche, cherchez la personne par son nom ; pour les trois autres, indiquez leur numéro (celui qu'affichent les listes, « Demande #812 ») et cliquez sur « Ajouter ». Chacune devient un lien sur l'annonce, qui l'ouvre directement ; « Retirer » l'enlève de la liste. Si l'une d'elles est supprimée plus tard, son lien reste, barré. Les annonces ne s'affichent pas dans les fiches, demandes, attributions ou factures elles-mêmes : une demande ou une attribution montre sa propre note.
 
 Une annonce ne remplace pas une note. Ce qui reste vrai d'une personne, d'une demande ou d'une attribution — une préférence, une consigne d'envoi — a sa place dans sa note.
 

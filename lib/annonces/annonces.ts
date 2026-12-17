@@ -266,12 +266,12 @@ export async function validateAnnouncementInput(body: unknown): Promise<Announce
             return { ok: false, status: 400, error: 'Un des liens de l’annonce est invalide.' };
         }
         const key = `${kind}:${id}`;
-        if (seen.has(key)) continue; // le même dossier cité deux fois : une seule ligne
+        if (seen.has(key)) continue; // la même cible donnée deux fois : une seule ligne
         seen.add(key);
         links.push({ kind: kind as AnnouncementLinkKind, id });
     }
     if (links.length > ANNOUNCEMENT_MAX_LINKS) {
-        return { ok: false, status: 400, error: `Une annonce cite ${ANNOUNCEMENT_MAX_LINKS} dossiers au plus.` };
+        return { ok: false, status: 400, error: `Une annonce est liée à ${ANNOUNCEMENT_MAX_LINKS} fiches, demandes, attributions ou factures au plus.` };
     }
     for (const link of links) {
         if (!(await linkTargetExists(link.kind, link.id))) return { ok: false, status: 400, error: NOT_FOUND_LINK[link.kind](link.id) };

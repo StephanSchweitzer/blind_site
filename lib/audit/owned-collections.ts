@@ -121,7 +121,7 @@ export const OWNED_COLLECTIONS: Record<string, OwnedCollection> = {
 
     // Les dossiers qu'une annonce cite. Une ligne de lien n'a pas de vie propre —
     // citer une demande de plus, c'est modifier l'annonce — donc tracée sur
-    // l'annonce : « Dossiers cités : Demande #812 → Demande #812 · Facture #40 ».
+    // l'annonce : « Liée à : Demande #812 → Demande #812 · Facture #40 ».
     AnnouncementLink: {
         owner: 'Announcement',
         ownerKey: 'announcementId',

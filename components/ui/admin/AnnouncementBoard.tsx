@@ -262,7 +262,7 @@ function AnnouncementCard({
             <p className="whitespace-pre-wrap break-words text-base">{item.content}</p>
 
             {item.links.length > 0 && (
-                <ul className="space-y-1 text-sm" aria-label="Dossiers cités">
+                <ul className="space-y-1 text-sm" aria-label="Liée à">
                     {item.links.map((link) => (
                         <li key={`${link.kind}:${link.id}`}>
                             <IntentLink
@@ -591,7 +591,7 @@ function AnnouncementForm({
 
             <fieldset className="space-y-2">
                 <legend className="text-sm font-medium text-foreground">
-                    Dossiers cités <span className="font-normal text-muted-foreground">(facultatif)</span>
+                    Liée à <span className="font-normal text-muted-foreground">(facultatif)</span>
                 </legend>
                 {links.length > 0 && (
                     <ul className="space-y-1">
@@ -617,7 +617,7 @@ function AnnouncementForm({
                     </ul>
                 )}
                 {full ? (
-                    <p className="text-sm text-muted-foreground">Une annonce cite {ANNOUNCEMENT_MAX_LINKS} dossiers au plus.</p>
+                    <p className="text-sm text-muted-foreground">Une annonce est liée à {ANNOUNCEMENT_MAX_LINKS} fiches, demandes, attributions ou factures au plus.</p>
                 ) : (
                     <div className="space-y-2">
                         <label htmlFor={ids.link} className="block text-sm text-muted-foreground">Type</label>
@@ -663,7 +663,7 @@ function AnnouncementForm({
                         )}
                     </div>
                 )}
-                <p className="text-sm text-muted-foreground">Chaque dossier cité devient un lien sur l’annonce.</p>
+                <p className="text-sm text-muted-foreground">Chaque élément ajouté devient un lien sur l’annonce.</p>
             </fieldset>
 
             {error && (

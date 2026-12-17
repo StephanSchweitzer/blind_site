@@ -190,7 +190,7 @@ const FIELD_LABELS: Record<string, string> = {
     // column on User, so neither can collide with one.
     addresses: 'Adresses',
     languages: 'Langues',
-    links: 'Dossiers cités',
+    links: 'Liée à',
     // Synthetic too: the books of a liste de livres (CoupsDeCoeurBooks), traced
     // by difference — see COLLECTION_DELTAS below.
     booksAdded: 'Livres ajoutés',
