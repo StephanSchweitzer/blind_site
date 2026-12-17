@@ -6,20 +6,40 @@ import { parseLimitParam, parsePageParam } from '@/lib/pagination';
 import {
     ANNOUNCEMENT_INCLUDE,
     listCurrentAnnouncements,
+    listLinkedAnnouncements,
     listPastAnnouncements,
     serializeAnnouncement,
     syncAnnouncementLinks,
     validateAnnouncementInput,
 } from '@/lib/annonces/annonces';
+import type { AnnouncementLinkKind } from '@/lib/annonces/types';
+
+/** Le paramètre qui demande les annonces d'un dossier, par type de dossier. */
+const LINK_PARAM: Record<AnnouncementLinkKind, string> = {
+    user: 'userId',
+    order: 'orderId',
+    assignment: 'assignmentId',
+    bill: 'billId',
+};
 
 /**
  * GET /api/annonces?etat=en-cours|vues|passees&page=&limit=
  *   « En cours » et « Vues » arrivent d'un coup, propres à qui les demande ;
  *   « Passées », page par page, les mêmes pour tous (lib/annonces/annonces.ts).
+ * GET /api/annonces?orderId=|assignmentId=|billId=|userId=
+ *   Les annonces en cours (pour tous) qui citent ce dossier — affichées dans le dossier.
  * POST /api/annonces — { content, endsOn, links }
  */
 export const GET = withAdmin(async (req, { me }) => {
     const sp = req.nextUrl.searchParams;
+    for (const [kind, param] of Object.entries(LINK_PARAM) as [AnnouncementLinkKind, string][]) {
+        const raw = sp.get(param);
+        if (raw === null) continue;
+        const id = Number(raw);
+        if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: 'Requête invalide' }, { status: 400 });
+        const items = await listLinkedAnnouncements(me, kind, id);
+        return NextResponse.json({ items, total: items.length });
+    }
     const etat = sp.get('etat');
     if (etat === 'passees') {
         const page = parsePageParam(sp.get('page'));

@@ -144,7 +144,7 @@ Comme indiqué précédemment, la page du dossier peut être ouverte en cliquant
 
 ![Membres - capture 19](/admin/aide/images/membres-19.jpg)
 
-Lorsque vous cliquez dessus, vous accédez au dossier de ce membre. À côté du nom, l'en-tête affiche le type de membre, le statut et la cotisation. Cliquez sur le statut pour le changer ou consulter son historique.
+Lorsque vous cliquez dessus, vous accédez au dossier de ce membre. À côté du nom, l'en-tête affiche le type de membre, le statut et la cotisation. Cliquez sur le statut pour le changer ou consulter son historique. Si des [annonces](/admin/aide/page-principale#annonces) en cours sont liées à cette personne, elles s'affichent sous l'en-tête, encadrées de bleu, quel que soit l'onglet ouvert.
 
 ![Membres - capture 20](/admin/aide/images/membres-20.jpg)
 

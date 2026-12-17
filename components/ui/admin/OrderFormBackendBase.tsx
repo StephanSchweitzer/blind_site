@@ -59,6 +59,7 @@ import type { LastReopen } from '@/lib/lastReopen';
 import { LastReopenLine } from '@/admin/LastReopenLine';
 import { PagePricingFields } from '@/admin/PagePricingFields';
 import { FilePostIts, type NoteFlush } from '@/admin/FilePostIts';
+import { LinkedAnnouncements } from '@/admin/AnnouncementBoard';
 import { type PagePricingForm, emptyPagePricing, pagePricingError } from '@/lib/orders/pagePricingForm';
 
 // N3 — required fields, visual top→bottom.
@@ -704,11 +705,13 @@ export function OrderFormBackendBase({
     return (
         <>
         <div>
-                {/* La note d'abord, en post-it, puis celle de l'attribution — avant
-                    le bandeau et le premier champ : c'est ce qu'on doit avoir lu
-                    avant de toucher à quoi que ce soit (FilePostIts). */}
+                {/* Les annonces en cours qui citent la demande, puis la note, en
+                    post-it, et celle de l'attribution — avant le bandeau et le
+                    premier champ : c'est ce qu'on doit avoir lu avant de toucher à
+                    quoi que ce soit (LinkedAnnouncements, FilePostIts). */}
                 {currentOrderId && (
-                <div className="mb-4">
+                <div className="mb-4 space-y-3">
+                    <LinkedAnnouncements kind="order" id={currentOrderId} />
                     <FilePostIts
                         note={formData.notes}
                         saveUrl={`/api/orders/${currentOrderId}/note`}

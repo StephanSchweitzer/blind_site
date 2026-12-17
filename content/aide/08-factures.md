@@ -94,7 +94,7 @@ Si le règlement est déjà arrivé, choisissez « **Payée** » dans « État d
 
 ## Modification et impression des factures
 
-Pour modifier une facture ou télécharger la version PDF à envoyer au client, cliquez sur la ligne correspondante. Cela ouvre le modal de modification de la facture.
+Pour modifier une facture ou télécharger la version PDF à envoyer au client, cliquez sur la ligne correspondante. Cela ouvre le modal de modification de la facture. Si des [annonces](/admin/aide/page-principale#annonces) en cours sont liées à la facture, elles s'affichent en haut du modal, encadrées de bleu.
 
 ### Un brouillon
 

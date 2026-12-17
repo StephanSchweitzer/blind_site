@@ -13,6 +13,8 @@ import { computeCotisationStatus } from '@/lib/cotisation';
 import { CotisationPill } from '@/components/ui/admin/CotisationStatusPill';
 import { getCurrentUser, isAdmin, isSuperAdmin } from '@/lib/auth/guards';
 import { MailingLabelButton } from '@/admin/MailingLabelButton';
+import { LinkedAnnouncements } from '@/admin/AnnouncementBoard';
+import { listLinkedAnnouncements } from '@/lib/annonces/annonces';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -74,6 +76,10 @@ export default async function DossierLayout({ children, params }: LayoutProps) {
         select: { cotisationYear: true, paymentDate: true, creationDate: true },
     });
     const cotisation = computeCotisationStatus(cotisationPayments);
+
+    // Les annonces en cours qui citent cette personne, sous l'en-tête et au-dessus
+    // des onglets : visibles quel que soit l'onglet ouvert.
+    const announcements = me ? await listLinkedAnnouncements(me, 'user', userId) : [];
 
     const fullName =
         [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Sans nom';
@@ -143,6 +149,10 @@ export default async function DossierLayout({ children, params }: LayoutProps) {
                     </div>
                 </CardContent>
             </Card>
+
+            {announcements.length > 0 && (
+                <LinkedAnnouncements kind="user" id={user.id} initialItems={announcements} headingLevel="h2" />
+            )}
 
             <DossierTabs userId={user.id} memberType={user.memberType} />
 

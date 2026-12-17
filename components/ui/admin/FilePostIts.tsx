@@ -15,9 +15,9 @@ import { cn } from '@/lib/utils';
 /**
  * Le haut d'une demande ou d'une attribution ouverte : sa note, puis la note du
  * dossier lié — côte à côte sur un écran large, l'une sous l'autre sur un
- * téléphone, toujours dans cet ordre. Les annonces du tableau de bord qui citent
- * ce dossier n'y sont plus (2026-12-16) : un dossier montre ses notes, une
- * annonce reste sur le tableau de bord.
+ * téléphone, toujours dans cet ordre. Les annonces qui citent ce dossier n'y
+ * sont pas mêlées : elles s'affichent au-dessus, à part, en bleu
+ * (LinkedAnnouncements) — la feuille rose reste la consigne propre au dossier.
  *
  * La note était le dernier champ du formulaire, juste au-dessus du bouton
  * d'enregistrement : on changeait une date et l'on enregistrait sans jamais

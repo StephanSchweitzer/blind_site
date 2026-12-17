@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, EyeOff, Link2, Megaphone, MessageSquare, Pencil, Plus, RotateCcw, SmilePlus, Trash2, Undo2, X } from 'lucide-react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { sectionAccent } from '@/components/admin/section-icons';
+import { TEXT_LINK } from '@/components/ui/admin/text-link';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -266,9 +267,12 @@ function AnnouncementCard({
 
     return (
         <article
+            id={`annonce-${item.id}`}
             aria-labelledby={headingId}
             className={cn(
-                'flex h-full flex-col gap-3 rounded-lg border bg-card p-4 text-foreground',
+                // L'ancre de « Voir l'annonce », depuis un dossier (LinkedAnnouncements) ;
+                // la marge garde la carte sous la barre du haut.
+                'flex h-full scroll-mt-28 flex-col gap-3 rounded-lg border bg-card p-4 text-foreground',
                 item.past ? 'border-border' : ACCENT.border,
             )}
         >
@@ -386,6 +390,132 @@ function AnnouncementCard({
                 <CommentThread item={item} name={name} onChanged={onChanged} />
             </div>
         </article>
+    );
+}
+
+// ── dans un dossier ─────────────────────────────────────────────────────────
+
+const LINK_PARAM: Record<AnnouncementLinkKind, string> = {
+    user: 'userId',
+    order: 'orderId',
+    assignment: 'assignmentId',
+    bill: 'billId',
+};
+
+/**
+ * Les annonces en cours qui citent un dossier, affichées dans ce dossier : la
+ * fiche d'une personne, la fenêtre d'une demande, d'une attribution ou d'une
+ * facture (lib/annonces/annonces.ts, listLinkedAnnouncements, dit pourquoi).
+ *
+ * Une ligne par annonce, pas sa carte : ni réactions, ni commentaires, ni
+ * « Vu », qui ne se font qu'à un endroit — sinon une annonce liée à vingt
+ * demandes vivrait en vingt exemplaires. « Voir l'annonce » ouvre la carte
+ * entière, dans un nouvel onglet comme la note liée de FilePostIts : la fenêtre
+ * du dossier reste ouverte, avec ce qu'on y a saisi.
+ *
+ * Le bleu des annonces, sur un cadre plein et sans feuille : rien ici ne doit
+ * se lire comme la note rose du dossier, qui reste la consigne propre à lui.
+ * Rien n'est affiché quand aucune annonce ne le cite — pas de « Aucune
+ * annonce » dans chaque fenêtre.
+ *
+ * `initialItems` quand le serveur les a déjà lues (la fiche d'une personne) ;
+ * sinon elles sont demandées à l'ouverture (les fenêtres de modification).
+ */
+export function LinkedAnnouncements({
+    kind,
+    id,
+    initialItems,
+    headingLevel: Heading = 'h3',
+    className,
+}: {
+    kind: AnnouncementLinkKind;
+    id: number;
+    initialItems?: AnnouncementItem[];
+    /** h3 dans une fenêtre, dont le titre est le h2 ; h2 sur la fiche. */
+    headingLevel?: 'h2' | 'h3';
+    className?: string;
+}) {
+    const [items, setItems] = useState<AnnouncementItem[]>(initialItems ?? []);
+    const headingId = useId();
+
+    useEffect(() => {
+        if (initialItems) return;
+        const controller = new AbortController();
+        fetch(`/api/annonces?${LINK_PARAM[kind]}=${id}`, { signal: controller.signal, cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data: { items: AnnouncementItem[] } | null) => { if (data) setItems(data.items); })
+            .catch(() => { /* une annonce manquante ne doit pas gêner l'ouverture du dossier */ });
+        return () => controller.abort();
+    }, [kind, id, initialItems]);
+
+    if (items.length === 0) return null;
+
+    return (
+        <section
+            aria-labelledby={headingId}
+            className={cn('rounded-lg border bg-card px-4 py-3 text-foreground', ACCENT.border, className)}
+        >
+            <Heading id={headingId} className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Megaphone className={cn('h-4 w-4', ACCENT.text)} aria-hidden="true" />
+                {items.length > 1 ? `${items.length} annonces en cours` : 'Annonce en cours'}
+            </Heading>
+            <ul className="divide-y divide-border">
+                {items.map((item) => <LinkedAnnouncementRow key={item.id} item={item} />)}
+            </ul>
+        </section>
+    );
+}
+
+function LinkedAnnouncementRow({ item }: { item: AnnouncementItem }) {
+    const textRef = useRef<HTMLParagraphElement>(null);
+    const [open, setOpen] = useState(false);
+    // Repliée sur trois lignes, « Voir plus » seulement si elle est vraiment
+    // coupée — mesuré, comme la note liée de FilePostIts : la largeur de la
+    // fenêtre en décide, pas le nombre de caractères.
+    const [cut, setCut] = useState(false);
+    useEffect(() => {
+        const el = textRef.current;
+        if (!el || open) return;
+        const observer = new ResizeObserver(() => setCut(el.scrollHeight > el.clientHeight + 1));
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [open, item.content]);
+
+    // L'onglet où elle se trouve pour vous : « Vues » si vous l'avez rangée
+    // (et que personne ne l'a commentée depuis), « En cours » sinon.
+    const inMyCurrent = !item.seenByMe || item.newComments > 0;
+    const href = `/admin/annonces${inMyCurrent ? '' : '?etat=vues'}#annonce-${item.id}`;
+
+    return (
+        <li className="py-2">
+            <p ref={textRef} className={cn('whitespace-pre-wrap break-words text-sm text-foreground', !open && 'line-clamp-3')}>
+                {item.content}
+            </p>
+            {(cut || open) && (
+                <button
+                    type="button"
+                    onClick={() => setOpen((o) => !o)}
+                    aria-expanded={open}
+                    className="mt-1 text-sm font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                >
+                    {open ? 'Voir moins' : 'Voir plus'}
+                </button>
+            )}
+            <p className="mt-1 text-sm text-muted-foreground">
+                {item.author?.name ?? 'Auteur inconnu'} · {parisDate(new Date(item.createdAt), PERSON_DAY)}
+                {item.endsOn && <> · jusqu’au {formatDay(item.endsOn)}</>}
+                {' · '}
+                <IntentLink
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Voir l’annonce : ${excerpt(item.content)}`}
+                    className={cn('font-medium whitespace-nowrap', TEXT_LINK)}
+                >
+                    Voir l’annonce
+                </IntentLink>
+            </p>
+        </li>
     );
 }
 

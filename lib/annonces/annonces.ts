@@ -243,6 +243,43 @@ export async function listCurrentAnnouncements(
     return { items, total: items.length };
 }
 
+/**
+ * Plafond des annonces lues pour un dossier. Au-delà, le dossier n'a plus une
+ * consigne en cours mais un fil, qui se lit sur /admin/annonces.
+ */
+export const LINKED_ANNOUNCEMENTS_CAP = 10;
+
+/**
+ * Les annonces en cours qui citent ce dossier (une fiche, une demande, une
+ * attribution, une facture), de la plus récente à la plus ancienne — affichées
+ * dans le dossier même (LinkedAnnouncements).
+ *
+ * Retirées en 2026-12-16 (« une annonce reste sur le tableau de bord »), puis
+ * remises le 2026-12-17 : celui qui corrige la demande #14 ou encaisse une
+ * cotisation ouvre le dossier par sa liste, pas par le tableau de bord, et
+ * l'annonce qui le cite parle justement de lui. Le lien ne doit pas ne servir
+ * qu'à naviguer dans un seul sens.
+ *
+ * « En cours » au sens de tous — ni retirée, ni passée — et non au vôtre : votre
+ * « Vu » vous range l'annonce sur le tableau de bord, il ne rend pas
+ * l'information fausse. Une annonce passée, elle, ne s'y montre plus : elle
+ * ferait croire ouvert ce qui ne l'est plus.
+ */
+export async function listLinkedAnnouncements(
+    me: CurrentUser,
+    kind: AnnouncementLinkKind,
+    id: number,
+): Promise<AnnouncementItem[]> {
+    const rows = await prisma.announcement.findMany({
+        where: { AND: [currentWhere(), { links: { some: { [TARGET_COLUMN[kind]]: id } } }] },
+        include: ANNOUNCEMENT_INCLUDE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: LINKED_ANNOUNCEMENTS_CAP,
+    });
+    const today = parisDayKey(new Date());
+    return rows.map((row) => serializeAnnouncement(row, me, today));
+}
+
 /** « Passées », page par page, de la plus récente à la plus ancienne. */
 export async function listPastAnnouncements(
     me: CurrentUser,

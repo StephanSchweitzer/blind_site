@@ -50,6 +50,7 @@ import { MailingLabelButton } from '@/components/ui/admin/MailingLabelButton';
 import { UserSearchCombobox } from '@/admin/UserSearchCombobox';
 import { EntitySearchCombobox } from '@/admin/EntitySearchCombobox';
 import { FilePostIts, type NoteFlush } from '@/admin/FilePostIts';
+import { LinkedAnnouncements } from '@/admin/AnnouncementBoard';
 import { BookAudioButton } from '@/admin/BookAudioButton';
 import { BookUsageLinks } from '@/admin/BookUsageLinks';
 import { InlineLoading } from '@/components/ui/inline-loading';
@@ -812,11 +813,13 @@ export function AssignmentFormBackendBase({
     return (
         <>
         <div>
-                {/* En modification, la note d'abord, en post-it, puis celle de la
-                    demande — avant le premier champ (FilePostIts).
+                {/* En modification, les annonces en cours qui citent l'attribution,
+                    puis la note, en post-it, et celle de la demande — avant le
+                    premier champ (LinkedAnnouncements, FilePostIts).
                     À la création, la note reste un champ du formulaire, plus bas. */}
                 {isEditMode && (
-                    <div className="mb-6">
+                    <div className="mb-6 space-y-3">
+                        <LinkedAnnouncements kind="assignment" id={Number(assignmentId)} />
                         <FilePostIts
                             note={formData.notes}
                             saveUrl={`/api/assignments/${assignmentId}/note`}
