@@ -10,7 +10,7 @@ import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import { ListBook, ListFeatured, ListNotes, orderedListBooks } from './list-book';
 import { ListLayoutPanel, layoutSavedLine, layoutSaverOf, type ListLayoutSaver } from './list-layout-panel';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
-import { LIST_LAYOUT_FIELDS, LIST_LAYOUT_PLACEMENT_FIELDS, LIST_LAYOUT_URL, sameListLayout, toListLayout, type ListLayout } from '@/lib/books/listLayout';
+import { LIST_LAYOUT_FIELDS, LIST_LAYOUT_TOGGLE_FIELDS, LIST_LAYOUT_URL, sameListLayout, toListLayout, type ListLayout } from '@/lib/books/listLayout';
 
 /**
  * Posé sur chaque ligne de livre de l'éditeur (BooksSection) : l'aperçu y lit
@@ -428,7 +428,7 @@ export function PdfPreviewPane({
         const previous = renderedDraft.current;
         renderedDraft.current = draft;
         const textOnly =
-            previous !== null && [...LIST_LAYOUT_FIELDS, ...LIST_LAYOUT_PLACEMENT_FIELDS].every((field) => previous[field] === draft[field]);
+            previous !== null && [...LIST_LAYOUT_FIELDS, ...LIST_LAYOUT_TOGGLE_FIELDS].every((field) => previous[field] === draft[field]);
         const delay = firstRender.current ? 0 : textOnly ? 800 : 300;
         firstRender.current = false;
         const timer = setTimeout(() => {

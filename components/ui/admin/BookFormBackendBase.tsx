@@ -1,5 +1,5 @@
 import { StickySubmitBar } from '@/components/ui/admin/StickySubmitBar';
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useLayoutEffect, useState, useMemo, useRef } from 'react';
 import { useReferenceData } from '@/components/admin/ReferenceDataProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,6 +17,7 @@ import { useWarnIfUnsavedChanges } from '@/components/userWarnIfUnsavedChanges';
 import { markToasted, useFormToast } from '@/hooks/useFormToast';
 import { apiErrorToast } from '@/admin/ApiErrorMessage';
 import { toUserFacingError, userErrorFromResponse } from '@/lib/user-error';
+import { toggleEmphasis, type EmphasisMark } from '@/lib/books/emphasis';
 
 interface Genre {
     id: string;
@@ -161,6 +162,57 @@ export function BookFormBackendBase({
                 ? value === '' ? undefined : Number(value)
                 : value,
         }));
+    };
+
+    /**
+     * G et I (ou Ctrl+B / Ctrl+I dans le champ) : la sélection de la présentation
+     * passe en gras ou en italique, en marques que le site et le PDF de la liste
+     * mettent en forme (lib/books/emphasis.ts). La sélection est reposée après le
+     * rendu — le texte vient d'être remplacé —, sur les mots désormais entourés.
+     */
+    const descriptionRef = useRef<HTMLTextAreaElement>(null);
+    const pendingSelection = useRef<{ start: number; end: number } | null>(null);
+    useLayoutEffect(() => {
+        const selection = pendingSelection.current;
+        const field = descriptionRef.current;
+        if (!selection || !field) return;
+        pendingSelection.current = null;
+        field.focus();
+        field.setSelectionRange(selection.start, selection.end);
+    }, [formData.description]);
+    const applyEmphasis = (kind: EmphasisMark) => {
+        const field = descriptionRef.current;
+        if (!field) return;
+        const next = toggleEmphasis(field.value, field.selectionStart, field.selectionEnd, kind);
+        if (next.value === field.value) {
+            field.focus();
+            return;
+        }
+        pendingSelection.current = { start: next.start, end: next.end };
+        // Par la saisie du navigateur (insertText) plutôt qu'en remplaçant la
+        // valeur : Ctrl+Z annule alors la mise en forme comme une frappe. Seul le
+        // morceau qui change est remplacé ; l'événement input passe par
+        // handleChange. Refusé (navigateur sans insertText), on remplace la valeur.
+        let from = 0;
+        while (from < field.value.length && from < next.value.length && field.value[from] === next.value[from]) from++;
+        let tail = 0;
+        while (
+            tail < field.value.length - from &&
+            tail < next.value.length - from &&
+            field.value[field.value.length - 1 - tail] === next.value[next.value.length - 1 - tail]
+        ) tail++;
+        field.focus();
+        field.setSelectionRange(from, field.value.length - tail);
+        const inserted = next.value.slice(from, next.value.length - tail);
+        const typed = inserted ? document.execCommand('insertText', false, inserted) : document.execCommand('delete');
+        if (!typed || field.value !== next.value) setFormData((prev) => ({ ...prev, description: next.value }));
+    };
+    const handleDescriptionKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+        const key = e.key.toLowerCase();
+        if (key !== 'b' && key !== 'i') return;
+        e.preventDefault();
+        applyEmphasis(key === 'b' ? 'bold' : 'italic');
     };
 
     /**
@@ -487,14 +539,45 @@ export function BookFormBackendBase({
                         </div>
 
                         <div className="space-y-2">
-                            <label htmlFor="description" className="text-sm font-medium text-foreground">
-                                Description
-                            </label>
+                            {/* G et I au bout de la ligne du libellé : aucune ligne de plus
+                                au formulaire. Pas de phrase d'aide : les marques se lisent
+                                telles quelles, la fiche publique et le PDF les mettent en forme. */}
+                            <div className="flex items-end justify-between gap-2">
+                                <label htmlFor="description" className="text-sm font-medium text-foreground">
+                                    Description
+                                </label>
+                                <div role="group" aria-label="Mise en forme de la description" className="flex gap-1">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="w-9 px-0 font-bold"
+                                        aria-label="Gras"
+                                        title="Gras (Ctrl + B)"
+                                        onClick={() => applyEmphasis('bold')}
+                                    >
+                                        G
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="w-9 px-0 italic"
+                                        aria-label="Italique"
+                                        title="Italique (Ctrl + I)"
+                                        onClick={() => applyEmphasis('italic')}
+                                    >
+                                        I
+                                    </Button>
+                                </div>
+                            </div>
                             <Textarea
+                                ref={descriptionRef}
                                 name="description"
                                 id="description"
                                 value={formData.description}
                                 onChange={handleChange}
+                                onKeyDown={handleDescriptionKeyDown}
                                 className="bg-field border-border text-foreground focus:ring-ring focus:border-ring placeholder:text-muted-foreground min-h-[150px]"
                                 placeholder="Décrire le livre pour aider les personnes à comprendre de quoi il s'agit."
                             />

@@ -21,7 +21,7 @@ import {
 } from '@/lib/user-enums';
 import { formatDay } from '@/lib/users/activityStatus';
 import { newsTypeLabels } from '@/types/news';
-import { DEFAULT_LIST_LAYOUT, GENRE_SEPARATOR_LABELS } from '@/lib/books/listLayout';
+import { DEFAULT_LIST_LAYOUT, DESCRIPTION_ALIGN_LABELS, GENRE_SEPARATOR_LABELS } from '@/lib/books/listLayout';
 import { FEATURED_SECTION } from '@/lib/books/listGenres';
 
 /**
@@ -329,6 +329,8 @@ const FIELD_LABELS: Record<string, string> = {
     contactText: 'Pour adresser une demande',
     contactAtTop: 'Contact en tête, dans l’encadré',
     contactAtEnd: 'Contact à la fin de la liste',
+    splitLongDescriptions: 'Présentations longues coupées entre deux pages',
+    descriptionAlign: 'Alignement des présentations',
     // Liste de livres : le titre donné à sa section « À la une ».
     featuredTitle: 'Titre de la section « À la une »',
 };
@@ -472,6 +474,7 @@ const ENUM_VALUE_LABELS: Record<string, Record<string, string>> = {
     'AudioTrackEvent.action':       AUDIO_TRACK_ACTION_LABELS,
     'TeamMember.section':           TEAM_SECTION_LABELS,
     'BookListLayout.genreSeparator': GENRE_SEPARATOR_LABELS,
+    'BookListLayout.descriptionAlign': DESCRIPTION_ALIGN_LABELS,
 };
 
 /**

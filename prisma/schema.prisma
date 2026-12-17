@@ -307,6 +307,10 @@ model BookListLayout {
   contactAtTop      Boolean  @default(true)
   /// Imprimer contactText à la fin de la liste.
   contactAtEnd      Boolean  @default(true)
+  /// Une présentation longue continue sur la page suivante ; faux = chaque notice d'un seul tenant.
+  splitLongDescriptions Boolean @default(true)
+  /// Alignement des présentations de livres : « left », « justify », « center » ou « right ».
+  descriptionAlign  String   @default("left")
   /// Qui a enregistré la mise en page en dernier : elle vaut pour toutes les listes, et le
   /// journal ne garde que 14 jours. Un id sans relation, lu à part par la route : une relation
   /// réalignerait tout le modèle User pour un seul nom affiché.

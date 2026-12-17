@@ -33,6 +33,7 @@ const FIELDS: { field: keyof ListLayoutSettings; label: string }[] = [
     { field: 'spaceBeforeGenre', label: 'Espace avant un genre' },
     { field: 'spaceAfterGenre', label: 'Espace sous un genre' },
     { field: 'genreSeparator', label: 'Entre deux genres' },
+    { field: 'descriptionAlign', label: 'Alignement des présentations' },
 ];
 
 /** Les deux textes fixes de la liste imprimée, dans l'ordre où elle les imprime. */
@@ -129,7 +130,7 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, onD
     };
 
     const change = (field: keyof ListLayoutSettings, raw: string) => {
-        const value = field === 'genreSeparator' ? raw : Number(raw);
+        const value = field === 'genreSeparator' || field === 'descriptionAlign' ? raw : Number(raw);
         // Chaque réglage est libre : l'espace avant un genre peut descendre sous celui
         // entre deux livres (CoupDeCoeurPDF, lastGap). Il en était empêché jusqu'en
         // décembre 2026, et ses petites valeurs restaient grisées sans qu'on sache pourquoi.
@@ -191,6 +192,21 @@ export function ListLayoutPanel({ id, labelledBy, focusOnOpen, saved, draft, onD
                     );
                 })}
             </div>
+
+            {/* Sous les menus, écrite comme les cases du contact : cochée, l'origine.
+                Pas de phrase d'aide : l'aperçu montre aussitôt ce qu'elle change. */}
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 py-1 text-sm text-foreground">
+                <Checkbox
+                    checked={draft.splitLongDescriptions}
+                    onCheckedChange={(checked) => {
+                        setError(null);
+                        onDraftChange({ ...draft, splitLongDescriptions: checked === true });
+                    }}
+                    disabled={isSaving}
+                    className="border-border"
+                />
+                Couper les présentations longues entre deux pages
+            </label>
 
             {textsOpen && (
                 <div id={textsId} className="grid gap-x-4 gap-y-3 2xl:grid-cols-2">

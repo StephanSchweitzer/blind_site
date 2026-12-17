@@ -4,6 +4,7 @@ import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import { multiCdCount, type PublicBook } from '@/lib/books/publicBook';
 import { groupListByGenre, sectionTitle } from '@/lib/books/listGenres';
 import { DEFAULT_LIST_LAYOUT, layoutLeading, type ListLayout } from '@/lib/books/listLayout';
+import { parseEmphasis, stripEmphasis } from '@/lib/books/emphasis';
 
 /**
  * Aucun mot n'est coupé en fin de ligne : un mot qui ne tient pas passe entier
@@ -37,6 +38,11 @@ const noHyphenation = (word: string): string[] => [word];
  * les valeurs d'origine sont celles décrites ici (11 pt, 14,5 pt d'interligne).
  */
 const TITLE = 16;
+
+/** Les marges haute et basse de la page, et la hauteur de texte qu'elles laissent sur une page A4 (842 pt). */
+const PAGE_MARGIN_TOP = 52;
+const PAGE_MARGIN_BOTTOM = 56;
+const PAGE_TEXT_HEIGHT = 842 - PAGE_MARGIN_TOP - PAGE_MARGIN_BOTTOM;
 
 /** Le blanc au-dessus et au-dessous de l'encadré — gardé quand il n'y a pas d'encadré (noticeSpace). */
 const NOTICE_MARGIN_TOP = 16;
@@ -92,7 +98,7 @@ const makeStyles = (layout: ListLayout) => {
               : layout.spaceBeforeGenre;
     const beforeGenre = Math.max(0, layout.spaceBeforeGenre - lastGap);
     return StyleSheet.create({
-        page: { paddingTop: 52, paddingBottom: 56, paddingHorizontal: 60, fontFamily: SERIF, fontSize: BODY, color: '#000000' },
+        page: { paddingTop: PAGE_MARGIN_TOP, paddingBottom: PAGE_MARGIN_BOTTOM, paddingHorizontal: 60, fontFamily: SERIF, fontSize: BODY, color: '#000000' },
 
         header: { flexDirection: 'row', alignItems: 'center' },
         logo: { width: LOGO_WIDTH, height: LOGO_WIDTH / LOGO_RATIO },
@@ -155,9 +161,14 @@ const makeStyles = (layout: ListLayout) => {
         // La ligne éditeur / année / pages / durée se lit avant le résumé, sous le
         // titre : on sait de quoi il s'agit (et combien ça dure) avant de lire.
         meta: { fontSize: META, lineHeight: `${layoutLeading(layout, META)}pt`, marginBottom: 4 },
-        bookDesc: { lineHeight: LEADING },
+        // L'alignement choisi (À gauche d'origine, voir noHyphenation) ne touche que la
+        // présentation et la note qui la suit : titre, auteur et genres gardent leur place.
+        bookDesc: { lineHeight: LEADING, textAlign: layout.descriptionAlign },
         // La note de la liste, en italique juste après la présentation.
-        bookNote: { fontStyle: 'italic', lineHeight: LEADING, marginTop: 2 },
+        bookNote: { fontStyle: 'italic', lineHeight: LEADING, marginTop: 2, textAlign: layout.descriptionAlign },
+        // Le gras et l'italique saisis dans la présentation (lib/books/emphasis.ts).
+        emphasisBold: { fontWeight: 'bold' },
+        emphasisItalic: { fontStyle: 'italic' },
         // La même, dans le texte d'une présentation coupée (voir BookEntry).
         bookNoteInline: { fontStyle: 'italic' },
 
@@ -285,6 +296,11 @@ type ListEntry = CoupDeCoeur['books'][number];
  * de quatre lignes (~95 signes chacune), pour qu'elle ait toujours de quoi se
  * couper — une présentation de trois lignes passerait entière à la page
  * suivante et laisserait la tête seule.
+ *
+ * Réglable depuis décembre 2026 (« Couper les présentations longues entre deux
+ * pages », lib/books/listLayout.ts) : décochée, aucune notice ne se coupe —
+ * plus de pages, mais chaque notice se lit d'un seul tenant. Le seuil reste
+ * quand elle est cochée, pour la même raison.
  */
 /** Ce que les notices lisent de la mise en page : ses styles, et ce qui en découle. */
 interface PdfLayout {
@@ -294,6 +310,10 @@ interface PdfLayout {
     /** Deux lignes de présentation (l'interligne), plus une marge d'arrondi : 30 pt à l'origine. */
     headMinPresenceAhead: number;
     genreRule: boolean;
+    /** Faux : aucune présentation ne se coupe, chaque notice d'un seul tenant (réglage « Couper les présentations longues… »). */
+    splitLongDescriptions: boolean;
+    /** Au-delà, une notice ne tient pas sur une page : elle se coupe même quand le réglage dit non (voir splitsAcrossPages). */
+    wholeMaxChars: number;
 }
 
 const makePdfLayout = (layout: ListLayout): PdfLayout => ({
@@ -301,9 +321,42 @@ const makePdfLayout = (layout: ListLayout): PdfLayout => ({
     splitMinChars: Math.round((400 * 11) / layout.bodySize),
     headMinPresenceAhead: 2 * layoutLeading(layout) + 1,
     genreRule: layout.genreSeparator === 'rule',
+    splitLongDescriptions: layout.splitLongDescriptions,
+    wholeMaxChars: Math.floor(((PAGE_TEXT_HEIGHT - 4 * layoutLeading(layout)) / layoutLeading(layout)) * ((95 * 11) / layout.bodySize) * 0.85),
 });
 
-const splitsAcrossPages = ({ book }: ListEntry, { splitMinChars }: PdfLayout) => (book.description?.length ?? 0) >= splitMinChars;
+/**
+ * Réglage décoché, une notice plus haute qu'une page se coupe quand même :
+ * d'un seul tenant (wrap={false}), react-pdf ne la repousse pas, il la pose
+ * par-dessus la notice d'avant (essayé en décembre 2026 : « Je, François
+ * Villon », 6 646 signes, imprimé sur la fin de « Je suis drôle »). Le seuil
+ * compte les lignes d'une page moins la tête (quatre interlignes), ~95 signes
+ * par ligne à 11 pt, et 15 % de marge pour les paragraphes qui finissent en
+ * ligne courte : ~3 800 signes à l'origine, une trentaine de livres du catalogue.
+ * Mesurée sans les marques de gras et d'italique, qui ne s'impriment pas.
+ */
+const splitsAcrossPages = ({ book }: ListEntry, { splitMinChars, splitLongDescriptions, wholeMaxChars }: PdfLayout) => {
+    const length = stripEmphasis(book.description ?? '').length;
+    return length >= splitMinChars && (splitLongDescriptions || length > wholeMaxChars);
+};
+
+/**
+ * La présentation, son gras et son italique en Text imbriqués. Passée par
+ * cleanText, unquoted et bindPunctuation d'abord : les marques ne gênent ni les
+ * guillemets ni les espaces insécables, et sont lues sur le texte final. Ni
+ * gras-italique (pas de police pour lui) ni imbrication : emphasis.ts n'en
+ * produit pas.
+ */
+const emphasized = (text: string, s: Styles) =>
+    parseEmphasis(text).map((segment, i) =>
+        segment.bold ? (
+            <Text key={i} style={s.emphasisBold}>{segment.text}</Text>
+        ) : segment.italic ? (
+            <Text key={i} style={s.emphasisItalic}>{segment.text}</Text>
+        ) : (
+            segment.text
+        ),
+    );
 
 /**
  * La ponctuation haute (« ? », « ! », « : », « ; ») et le guillemet fermant ne
@@ -416,7 +469,7 @@ const BookEntry = ({
                 <View wrap={false} id={id}>
                     {genre && <GenreTitle genre={genre} first={firstGenre} p={p} />}
                     <BookHead book={book} s={s} />
-                    {description && <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{description}</Text>}
+                    {description && <Text style={s.bookDesc} hyphenationCallback={noHyphenation}>{emphasized(description, s)}</Text>}
                     {noteText && <Text style={s.bookNote} hyphenationCallback={noHyphenation}>{noteText}</Text>}
                 </View>
                 <NoticeGap s={s} beforeGenre={beforeGenre} />
@@ -437,7 +490,7 @@ const BookEntry = ({
                 <BookHead book={book} s={s} />
             </View>
             <Text style={s.bookDesc} widows={Math.max(2, widows)} hyphenationCallback={noHyphenation}>
-                {description}
+                {description && emphasized(description, s)}
                 {noteText && <Text style={s.bookNoteInline}>{`\n${noteText}`}</Text>}
             </Text>
             <NoticeGap s={s} beforeGenre={beforeGenre} />

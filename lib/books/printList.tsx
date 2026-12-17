@@ -3,7 +3,7 @@
 import { loadOnDemand } from '@/lib/load-on-demand';
 import { printPdfBlob } from '@/lib/print-pdf';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
-import type { ListLayout } from '@/lib/books/listLayout';
+import { toListLayout, type ListLayout } from '@/lib/books/listLayout';
 import { listVersionsUrl, type ListVersionSnapshot } from '@/lib/books/listVersions';
 
 /**
@@ -41,5 +41,7 @@ export async function printListVersion(listId: number, version: { id: number; nu
     const body = await res.json().catch(() => null);
     if (!res.ok) throw new Error(body?.error || "Cette version n'a pas pu être chargée. Réessayez.");
     const snapshot = body as ListVersionSnapshot;
-    await printListPdf(snapshot.list, snapshot.layout, listPdfFileName(snapshot.list.title, version.number));
+    // Par toListLayout : une version finalisée avant un réglage n'en a pas la
+    // clé (listVersionSnapshot, snapshotLayout) et reprend sa valeur d'origine.
+    await printListPdf(snapshot.list, toListLayout(snapshot.layout), listPdfFileName(snapshot.list.title, version.number));
 }

@@ -19,6 +19,17 @@
 
 export type GenreSeparator = 'none' | 'rule';
 
+/**
+ * L'alignement des présentations de livres (décembre 2026, demandé par l'ECA),
+ * les seuls textes qu'il touche : titres, auteurs, genres, encadré et
+ * description de la liste gardent leur place. À gauche d'origine, et pour
+ * cause : sans coupure des mots (CoupDeCoeurPDF, noHyphenation), un texte
+ * justifié élargit les espaces des lignes courtes, et les lecteurs malvoyants
+ * lisent mieux des espaces réguliers. Le choix reste aux permanents, qui en
+ * voient l'effet dans l'aperçu.
+ */
+export type DescriptionAlign = 'left' | 'justify' | 'center' | 'right';
+
 /** Les réglages à menu : chacun n'accepte que ses valeurs proposées (LIST_LAYOUT_OPTIONS). */
 export interface ListLayoutSettings {
     /** Corps du texte, en points. */
@@ -32,6 +43,7 @@ export interface ListLayoutSettings {
     /** Blanc entre deux notices du même genre, en points. */
     spaceBetweenBooks: number;
     genreSeparator: GenreSeparator;
+    descriptionAlign: DescriptionAlign;
 }
 
 /**
@@ -49,6 +61,12 @@ export interface ListLayout extends ListLayoutSettings {
     contactAtTop: boolean;
     /** contactText à la fin de la liste. */
     contactAtEnd: boolean;
+    /**
+     * Une présentation longue continue sur la page suivante (vrai, l'origine) ;
+     * faux, chaque notice s'imprime d'un seul tenant, au prix de blancs en bas de
+     * page et de quelques pages de plus — un choix entre papier et lecture.
+     */
+    splitLongDescriptions: boolean;
 }
 
 /**
@@ -70,10 +88,12 @@ export const DEFAULT_LIST_LAYOUT: ListLayout = {
     spaceAfterGenre: 10,
     spaceBetweenBooks: 15,
     genreSeparator: 'none',
+    descriptionAlign: 'left',
     noticeText: ORIGINAL_NOTICE_TEXT,
     contactText: ORIGINAL_CONTACT_TEXT,
     contactAtTop: true,
     contactAtEnd: true,
+    splitLongDescriptions: true,
 };
 
 export type ListLayoutPlacement = 'contactAtTop' | 'contactAtEnd';
@@ -87,6 +107,11 @@ export type ListLayoutPlacement = 'contactAtTop' | 'contactAtEnd';
  * haut en bas).
  */
 export const LIST_LAYOUT_PLACEMENT_FIELDS: ListLayoutPlacement[] = ['contactAtTop', 'contactAtEnd'];
+
+/** Les réglages à case à cocher : le placement du contact, et la coupure des présentations. */
+export type ListLayoutToggle = ListLayoutPlacement | 'splitLongDescriptions';
+
+export const LIST_LAYOUT_TOGGLE_FIELDS: ListLayoutToggle[] = [...LIST_LAYOUT_PLACEMENT_FIELDS, 'splitLongDescriptions'];
 
 export type ListLayoutText = 'noticeText' | 'contactText';
 
@@ -142,6 +167,12 @@ export const LIST_LAYOUT_OPTIONS = {
         { value: 'none', label: 'Aucun' },
         { value: 'rule', label: 'Un trait court' },
     ],
+    descriptionAlign: [
+        { value: 'left', label: 'À gauche' },
+        { value: 'justify', label: 'Justifié' },
+        { value: 'center', label: 'Centré' },
+        { value: 'right', label: 'À droite' },
+    ],
 } satisfies { [K in keyof ListLayoutSettings]: LayoutOption<ListLayoutSettings[K]>[] };
 
 export const LIST_LAYOUT_FIELDS = Object.keys(LIST_LAYOUT_OPTIONS) as (keyof ListLayoutSettings)[];
@@ -178,7 +209,7 @@ export function parseListLayout(input: unknown): ListLayout | null {
         if (typeof text !== 'string' || layoutTextProblem(field, text)) return null;
         out[field] = normalizeLayoutText(text);
     }
-    for (const field of LIST_LAYOUT_PLACEMENT_FIELDS) {
+    for (const field of LIST_LAYOUT_TOGGLE_FIELDS) {
         if (typeof body[field] !== 'boolean') return null;
         out[field] = body[field];
     }
@@ -201,7 +232,7 @@ export function toListLayout(row: Partial<Record<keyof ListLayout, unknown>> | n
         const text = row[field];
         if (typeof text === 'string' && (text || field === 'noticeText')) out[field] = text;
     }
-    for (const field of LIST_LAYOUT_PLACEMENT_FIELDS) {
+    for (const field of LIST_LAYOUT_TOGGLE_FIELDS) {
         if (typeof row[field] === 'boolean') out[field] = row[field];
     }
     return out as ListLayout;
@@ -213,13 +244,18 @@ export const storedLayoutText = (field: ListLayoutText, text: string): string | 
 
 export const sameListLayout = (a: ListLayout, b: ListLayout) =>
     LIST_LAYOUT_FIELDS.every((field) => a[field] === b[field]) &&
-    LIST_LAYOUT_PLACEMENT_FIELDS.every((field) => a[field] === b[field]) &&
+    LIST_LAYOUT_TOGGLE_FIELDS.every((field) => a[field] === b[field]) &&
     LIST_LAYOUT_TEXT_FIELDS.every((field) => normalizeLayoutText(a[field]) === normalizeLayoutText(b[field]));
 
 /** L'interligne en points, arrondi au demi-point (11 pt × 1,32 → 14,5 pt, la valeur d'origine). */
 export const layoutLeading = (layout: ListLayout, size = layout.bodySize) => Math.round(((size * layout.lineSpacing) / 100) * 2) / 2;
 
 export const LIST_LAYOUT_URL = '/api/listes-de-livres/mise-en-page';
+
+/** L'alignement des présentations, en mots — pour le journal des modifications. */
+export const DESCRIPTION_ALIGN_LABELS: Record<DescriptionAlign, string> = Object.fromEntries(
+    LIST_LAYOUT_OPTIONS.descriptionAlign.map(({ value, label }) => [value, label]),
+) as Record<DescriptionAlign, string>;
 
 /** Le séparateur entre deux genres, en mots — pour le journal des modifications. */
 export const GENRE_SEPARATOR_LABELS: Record<GenreSeparator, string> = Object.fromEntries(

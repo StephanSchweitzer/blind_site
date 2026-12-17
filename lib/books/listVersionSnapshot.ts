@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { multiCdCount, toPublicBook, type PublicBook } from '@/lib/books/publicBook';
 import { visibleListEntries } from '@/lib/books/listEntries';
-import { toListLayout } from '@/lib/books/listLayout';
+import { DEFAULT_LIST_LAYOUT, toListLayout, type ListLayout } from '@/lib/books/listLayout';
 import type { ListVersionSnapshot } from '@/lib/books/listVersions';
 
 /**
@@ -44,7 +44,7 @@ export async function buildListSnapshot(listId: number): Promise<ListVersionSnap
                     featured: entry.featured,
                 })),
         },
-        layout: toListLayout(layoutRow),
+        layout: snapshotLayout(toListLayout(layoutRow)),
     };
     return JSON.parse(JSON.stringify(snapshot)) as ListVersionSnapshot;
 }
@@ -61,6 +61,23 @@ export async function buildListSnapshot(listId: number): Promise<ListVersionSnap
 function snapshotBook(book: PublicBook): PublicBook {
     const { cdCount, ...rest } = book;
     return multiCdCount(book) ? { ...rest, cdCount } : rest;
+}
+
+/**
+ * La mise en page telle qu'une version la garde, sans les réglages ajoutés en
+ * décembre 2026 (coupure et alignement des présentations) tant qu'ils gardent
+ * leur valeur d'origine — même raison que snapshotBook : les versions
+ * finalisées avant n'en ont pas la clé, et passeraient toutes pour modifiées.
+ * Relue, une version sans eux reprend l'origine (toListLayout, printListVersion),
+ * qui est bien ce qu'elle imprimait.
+ */
+function snapshotLayout(layout: ListLayout): Partial<ListLayout> {
+    const { splitLongDescriptions, descriptionAlign, ...rest } = layout;
+    return {
+        ...rest,
+        ...(splitLongDescriptions !== DEFAULT_LIST_LAYOUT.splitLongDescriptions && { splitLongDescriptions }),
+        ...(descriptionAlign !== DEFAULT_LIST_LAYOUT.descriptionAlign && { descriptionAlign }),
+    };
 }
 
 /** JSON aux clés triées : jsonb ne rend pas les clés dans l'ordre où on les a écrites. */

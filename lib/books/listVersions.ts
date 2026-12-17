@@ -15,7 +15,8 @@ import type { ListLayout } from '@/lib/books/listLayout';
 /** Ce que garde une version : de quoi rendre le PDF (CoupDeCoeurPDF) sans rien relire d'autre. */
 export interface ListVersionSnapshot {
     list: CoupDeCoeur;
-    layout: ListLayout;
+    /** Sans les réglages restés à leur valeur d'origine depuis leur ajout : relue par toListLayout. */
+    layout: Partial<ListLayout>;
 }
 
 /** Une ligne de l'historique, sans le contenu (chargé seulement pour imprimer). */

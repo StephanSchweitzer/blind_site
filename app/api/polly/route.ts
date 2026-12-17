@@ -5,6 +5,7 @@ import path from "path";
 import { put, list, del } from "@vercel/blob";
 import { prisma } from "@/lib/prisma";
 import { withoutAudit } from "@/lib/audit/context";
+import { stripEmphasis } from "@/lib/books/emphasis";
 
 const pollyClient = new PollyClient({
     region: 'us-east-1',
@@ -116,8 +117,10 @@ export async function POST(req: NextRequest) {
     const duration = book.readingDurationMinutes
         ? `Durée de l'enregistrement: ${formatMinutes(book.readingDurationMinutes)}. `
         : '';
+    // Sans les marques de gras et d'italique (lib/books/emphasis.ts) : la voix
+    // lirait les étoiles.
     const descPart = book.description
-        ? `Description: ${book.description}`
+        ? `Description: ${stripEmphasis(book.description)}`
         : 'Aucune description disponible.';
     let text = `${book.title}. écrit par ${book.author}. ${duration}${descPart}`;
     if (text.length > MAX_SPOKEN) text = text.slice(0, MAX_SPOKEN);

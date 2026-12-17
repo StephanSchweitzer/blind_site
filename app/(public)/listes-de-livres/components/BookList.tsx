@@ -3,6 +3,8 @@
 import React, { useId, useState } from 'react';
 import { ChevronDown, Star } from 'lucide-react';
 import type { PublicBook } from '@/lib/books/publicBook';
+import { EmphasisText } from '@/components/EmphasisText';
+import { parseEmphasis, sliceEmphasis, stripEmphasis } from '@/lib/books/emphasis';
 import { sectionSpine } from '@/lib/books/genreFamily';
 import { FEATURED_SECTION, groupListByGenre, sectionTitle } from '@/lib/books/listGenres';
 
@@ -18,13 +20,18 @@ const TruncatedDescription: React.FC<{ description: string, characterLimit?: num
                                                                                               description,
                                                                                               characterLimit = 200
                                                                                           }) => {
-    if (description.length <= characterLimit) {
-        return <>{description}</>;
+    // Bold and italic typed in the book form (lib/books/emphasis.ts): the limit
+    // and the cut are measured on the text without its marks, and the excerpt
+    // keeps the formatting — never a lone « ** » at the cut.
+    const segments = parseEmphasis(description);
+    const plain = stripEmphasis(description);
+    if (plain.length <= characterLimit) {
+        return <EmphasisText segments={segments} />;
     }
 
     // Cut at the last whole word: a hard cut at 200 left « 1940 au m… ».
     // A word longer than the whole limit (a URL) keeps the hard cut.
-    const cut = description.substring(0, characterLimit + 1);
+    const cut = plain.substring(0, characterLimit + 1);
     const lastSpace = cut.lastIndexOf(' ');
     const excerpt = (lastSpace > characterLimit / 2 ? cut.substring(0, lastSpace) : cut.substring(0, characterLimit))
         .replace(/[\s,;:.!?«(\-–—]+$/, '');
@@ -33,7 +40,7 @@ const TruncatedDescription: React.FC<{ description: string, characterLimit?: num
         // aria-hidden: the affordance is already carried by the title button's
         // own name, and "Cliquer pour…" reads as an instruction to click, which
         // is meaningless for a keyboard or screen-reader user (RGAA 13.10).
-        <>{excerpt}… <span aria-hidden="true" className="text-blue-700 dark:text-blue-300 font-medium hover:underline">Cliquer pour tout afficher</span></>
+        <><EmphasisText segments={sliceEmphasis(segments, excerpt.length)} />… <span aria-hidden="true" className="text-blue-700 dark:text-blue-300 font-medium hover:underline">Cliquer pour tout afficher</span></>
     );
 };
 

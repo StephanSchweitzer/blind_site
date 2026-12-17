@@ -10,6 +10,8 @@ import {
 import { ChevronDown, ChevronUp, Volume2, Filter, Clock, Calendar, User, X } from 'lucide-react';
 import { formatPublicationDate } from '@/lib/calendar-date';
 import { CdCountNote } from '@/components/CdCountNote';
+import { EmphasisText } from '@/components/EmphasisText';
+import { parseEmphasis, stripEmphasis } from '@/lib/books/emphasis';
 
 interface BookModalProps {
     book: PublicBook | null;
@@ -310,12 +312,13 @@ export const BookModal: React.FC<BookModalProps> = ({
                                 aria-labelledby="titre-description-livre"
                             >
                                 <p className="text-gray-800 dark:text-gray-200 whitespace-pre-wrap text-sm sm:text-base leading-relaxed">
-                                    {book.description || 'Aucune description disponible.'}
+                                    {/* Le gras et l'italique saisis dans la fiche (lib/books/emphasis.ts). */}
+                                    {book.description ? <EmphasisText segments={parseEmphasis(book.description)} /> : 'Aucune description disponible.'}
                                 </p>
                             </div>
 
                             <div className="flex flex-col gap-3 mt-auto">
-                                {book.description && book.description.length > 200 && (
+                                {book.description && stripEmphasis(book.description).length > 200 && (
                                     <button
                                         onClick={() => setIsExpanded(!isExpanded)}
                                         className="flex items-center justify-center gap-2

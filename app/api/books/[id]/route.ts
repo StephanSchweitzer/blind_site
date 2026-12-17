@@ -12,6 +12,7 @@ import {
 import { BookUpdateInputSchema } from '@/types/api/book.api';
 import { isRecordNotFound, unexpectedErrorResponse } from '@/lib/api-errors';
 import { blankToNull } from '@/lib/blank-to-null';
+import { stripEmphasis } from '@/lib/books/emphasis';
 
 /**
  * Applies to every handler in this file (GET/PUT are quick single-row
@@ -215,7 +216,9 @@ export const PUT = withAdmin(async (req, { params }) => {
         const spokenFieldsChanged =
             (title !== undefined && title !== current.title) ||
             (author !== undefined && author !== current.author) ||
-            (description !== undefined && (description ?? null) !== current.description);
+            // Comparée sans ses marques de gras et d'italique, que l'annonce ne lit
+            // pas (stripEmphasis) : mettre un mot en gras ne paie pas une nouvelle synthèse.
+            (description !== undefined && stripEmphasis(description ?? '') !== stripEmphasis(current.description ?? ''));
 
         updatedBook = await prisma.book.update({
             where: { id: bookId },

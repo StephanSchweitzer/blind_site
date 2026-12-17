@@ -82,6 +82,12 @@ Je vais rechercher « romain français », puis je cliquerai dessus
 
 Le livre est désormais classé dans la catégorie « Roman français ».
 
+### Gras et italique dans la description
+
+Pour mettre des mots en relief dans la description (un prix littéraire, un titre d'œuvre), sélectionnez-les, puis cliquez sur « **G** » (gras) ou « **I** » (italique), au bout de la ligne « Description » ; **Ctrl + B** et **Ctrl + I** (**⌘ + B** et **⌘ + I** sur un Mac) font de même, et **Ctrl + Z** annule une mise en forme comme une frappe. Les mots s'entourent d'étoiles : `**mots en gras**`, `*mots en italique*`. Cliquez de nouveau sur le même bouton, mots sélectionnés, pour retirer la mise en forme. Sans sélection, le bouton pose les deux marques et le curseur entre elles : tapez les mots.
+
+Les étoiles restent dans le champ ; la fiche du livre sur le site, la liste de livres sur le site et la liste imprimée les remplacent par le gras ou l'italique. L'annonce parlée de la description ne les lit pas. Une mise en forme ne passe pas d'une ligne à l'autre, et un même mot ne peut pas être à la fois en gras et en italique.
+
 Au bas du modal « Ajouter un livre », vous trouverez deux cases à cocher. La première, « Disponible », indique si le livre dispose d'un enregistrement et s'il est prêt à être envoyé aux Auditeurs s'ils en font la demande.
 
 La seconde, « Masqué du catalogue public », signifie que le livre est « masqué » sur la partie du site accessible au public. Cochez cette case lorsque vous ajoutez une œuvre controversée et que vous ne souhaitez pas qu'elle apparaisse sur le site public.
