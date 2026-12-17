@@ -118,6 +118,23 @@ export const OWNED_COLLECTIONS: Record<string, OwnedCollection> = {
         delta: { identify: (row) => String(row.bookId), note: (row) => text(row.note) },
         restorable: { noun: ['livre', 'livres'] },
     },
+
+    // Les dossiers qu'une annonce cite. Une ligne de lien n'a pas de vie propre —
+    // citer une demande de plus, c'est modifier l'annonce — donc tracée sur
+    // l'annonce : « Dossiers cités : Demande #812 → Demande #812 · Facture #40 ».
+    AnnouncementLink: {
+        owner: 'Announcement',
+        ownerKey: 'announcementId',
+        field: 'links',
+        describe: (row) => {
+            if (typeof row.userId === 'number') return `Fiche #${row.userId}`;
+            if (typeof row.orderId === 'number') return `Demande #${row.orderId}`;
+            if (typeof row.assignmentId === 'number') return `Attribution #${row.assignmentId}`;
+            if (typeof row.billId === 'number') return `Facture #${row.billId}`;
+            return null;
+        },
+        separator: ' · ',
+    },
 };
 
 /** The collections whose rows travel in `owner`'s DELETE snapshot. */

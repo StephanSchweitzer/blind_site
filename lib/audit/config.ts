@@ -55,7 +55,7 @@ export const AUDITED_MODELS = new Set([
     'PracticalInfo',
     'MembershipOption',
     'AudioTrackEvent',
-    'PostIt',
+    'Announcement',
 ]);
 
 export function isAuditedModel(model: string | undefined): boolean {

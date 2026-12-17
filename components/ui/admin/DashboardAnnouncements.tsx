@@ -2,11 +2,12 @@
 
 import { useId, useState, useSyncExternalStore } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { PostItBoard } from '@/admin/PostItBoard';
+import { AnnouncementBoard } from '@/admin/AnnouncementBoard';
 import { AideLink } from '@/components/ui/admin/AideLink';
 import { cn } from '@/lib/utils';
-import type { PostItItem } from '@/lib/post-its/types';
+import type { AnnouncementItem } from '@/lib/annonces/types';
 
+// La clé d'avant le renommage : qui avait masqué les post-its retrouve les annonces masquées.
 const SHOWN_KEY = 'eca.dashboard.postIts.shown';
 const countFormat = new Intl.NumberFormat('fr-FR');
 
@@ -51,28 +52,29 @@ function writeShown(shown: boolean) {
 }
 
 /**
- * La section « Post-its » du tableau de bord, que chacun peut masquer : une
+ * La section « Annonces » du tableau de bord, que chacun peut masquer : une
  * flèche à côté du titre, comme celle du bandeau « À traiter ».
  *
- * Affichée par défaut — elle l'était avant le bouton, et un post-it est fait
- * pour être vu. Masquée, le titre garde le nombre de post-its ouverts
- * (« Post-its · 3 ») : un titre seul se lirait pareil chaque jour et ne
- * donnerait aucune raison de rouvrir.
+ * Affichée par défaut — elle l'était avant le bouton, et une annonce est faite
+ * pour être vue. Masquée, le titre garde le nombre d'annonces que vous n'avez
+ * pas encore vues (« Annonces · 3 ») : un titre seul se lirait pareil chaque
+ * jour et ne donnerait aucune raison de rouvrir. Masquer la section ne marque
+ * rien comme vu : seul le bouton « Vu » le fait.
  *
  * Le bouton est DANS le h2 (le motif « disclosure » des titres) : la section
  * reste dans le plan des titres, ce qu'un <summary> aurait aplati. Le tableau
- * est masqué par `hidden`, pas démonté : un post-it en cours d'écriture
+ * est masqué par `hidden`, pas démonté : une annonce en cours d'écriture
  * survit au repli, et le nombre affiché suit celui que le tableau recharge.
  */
-export function DashboardPostIts({ initialItems, initialTotal }: { initialItems: PostItItem[]; initialTotal: number }) {
+export function DashboardAnnouncements({ initialItems, initialTotal }: { initialItems: AnnouncementItem[]; initialTotal: number }) {
     const boardId = useId();
     const shown = useSyncExternalStore(subscribe, readShown, () => true);
     const [total, setTotal] = useState(initialTotal);
 
     return (
-        <section className="mb-10" aria-labelledby="dashboard-post-its">
+        <section className="mb-10" aria-labelledby="dashboard-annonces">
             <div className={cn('flex flex-wrap items-center justify-between gap-2 px-1', shown && 'mb-4')}>
-                <h2 id="dashboard-post-its" className="text-lg font-semibold text-foreground">
+                <h2 id="dashboard-annonces" className="text-lg font-semibold text-foreground">
                     <button
                         type="button"
                         aria-expanded={shown}
@@ -80,7 +82,7 @@ export function DashboardPostIts({ initialItems, initialTotal }: { initialItems:
                         onClick={() => writeShown(!shown)}
                         className="-mx-2 inline-flex items-center gap-2 rounded-md px-2 py-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                        Post-its
+                        Annonces
                         {!shown && total > 0 && (
                             <span className="font-normal text-muted-foreground">
                                 · <span className="tabular-nums">{countFormat.format(total)}</span>
@@ -92,10 +94,10 @@ export function DashboardPostIts({ initialItems, initialTotal }: { initialItems:
                         />
                     </button>
                 </h2>
-                <AideLink section="page-principale" anchor="post-its" />
+                <AideLink section="page-principale" anchor="annonces" />
             </div>
             <div id={boardId} hidden={!shown}>
-                <PostItBoard initialItems={initialItems} initialTotal={initialTotal} mode="dashboard" onTotalChange={setTotal} />
+                <AnnouncementBoard initialItems={initialItems} initialTotal={initialTotal} mode="dashboard" onTotalChange={setTotal} />
             </div>
         </section>
     );

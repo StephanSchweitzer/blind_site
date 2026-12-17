@@ -56,7 +56,8 @@ search indexes, the `orders_billed_requires_bill` CHECK, the functions
 the `user_search_key` trigger, the `search_vocabulary` materialized view, the role's
 `idle_in_transaction_session_timeout`, and the `unaccent` / `pg_trgm` extensions — plus,
 since `20260924175521_book_search_trgm_indexes`, the trigram indexes `idx_book_*_trgm` on
-`lower(immutable_unaccent(col))`. Prisma
+`lower(immutable_unaccent(col))`, and since `20261217060000_annonces` the CHECK
+`announcement_link_one_target` (exactly one target per `AnnouncementLink` row). Prisma
 never creates, changes or drops them, so change them in a hand-edited migration. Keep such an
 index an *expression*: one on a bare column is visible to Prisma, and `migrate dev` then
 treats it as drift and wants to drop it. The catalogue search SQL (`lib/books/bookList.ts`)
@@ -171,6 +172,7 @@ touch `app/`, `lib/` or `components/`. These are the rows where the three column
 | duplicates / merge queue | Doublons | `Book.needsReview` / `id_arbre`; `/admin/review`; `BookMergeEvent`; `BookReviewEvent` (every decision, for stats) |
 | bill / invoice | Facture | `Bill` model; `/admin/bills`; `/api/bills` |
 | trash / recycle bin (audio) | Corbeille | `DeletedAudioTrack`; `/admin/audio-corbeille`; `lib/audio/trash.ts` |
+| announcements *(formerly dashboard post-its)* | Annonces | `Announcement` model; `/admin/annonces`; `/api/annonces` — « post-it » now means a demande/attribution **note** (`FilePostIts`) |
 
 **Two separate "admin" axes — don't conflate them:**
 - `accessLevel` (permission): `member` → "Membre", `admin` → **"Permanent"**, `super_admin` → "Super Admin".

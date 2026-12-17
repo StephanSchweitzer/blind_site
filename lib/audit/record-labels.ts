@@ -80,8 +80,8 @@ const userName = (row: Row, prefix = ''): string =>
 const label = (title: string | null, subtitle: string | null = null): AuditRecordLabel | null =>
     title === null ? null : { title, subtitle };
 
-/** Les premiers mots d'un post-it, sur une ligne — son seul « nom ». */
-function postItExcerpt(value: unknown): string | null {
+/** Les premiers mots d'une annonce, sur une ligne — son seul « nom ». */
+function announcementExcerpt(value: unknown): string | null {
     const text = str(value)?.replace(/\s+/g, ' ');
     if (!text) return null;
     return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
@@ -259,12 +259,12 @@ const SOURCES: Record<string, LabelSource> = {
         fromSnapshot: (snap) => label(str(snap.title)),
     },
 
-    // Un post-it n'a pas de titre : le début de son texte en tient lieu.
-    PostIt: {
+    // Une annonce n'a pas de titre : le début de son texte en tient lieu.
+    Announcement: {
         query: (ids) => Prisma.sql`
-            SELECT id::text AS key, content FROM "PostIt" WHERE id IN (${Prisma.join(ids)})`,
-        build: (row) => label(postItExcerpt(row.content)),
-        fromSnapshot: (snap) => label(postItExcerpt(snap.content)),
+            SELECT id::text AS key, content FROM "Announcement" WHERE id IN (${Prisma.join(ids)})`,
+        build: (row) => label(announcementExcerpt(row.content)),
+        fromSnapshot: (snap) => label(announcementExcerpt(snap.content)),
     },
 
     // No fromSnapshot: AudioTrackEvent rows are create-only, so a DELETE
@@ -344,12 +344,8 @@ const FK_FIELD_TARGETS: Record<string, string> = {
     'Book.addedById': 'User',
     'CoupsDeCoeur.addedById': 'User',
     'News.authorId': 'User',
-    'PostIt.authorId': 'User',
-    'PostIt.doneById': 'User',
-    'PostIt.userId': 'User',
-    'PostIt.orderId': 'Orders',
-    'PostIt.assignmentId': 'Assignment',
-    'PostIt.billId': 'Bill',
+    'Announcement.authorId': 'User',
+    'Announcement.withdrawnById': 'User',
     'AudioTrackEvent.performedById': 'User',
     'AudioTrackEvent.bookId': 'Book',
 };

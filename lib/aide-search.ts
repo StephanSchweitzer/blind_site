@@ -68,9 +68,11 @@ export const AIDE_SYNONYMS: Record<string, string[]> = {
     utilisateur: ['membre', 'fiche'],
     adherent: ['membre', 'cotisation'],
 
-    // Les post-its (« postit » tapé d'un trait, « mémo »).
-    postit: ['post'],
-    memo: ['post'],
+    // Les post-its du tableau de bord sont devenus les annonces (2026-12-16) ;
+    // « post-it » tapé d'un trait ou non doit y mener.
+    postit: ['annonces'],
+    post: ['annonces'],
+    memo: ['annonces'],
 
     // L'argent.
     reglement: ['paiement'],

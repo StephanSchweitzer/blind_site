@@ -1,0 +1,323 @@
+import 'server-only';
+import { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { isSuperAdmin, type CurrentUser } from '@/lib/auth/guards';
+import { toDayStart } from '@/lib/users/activityStatus';
+import { parisDayKey } from '@/lib/paris-day';
+import { getUserDisplayName, getUserNameOnly } from '@/lib/users/displayName';
+import { recordHref } from '@/lib/audit/labels';
+import {
+    ANNOUNCEMENT_LINK_LABELS,
+    ANNOUNCEMENT_MAX_LENGTH,
+    ANNOUNCEMENT_MAX_LINKS,
+    ANNOUNCEMENT_REACTIONS,
+    type AnnouncementInput,
+    type AnnouncementItem,
+    type AnnouncementLink,
+    type AnnouncementLinkKind,
+    type AnnouncementPerson,
+    type AnnouncementReactionSummary,
+} from './types';
+
+/**
+ * Les annonces : lecture, mise en forme et validation, partagées par le tableau
+ * de bord, la page /admin/annonces et l'API (app/api/annonces).
+ *
+ * Les droits : tout permanent lit les annonces, clique « Vu » pour lui-même et
+ * réagit ; seuls l'auteur et un super admin modifient une annonce, la retirent
+ * pour tous ou la remettent. Aucune ne se supprime : passée, elle reste dans
+ * « Passées », comme référence (app/api/annonces/[id]).
+ *
+ * « Passée » se calcule à la lecture — retirée, ou son dernier jour derrière —
+ * comme le statut d'activité d'un membre : aucune tâche ne réécrit la ligne le
+ * lendemain.
+ */
+
+const PERSON_SELECT = { id: true, firstName: true, lastName: true, email: true } as const;
+const NAMED_SELECT = { ...PERSON_SELECT, civility: { select: { name: true } } } as const;
+
+export const ANNOUNCEMENT_INCLUDE = {
+    author: { select: PERSON_SELECT },
+    withdrawnBy: { select: PERSON_SELECT },
+    links: {
+        orderBy: { id: 'asc' },
+        select: {
+            id: true,
+            user: { select: { ...NAMED_SELECT, deletedAt: true } },
+            order: {
+                select: { id: true, deletedAt: true, aveugle: { select: NAMED_SELECT }, catalogue: { select: { title: true } } },
+            },
+            assignment: { select: { id: true, deletedAt: true, catalogue: { select: { title: true } } } },
+            bill: { select: { id: true, deletedAt: true, isActive: true, client: { select: NAMED_SELECT } } },
+        },
+    },
+    seen: { select: { userId: true, user: { select: PERSON_SELECT } }, orderBy: { seenAt: 'asc' } },
+    reactions: { select: { kind: true, userId: true, user: { select: PERSON_SELECT } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+} satisfies Prisma.AnnouncementInclude;
+
+type AnnouncementRow = Prisma.AnnouncementGetPayload<{ include: typeof ANNOUNCEMENT_INCLUDE }>;
+type LinkRow = AnnouncementRow['links'][number];
+
+/** Le prénom et le nom, sans civilité — c'est un collègue, pas un destinataire. */
+function person(user: { id: number; firstName: string | null; lastName: string | null; email: string | null } | null): AnnouncementPerson | null {
+    if (!user) return null;
+    const name = [user.firstName?.trim(), user.lastName?.trim()].filter(Boolean).join(' ') || user.email || 'Sans nom';
+    return { id: user.id, name };
+}
+
+function href(kind: AnnouncementLinkKind, id: number): string {
+    const model = { user: 'User', order: 'Orders', assignment: 'Assignment', bill: 'Bill' }[kind];
+    return recordHref(model, String(id)) ?? '/admin';
+}
+
+function linkOf(row: LinkRow): AnnouncementLink | null {
+    const make = (kind: AnnouncementLinkKind, id: number, detail: string | null, deleted: boolean): AnnouncementLink => ({
+        kind,
+        id,
+        label: kind === 'user'
+            ? detail || `${ANNOUNCEMENT_LINK_LABELS.user} #${id}`
+            : `${ANNOUNCEMENT_LINK_LABELS[kind]} #${id}${detail ? ` — ${detail}` : ''}`,
+        href: href(kind, id),
+        deleted,
+    });
+    if (row.user) return make('user', row.user.id, getUserDisplayName(row.user), row.user.deletedAt !== null);
+    if (row.order) {
+        return make('order', row.order.id, getUserNameOnly(row.order.aveugle) || row.order.catalogue?.title || null, row.order.deletedAt !== null);
+    }
+    if (row.assignment) return make('assignment', row.assignment.id, row.assignment.catalogue?.title ?? null, row.assignment.deletedAt !== null);
+    if (row.bill) {
+        return make('bill', row.bill.id, getUserNameOnly(row.bill.client) || null, row.bill.deletedAt !== null || !row.bill.isActive);
+    }
+    return null;
+}
+
+/** Jour stocké à minuit UTC → 'YYYY-MM-DD', relu en UTC pour ne pas glisser d'un jour. */
+const dayString = (date: Date | null): string | null => (date ? date.toISOString().slice(0, 10) : null);
+
+export function canEditAnnouncement(me: CurrentUser, authorId: number | null): boolean {
+    return isSuperAdmin(me.accessLevel) || (authorId !== null && authorId === me.id);
+}
+
+/** Des noms, « vous » en tête quand vous en êtes : on cherche d'abord si l'on y est. */
+function namesWithYou(rows: { userId: number; user: Parameters<typeof person>[0] }[], me: CurrentUser): string[] {
+    const mine = rows.some((row) => row.userId === me.id);
+    const others = rows.filter((row) => row.userId !== me.id).map((row) => person(row.user)?.name ?? 'Sans nom');
+    return mine ? ['vous', ...others] : others;
+}
+
+/** Les réactions regroupées par émoji, dans l'ordre fixe d'ANNOUNCEMENT_REACTIONS, celles que personne n'a données omises. */
+function reactionsOf(row: AnnouncementRow, me: CurrentUser): AnnouncementReactionSummary[] {
+    return ANNOUNCEMENT_REACTIONS.flatMap(({ kind }) => {
+        const given = row.reactions.filter((reaction) => reaction.kind === kind);
+        if (given.length === 0) return [];
+        return [{ kind, count: given.length, names: namesWithYou(given, me), mine: given.some((r) => r.userId === me.id) }];
+    });
+}
+
+export function serializeAnnouncement(row: AnnouncementRow, me: CurrentUser, today = parisDayKey(new Date())): AnnouncementItem {
+    const endsOn = dayString(row.endsOn);
+    return {
+        id: row.id,
+        content: row.content,
+        endsOn,
+        past: row.withdrawnAt !== null || (endsOn !== null && endsOn < today),
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+        withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
+        author: person(row.author),
+        withdrawnBy: person(row.withdrawnBy),
+        links: row.links.map(linkOf).filter((link): link is AnnouncementLink => link !== null),
+        seenByMe: row.seen.some((seen) => seen.userId === me.id),
+        seenBy: namesWithYou(row.seen, me),
+        canEdit: canEditAnnouncement(me, row.authorId),
+        reactions: reactionsOf(row, me),
+    };
+}
+
+// ── lecture ─────────────────────────────────────────────────────────────────
+
+/** Minuit UTC du jour de Paris : la borne que `endsOn` (un jour à minuit UTC) compare. */
+function todayStart(): Date {
+    return toDayStart(parisDayKey(new Date()))!;
+}
+
+/** Ni retirée, ni arrivée au lendemain de son dernier jour. */
+function currentWhere(): Prisma.AnnouncementWhereInput {
+    return { withdrawnAt: null, OR: [{ endsOn: null }, { endsOn: { gte: todayStart() } }] };
+}
+
+function pastWhere(): Prisma.AnnouncementWhereInput {
+    return { OR: [{ withdrawnAt: { not: null } }, { endsOn: { lt: todayStart() } }] };
+}
+
+/**
+ * Plafond des annonces en cours lues d'un coup. Ce n'est pas une pagination :
+ * un tableau qui en compte autant a cessé d'être un tableau d'annonces, et ce
+ * plafond garde au moins la page légère le jour où cela arrive.
+ */
+export const CURRENT_ANNOUNCEMENTS_CAP = 200;
+
+/**
+ * « En cours » (pas encore vues par vous) ou « Vues » (vues par vous, encore
+ * affichées pour les autres) : de la plus récente à la plus ancienne.
+ */
+export async function listCurrentAnnouncements(
+    me: CurrentUser,
+    state: 'en-cours' | 'vues',
+): Promise<{ items: AnnouncementItem[]; total: number }> {
+    const where: Prisma.AnnouncementWhereInput = {
+        ...currentWhere(),
+        seen: state === 'vues' ? { some: { userId: me.id } } : { none: { userId: me.id } },
+    };
+    const [rows, total] = await Promise.all([
+        prisma.announcement.findMany({
+            where,
+            include: ANNOUNCEMENT_INCLUDE,
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: CURRENT_ANNOUNCEMENTS_CAP,
+        }),
+        prisma.announcement.count({ where }),
+    ]);
+    const today = parisDayKey(new Date());
+    return { items: rows.map((row) => serializeAnnouncement(row, me, today)), total };
+}
+
+/** « Passées », page par page, de la plus récente à la plus ancienne. */
+export async function listPastAnnouncements(
+    me: CurrentUser,
+    page: number,
+    limit: number,
+): Promise<{ items: AnnouncementItem[]; total: number }> {
+    const where = pastWhere();
+    const [rows, total] = await Promise.all([
+        prisma.announcement.findMany({
+            where,
+            include: ANNOUNCEMENT_INCLUDE,
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            skip: (page - 1) * limit,
+            take: limit,
+        }),
+        prisma.announcement.count({ where }),
+    ]);
+    const today = parisDayKey(new Date());
+    return { items: rows.map((row) => serializeAnnouncement(row, me, today)), total };
+}
+
+// ── validation ──────────────────────────────────────────────────────────────
+
+type LinkTarget = { kind: AnnouncementLinkKind; id: number };
+
+export type AnnouncementValidation =
+    | { ok: true; data: { content: string; endsOn: Date | null; links: LinkTarget[] } }
+    | { ok: false; status: number; error: string };
+
+const LINK_KINDS = Object.keys(ANNOUNCEMENT_LINK_LABELS) as AnnouncementLinkKind[];
+
+/**
+ * Un lien doit viser une ligne qui existe et n'est pas supprimée : une annonce
+ * qui citerait une demande supprimée ne mènerait nulle part. (Si elle l'est
+ * après coup, le lien reste, barré — c'est `deleted` dans AnnouncementLink.)
+ */
+async function linkTargetExists(kind: AnnouncementLinkKind, id: number): Promise<boolean> {
+    switch (kind) {
+        case 'user':
+            return (await prisma.user.count({ where: { id } })) > 0;
+        case 'order':
+            return (await prisma.orders.count({ where: { id } })) > 0;
+        case 'assignment':
+            return (await prisma.assignment.count({ where: { id } })) > 0;
+        case 'bill':
+            return (await prisma.bill.count({ where: { id, isActive: true, deletedAt: null } })) > 0;
+    }
+}
+
+const NOT_FOUND_LINK: Record<AnnouncementLinkKind, (id: number) => string> = {
+    user: () => 'Une des fiches citées est introuvable.',
+    order: (id) => `Aucune demande ne porte le numéro ${id}.`,
+    assignment: (id) => `Aucune attribution ne porte le numéro ${id}.`,
+    bill: (id) => `Aucune facture ne porte le numéro ${id}.`,
+};
+
+/** Lit et vérifie le corps d'un POST ou d'un PATCH complet. */
+export async function validateAnnouncementInput(body: unknown): Promise<AnnouncementValidation> {
+    const input = (body ?? {}) as Partial<AnnouncementInput>;
+    const content = typeof input.content === 'string' ? input.content.trim() : '';
+    if (!content) return { ok: false, status: 400, error: 'L’annonce est vide.' };
+    if (content.length > ANNOUNCEMENT_MAX_LENGTH) {
+        return { ok: false, status: 400, error: `Une annonce tient en ${ANNOUNCEMENT_MAX_LENGTH} caractères au plus.` };
+    }
+
+    let endsOn: Date | null = null;
+    if (input.endsOn !== null && input.endsOn !== undefined && input.endsOn !== '') {
+        endsOn = typeof input.endsOn === 'string' ? toDayStart(input.endsOn) : null;
+        if (!endsOn) return { ok: false, status: 400, error: 'La date de fin est invalide.' };
+        // Un dernier jour déjà passé enverrait l'annonce droit dans « Passées » : personne ne la verrait.
+        if (endsOn < todayStart()) return { ok: false, status: 400, error: 'Le dernier jour est déjà passé : choisissez aujourd’hui ou plus tard.' };
+    }
+
+    const raw = input.links ?? [];
+    if (!Array.isArray(raw)) return { ok: false, status: 400, error: 'Les liens de l’annonce sont invalides.' };
+    const links: LinkTarget[] = [];
+    const seen = new Set<string>();
+    for (const link of raw) {
+        const kind = (link as Partial<LinkTarget>)?.kind;
+        const id = Number((link as Partial<LinkTarget>)?.id);
+        if (!LINK_KINDS.includes(kind as AnnouncementLinkKind) || !Number.isInteger(id) || id <= 0) {
+            return { ok: false, status: 400, error: 'Un des liens de l’annonce est invalide.' };
+        }
+        const key = `${kind}:${id}`;
+        if (seen.has(key)) continue; // le même dossier cité deux fois : une seule ligne
+        seen.add(key);
+        links.push({ kind: kind as AnnouncementLinkKind, id });
+    }
+    if (links.length > ANNOUNCEMENT_MAX_LINKS) {
+        return { ok: false, status: 400, error: `Une annonce cite ${ANNOUNCEMENT_MAX_LINKS} dossiers au plus.` };
+    }
+    for (const link of links) {
+        if (!(await linkTargetExists(link.kind, link.id))) return { ok: false, status: 400, error: NOT_FOUND_LINK[link.kind](link.id) };
+    }
+
+    return { ok: true, data: { content, endsOn, links } };
+}
+
+// ── écriture des liens ──────────────────────────────────────────────────────
+
+const TARGET_COLUMN: Record<AnnouncementLinkKind, 'userId' | 'orderId' | 'assignmentId' | 'billId'> = {
+    user: 'userId',
+    order: 'orderId',
+    assignment: 'assignmentId',
+    bill: 'billId',
+};
+
+/**
+ * Les liens d'une annonce sont un champ de l'annonce (OWNED_COLLECTIONS) : seuls
+ * ceux qu'on a ajoutés ou retirés s'écrivent, jamais tout le jeu effacé puis
+ * recréé — le journal ne rapporte que ce qu'on lui donne
+ * (.claude/rules/audit-trail.md). Par les délégués, pas en écriture imbriquée,
+ * que l'extension d'audit ne voit pas.
+ */
+export async function syncAnnouncementLinks(announcementId: number, wanted: LinkTarget[]): Promise<void> {
+    const stored = await prisma.announcementLink.findMany({
+        where: { announcementId },
+        select: { id: true, userId: true, orderId: true, assignmentId: true, billId: true },
+    });
+    const keyOf = (row: (typeof stored)[number]) => {
+        for (const kind of LINK_KINDS) {
+            const id = row[TARGET_COLUMN[kind]];
+            if (id !== null) return `${kind}:${id}`;
+        }
+        return '';
+    };
+    const wantedKeys = new Set(wanted.map((link) => `${link.kind}:${link.id}`));
+    const storedKeys = new Set(stored.map(keyOf));
+
+    const removed = stored.filter((row) => !wantedKeys.has(keyOf(row))).map((row) => row.id);
+    if (removed.length > 0) await prisma.announcementLink.deleteMany({ where: { id: { in: removed } } });
+
+    const added = wanted.filter((link) => !storedKeys.has(`${link.kind}:${link.id}`));
+    if (added.length > 0) {
+        await prisma.announcementLink.createMany({
+            data: added.map((link) => ({ announcementId, [TARGET_COLUMN[link.kind]]: link.id })),
+        });
+    }
+}

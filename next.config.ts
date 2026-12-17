@@ -70,6 +70,14 @@ const nextConfig: NextConfig = {
                 destination: '/api/listes-de-livres/:path+',
                 permanent: true,
             },
+            // Les post-its du tableau de bord sont devenus les annonces (2026-12-16).
+            // Le query string suit tout seul ; « etat=termines » n'existe plus et
+            // retombe sur « En cours », ce qui est sans danger.
+            {
+                source: '/admin/post-its',
+                destination: '/admin/annonces',
+                permanent: true,
+            },
             // The « Formulaire d'adhésion » placeholder was removed rather than
             // left promising a form that did not exist. A bookmark, or a link
             // typed into editable content, lands on the page it was reached

@@ -22,7 +22,7 @@ import {
     BarChart3,
     Trash2,
     Globe,
-    StickyNote,
+    Megaphone,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -57,7 +57,7 @@ export const SECTION_ICONS: Record<string, LucideIcon> = {
     'Nous rejoindre': Handshake,
     'Statistiques': BarChart3,
     'Site principal': Globe,
-    'Post-its': StickyNote,
+    'Annonces': Megaphone,
 };
 
 export type SectionAccent =
@@ -102,10 +102,12 @@ export const SECTION_ACCENT: Record<string, SectionAccent> = {
     'Historique': 'violet',
     'Infos pratiques': 'teal',
     'Nous rejoindre': 'orange',
-    // Rose, une couleur de post-it de bureau, empruntée aux Listes de livres :
-    // le jaune des Demandes les mettait côte à côte dans la grille Gestion du
-    // tableau de bord, et les Listes de livres sont seules dans la section Livres.
-    'Post-its': 'pink',
+    // Rose, emprunté aux Listes de livres, depuis le temps des post-its : le jaune
+    // des Demandes les mettait côte à côte dans la grille Gestion du tableau de
+    // bord, et les Listes de livres sont seules dans la section Livres. Les
+    // annonces l'ont gardé ; la feuille rose PLEINE, elle, est la note d'un
+    // dossier (FilePostIts) — une carte d'annonce n'a que le bord rose.
+    'Annonces': 'pink',
 };
 
 // Static class strings, so Tailwind's JIT keeps them (they live in source).

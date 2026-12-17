@@ -19,8 +19,8 @@ import {
 import { lateBillsWhere } from '@/lib/billing';
 import { getOpenAssignmentsWithUploadedAudio } from '@/lib/assignments/audioDeposee';
 import { parisDate } from '@/lib/paris-day';
-import { listOpenPostIts } from '@/lib/post-its/postIts';
-import { DashboardPostIts } from '@/components/ui/admin/DashboardPostIts';
+import { listCurrentAnnouncements } from '@/lib/annonces/annonces';
+import { DashboardAnnouncements } from '@/components/ui/admin/DashboardAnnouncements';
 
 /**
  * One line of the « À traiter » band for one stage of the délais (lib/orders/delais.ts):
@@ -134,8 +134,8 @@ export default async function Dashboard() {
         audioDeposeeIds,
         // Le prénom du bonjour en tête du tableau de bord.
         myName,
-        // Les post-its ouverts, rappels arrivés en tête (lib/post-its/postIts.ts).
-        postIts,
+        // Les annonces que je n'ai pas encore vues (lib/annonces/annonces.ts).
+        annonces,
     ] = await Promise.all([
         Promise.all([
             prisma.book.count(),
@@ -159,7 +159,7 @@ export default async function Dashboard() {
         prisma.bill.count({ where: { isActive: true, ...lateBillsWhere() } }),
         getOpenAssignmentsWithUploadedAudio(),
         me ? prisma.user.findUnique({ where: { id: me.id }, select: { firstName: true } }) : null,
-        me ? listOpenPostIts(me) : { items: [], total: 0 },
+        me ? listCurrentAnnouncements(me, 'en-cours') : { items: [], total: 0 },
     ]);
     const firstName = myName?.firstName?.trim();
     // La date du jour sous le bonjour, en heure française. Pas d'heure : la
@@ -253,11 +253,12 @@ export default async function Dashboard() {
                 </div>
             </section>
 
-            {/* Les post-its de l'équipe, juste sous ce qui attend : ce qu'aucune
-                page ne dit (« studio fermé jeudi »). Ouverts seulement — les
-                terminés ont leur onglet sur /admin/post-its. La flèche du titre
-                les masque ou les affiche (components/ui/admin/DashboardPostIts.tsx). */}
-            <DashboardPostIts initialItems={postIts.items} initialTotal={postIts.total} />
+            {/* Les annonces de l'équipe, juste sous ce qui attend : ce qu'aucune
+                page ne dit (« studio fermé jeudi »). Celles que je n'ai pas encore
+                vues — les vues et les passées ont leurs onglets sur /admin/annonces.
+                La flèche du titre les masque ou les affiche
+                (components/ui/admin/DashboardAnnouncements.tsx). */}
+            <DashboardAnnouncements initialItems={annonces.items} initialTotal={annonces.total} />
 
             <section className="mb-10" aria-labelledby="dashboard-livres">
                 <h2 id="dashboard-livres" className="text-lg font-semibold text-foreground mb-4 px-1">Livres</h2>
@@ -278,7 +279,7 @@ export default async function Dashboard() {
                     <li><AdminDashboardCard title="Attributions" href="/admin/assignments" /></li>
                     <li><AdminDashboardCard title="Factures" href="/admin/bills" /></li>
                     <li><AdminDashboardCard title="Paiements" href="/admin/payments" /></li>
-                    <li><AdminDashboardCard title="Post-its" href="/admin/post-its" /></li>
+                    <li><AdminDashboardCard title="Annonces" href="/admin/annonces" /></li>
                     {isSuper && (
                         <li><AdminDashboardCard title="Statistiques" href="/admin/stats" /></li>
                     )}

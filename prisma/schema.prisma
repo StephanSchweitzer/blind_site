@@ -18,13 +18,13 @@ model News {
 }
 
 model User {
-  id                        Int                 @id @default(autoincrement())
-  email                     String?             @unique
+  id                        Int                    @id @default(autoincrement())
+  email                     String?                @unique
   password                  String?
-  memberType                MemberType          @default(auditeur)
-  accessLevel               AccessLevel         @default(member)
-  createdAt                 DateTime            @default(now())
-  passwordNeedsChange       Boolean             @default(true)
+  memberType                MemberType             @default(auditeur)
+  accessLevel               AccessLevel            @default(member)
+  createdAt                 DateTime               @default(now())
+  passwordNeedsChange       Boolean                @default(true)
   firstName                 String?
   lastName                  String?
   homePhone                 String?
@@ -34,8 +34,8 @@ model User {
   nonProfitAffiliation      String?
   /// LEGACY: replaced by activityStatus + UserActivityEvent. For `db push`: keep
   /// this for the first push, run backfill.sql, THEN delete it and push again.
-  isActive                  Boolean?            @default(true)
-  activityStatus            UserActivityStatus  @default(ACTIVE)
+  isActive                  Boolean?               @default(true)
+  activityStatus            UserActivityStatus     @default(ACTIVE)
   activityChangedAt         DateTime?
   /// UNAVAILABLE window, both ends inclusive, stored as UTC-midnight days.
   /// The EFFECTIVE status is computed from these at read time
@@ -43,58 +43,60 @@ model User {
   /// has elapsed, reads as ACTIVE. Nothing rewrites these rows on a schedule.
   unavailableFrom           DateTime?
   unavailableUntil          DateTime?
-  lastUpdated               DateTime?           @updatedAt
+  lastUpdated               DateTime?              @updatedAt
   /// Lower-case, accent-folded « prénom nom email », maintained by the
   /// `user_search_key` trigger — never written by the app (whatever it writes is
   /// overwritten). Searched through `searchKeyVariants` (lib/search-normalize.ts).
   /// Created in prisma/migrations/0_baseline (Part 2).
-  searchKey                 String              @default("")
+  searchKey                 String                 @default("")
   /// Soft-delete marker. When set, the user is treated as deleted everywhere:
   /// a global Prisma query extension (lib/prisma.ts) excludes rows with a
   /// non-null deletedAt from all user list/search reads.
   deletedAt                 DateTime?
   preferredDeliveryMethod   DeliveryMethod?
-  paymentThreshold          Decimal?            @default(21.00) @db.Decimal(10, 2)
-  currentBalance            Decimal?            @default(0.00) @db.Decimal(10, 2)
+  paymentThreshold          Decimal?               @default(21.00) @db.Decimal(10, 2)
+  currentBalance            Decimal?               @default(0.00) @db.Decimal(10, 2)
   preferredMediaFormatId    Int?
-  preferredMediaFormat      MediaFormat?        @relation("UserPreferredMediaFormat", fields: [preferredMediaFormatId], references: [id])
-  isAvailable               Boolean?            @default(true)
+  preferredMediaFormat      MediaFormat?           @relation("UserPreferredMediaFormat", fields: [preferredMediaFormatId], references: [id])
+  isAvailable               Boolean?               @default(true)
   availabilityNotes         String?
   specialization            String?
   saveType                  SaveType?
-  maxConcurrentAssignments  Int?                @default(3)
+  maxConcurrentAssignments  Int?                   @default(3)
   notes                     String?
   civilityId                Int?
   civilityOther             String?
   addresses                 Address[]
-  assignmentsProcessedBy    Assignment[]        @relation("AssignmentsProcessedBy")
+  assignmentsProcessedBy    Assignment[]           @relation("AssignmentsProcessedBy")
   assignmentReaders         AssignmentReader[]
   bills                     Bill[]
   books                     Book[]
   CoupsDeCoeur              CoupsDeCoeur[]
-  bookListVersionsFinalized BookListVersion[]   @relation("BookListVersionsFinalizedBy")
-  bookListVersionsDeleted   BookListVersion[]   @relation("BookListVersionsDeletedBy")
-  News                      News[]              @relation("UserNews")
-  ordersAsAveugle           Orders[]            @relation("OrdersAsAveugle")
-  ordersProcessedBy         Orders[]            @relation("OrdersProcessedBy")
+  bookListVersionsFinalized BookListVersion[]      @relation("BookListVersionsFinalizedBy")
+  bookListVersionsDeleted   BookListVersion[]      @relation("BookListVersionsDeletedBy")
+  News                      News[]                 @relation("UserNews")
+  ordersAsAveugle           Orders[]               @relation("OrdersAsAveugle")
+  ordersProcessedBy         Orders[]               @relation("OrdersProcessedBy")
   payments                  Payment[]
-  billEventsPerformed       BillEvent[]         @relation("BillEventsPerformedBy")
-  orderEventsPerformed      OrderEvent[]        @relation("OrderEventsPerformedBy")
-  assignmentEventsPerformed AssignmentEvent[]   @relation("AssignmentEventsPerformedBy")
-  bookMergeEventsPerformed  BookMergeEvent[]    @relation("BookMergeEventsPerformedBy")
-  bookReviewEventsPerformed BookReviewEvent[]   @relation("BookReviewEventsPerformedBy")
-  activityEvents            UserActivityEvent[] @relation("UserActivityEvents")
-  activityEventsPerformed   UserActivityEvent[] @relation("UserActivityEventsBy")
-  audioTracksDeleted        DeletedAudioTrack[] @relation("AudioTracksDeletedBy")
-  audioTracksRestored       DeletedAudioTrack[] @relation("AudioTracksRestoredBy")
-  audioTracksPurged         DeletedAudioTrack[] @relation("AudioTracksPurgedBy")
-  audioTrackEvents          AudioTrackEvent[]   @relation("AudioTrackEventsPerformedBy")
+  billEventsPerformed       BillEvent[]            @relation("BillEventsPerformedBy")
+  orderEventsPerformed      OrderEvent[]           @relation("OrderEventsPerformedBy")
+  assignmentEventsPerformed AssignmentEvent[]      @relation("AssignmentEventsPerformedBy")
+  bookMergeEventsPerformed  BookMergeEvent[]       @relation("BookMergeEventsPerformedBy")
+  bookReviewEventsPerformed BookReviewEvent[]      @relation("BookReviewEventsPerformedBy")
+  activityEvents            UserActivityEvent[]    @relation("UserActivityEvents")
+  activityEventsPerformed   UserActivityEvent[]    @relation("UserActivityEventsBy")
+  audioTracksDeleted        DeletedAudioTrack[]    @relation("AudioTracksDeletedBy")
+  audioTracksRestored       DeletedAudioTrack[]    @relation("AudioTracksRestoredBy")
+  audioTracksPurged         DeletedAudioTrack[]    @relation("AudioTracksPurgedBy")
+  audioTrackEvents          AudioTrackEvent[]      @relation("AudioTrackEventsPerformedBy")
   languages                 ReaderLanguage[]
-  civility                  Civility?           @relation(fields: [civilityId], references: [id])
+  civility                  Civility?              @relation(fields: [civilityId], references: [id])
   passwordResetTokens       PasswordResetToken[]
-  postItsWritten            PostIt[]            @relation("PostItAuthor")
-  postItsDone               PostIt[]            @relation("PostItDoneBy")
-  postIts                   PostIt[]            @relation("PostItUser")
+  announcementsWritten      Announcement[]         @relation("AnnouncementAuthor")
+  announcementsWithdrawn    Announcement[]         @relation("AnnouncementWithdrawnBy")
+  announcementLinks         AnnouncementLink[]     @relation("AnnouncementLinkUser")
+  announcementsSeen         AnnouncementSeen[]
+  announcementReactions     AnnouncementReaction[]
 
   @@index([deletedAt])
 }
@@ -183,10 +185,10 @@ model Book {
   /// pair carries two different recordings, so it can only be sorted out by hand
   /// in the database. Stamping the date keeps the escalation mail from being
   /// re-sent on every visit; the book stays in the review queue either way.
-  escalatedAt        DateTime?
-  orphanAudioFolders OrphanAudioFolder[]
-  deletedAudioTracks DeletedAudioTrack[] @relation("BookDeletedAudioTracks")
-  audioTrackEvents   AudioTrackEvent[]   @relation("BookAudioTrackEvents")
+  escalatedAt         DateTime?
+  orphanAudioFolders  OrphanAudioFolder[]
+  deletedAudioTracks  DeletedAudioTrack[]  @relation("BookDeletedAudioTracks")
+  audioTrackEvents    AudioTrackEvent[]    @relation("BookAudioTrackEvents")
   audioTrackDurations AudioTrackDuration[] @relation("BookAudioTrackDurations")
 
   @@index([audioLinkStatus])
@@ -221,19 +223,19 @@ model Civility {
 }
 
 model CoupsDeCoeur {
-  id          Int                 @id @default(autoincrement())
-  title       String
-  description String?
-  audioPath   String?
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  active      Boolean             @default(true)
+  id            Int                 @id @default(autoincrement())
+  title         String
+  description   String?
+  audioPath     String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  active        Boolean             @default(true)
   /// Le titre de la section « À la une » pour cette liste (« En hommage à… ») ; null = « À la une ».
   featuredTitle String?
-  addedById   Int
-  addedBy     User                @relation(fields: [addedById], references: [id])
-  books       CoupsDeCoeurBooks[]
-  versions    BookListVersion[]
+  addedById     Int
+  addedBy       User                @relation(fields: [addedById], references: [id])
+  books         CoupsDeCoeurBooks[]
+  versions      BookListVersion[]
 }
 
 /// Une version finalisée d'une liste de livres (« Finaliser la liste… » dans l'éditeur) :
@@ -262,8 +264,8 @@ model BookListVersion {
   finalizedBy    User?         @relation("BookListVersionsFinalizedBy", fields: [finalizedById], references: [id], onDelete: SetNull)
   deletedBy      User?         @relation("BookListVersionsDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
 
-  @@index([coupsDeCoeurId, createdAt])
   @@unique([coupsDeCoeurId, number])
+  @@index([coupsDeCoeurId, createdAt])
 }
 
 model CoupsDeCoeurBooks {
@@ -275,7 +277,7 @@ model CoupsDeCoeurBooks {
   position       Int?
   /// « À la une » : le livre quitte son genre pour la section de tête de la liste (lib/books/listGenres.ts).
   featured       Boolean      @default(false)
-  book         Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  book           Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
   coupsDeCoeur   CoupsDeCoeur @relation(fields: [coupsDeCoeurId], references: [id], onDelete: Cascade)
 
   @@id([coupsDeCoeurId, bookId])
@@ -286,36 +288,36 @@ model CoupsDeCoeurBooks {
 /// depuis l'aperçu, dans les bornes de lib/books/listLayout.ts — une seule présentation
 /// officielle, sans passer par le code à chaque retouche. Pas de ligne = valeurs d'origine.
 model BookListLayout {
-  id                Int      @id @default(1)
+  id                    Int      @id @default(1)
   /// Corps du texte, en points.
-  bodySize          Int      @default(11)
+  bodySize              Int      @default(11)
   /// Interligne, en centièmes du corps (132 = 14,5 pt pour 11 pt).
-  lineSpacing       Int      @default(132)
+  lineSpacing           Int      @default(132)
   /// Blanc entre la fin d'une notice et le titre du genre suivant, en points.
-  spaceBeforeGenre  Int      @default(21)
+  spaceBeforeGenre      Int      @default(21)
   /// Blanc sous un titre de genre, en points.
-  spaceAfterGenre   Int      @default(10)
+  spaceAfterGenre       Int      @default(10)
   /// Blanc entre deux notices du même genre, en points.
-  spaceBetweenBooks Int      @default(15)
+  spaceBetweenBooks     Int      @default(15)
   /// Entre deux genres : « none » (rien) ou « rule » (trait court centré).
-  genreSeparator    String   @default("none")
+  genreSeparator        String   @default("none")
   /// Le message de l'encadré, en tête de liste ; null = celui d'origine (lib/books/listLayout.ts).
-  noticeText        String?
+  noticeText            String?
   /// « Adressez vos demandes… » : repris à la fin de l'encadré et en fin de liste ; null = celui d'origine.
-  contactText       String?
+  contactText           String?
   /// Imprimer contactText à la fin de l'encadré, en tête de liste.
-  contactAtTop      Boolean  @default(true)
+  contactAtTop          Boolean  @default(true)
   /// Imprimer contactText à la fin de la liste.
-  contactAtEnd      Boolean  @default(true)
+  contactAtEnd          Boolean  @default(true)
   /// Une présentation longue continue sur la page suivante ; faux = chaque notice d'un seul tenant.
-  splitLongDescriptions Boolean @default(true)
+  splitLongDescriptions Boolean  @default(true)
   /// Alignement des présentations de livres : « left », « justify », « center » ou « right ».
-  descriptionAlign  String   @default("left")
+  descriptionAlign      String   @default("left")
   /// Qui a enregistré la mise en page en dernier : elle vaut pour toutes les listes, et le
   /// journal ne garde que 14 jours. Un id sans relation, lu à part par la route : une relation
   /// réalignerait tout le modèle User pour un seul nom affiché.
-  updatedById       Int?
-  updatedAt         DateTime @updatedAt
+  updatedById           Int?
+  updatedAt             DateTime @updatedAt
 }
 
 model BookGenre {
@@ -355,11 +357,11 @@ model MediaFormat {
 }
 
 model Bill {
-  id               Int           @id @default(autoincrement())
-  clientId         Int
-  state            BillingStatus @default(BILLED)
-  creationDate     DateTime
-  issueDate        DateTime?
+  id                Int                @id @default(autoincrement())
+  clientId          Int
+  state             BillingStatus      @default(BILLED)
+  creationDate      DateTime
+  issueDate         DateTime?
   /// Reflet des paiements rattachés, jamais saisi sur la facture : recalculé par
   /// syncBillPaymentInfo (lib/billing.ts) à chaque rattachement, modification ou
   /// suppression d'un paiement. La saisie vit sur Payment.paymentDate /
@@ -367,20 +369,20 @@ model Bill {
   /// recherche factures (buildBillSearchWhere) et l'historique (BillEvent) s'y
   /// appuient, et parce que les factures d'avant la reprise les portent sans
   /// avoir de paiement en face.
-  paymentDate      DateTime?
-  paymentReference String?
-  invoiceAmount    Decimal       @db.Decimal(10, 2)
+  paymentDate       DateTime?
+  paymentReference  String?
+  invoiceAmount     Decimal            @db.Decimal(10, 2)
   /// Jamais modifié après la création. Les accruals automatiques (getOrCreateOpenDraft,
   /// issueDraftIfOverThreshold) ne regardent que STANDARD : sans ça, une pro-forma
   /// remise en brouillon serait ramassée comme « le brouillon de l'auditeur ».
-  kind             BillKind      @default(STANDARD)
-  isActive         Boolean       @default(true)
-  deletedAt        DateTime?
-  client           User          @relation(fields: [clientId], references: [id])
-  orders           Orders[]
-  payments         Payment[]
-  events           BillEvent[]
-  postIts          PostIt[]
+  kind              BillKind           @default(STANDARD)
+  isActive          Boolean            @default(true)
+  deletedAt         DateTime?
+  client            User               @relation(fields: [clientId], references: [id])
+  orders            Orders[]
+  payments          Payment[]
+  events            BillEvent[]
+  announcementLinks AnnouncementLink[]
 
   @@index([clientId])
   @@index([kind])
@@ -490,7 +492,7 @@ model Orders {
   updatedAt           DateTime?          @updatedAt
   assignments         Assignment[]
   events              OrderEvent[]
-  postIts             PostIt[]
+  announcementLinks   AnnouncementLink[]
   aveugle             User               @relation("OrdersAsAveugle", fields: [aveugleId], references: [id])
   bill                Bill?              @relation(fields: [billId], references: [id])
   catalogue           Book               @relation(fields: [catalogueId], references: [id])
@@ -534,7 +536,7 @@ model Assignment {
   status             Status             @relation(fields: [statusId], references: [id])
   readerHistory      AssignmentReader[]
   events             AssignmentEvent[]
-  postIts            PostIt[]
+  announcementLinks  AnnouncementLink[]
 
   @@index([catalogueId])
   @@index([orderId])
@@ -994,32 +996,32 @@ model OrphanAudioFolder {
 /// keeps holding; only deletions made after the sweep shipped are ever subject
 /// to the 14-day window.
 model DeletedAudioTrack {
-  id            Int       @id @default(autoincrement())
+  id              Int       @id @default(autoincrement())
   /// Nullable + SetNull so the corbeille outlives the book it came from.
-  bookId        Int?
+  bookId          Int?
   /// Key the object lived at, verbatim — restoring writes it back here.
-  originalKey   String
+  originalKey     String
   /// Key it was copied to under `corbeille/`. Unique: two rows must never
   /// claim the same object, or restoring one would delete the other's copy.
-  trashKey      String    @unique
-  filename      String
-  sizeBytes     BigInt
-  deletedAt     DateTime  @default(now())
-  deletedById   Int?
-  restoredAt    DateTime?
-  restoredById  Int?
+  trashKey        String    @unique
+  filename        String
+  sizeBytes       BigInt
+  deletedAt       DateTime  @default(now())
+  deletedById     Int?
+  restoredAt      DateTime?
+  restoredById    Int?
   /// Set once the bucket object is actually gone — by the nightly purge, or
   /// by a permanent confirming the deletion from /admin/audio-corbeille.
-  purgedAt      DateTime?
+  purgedAt        DateTime?
   /// Who confirmed the permanent deletion. Null for the nightly purge (and for
   /// every row purged before the « Supprimer définitivement » button existed):
   /// DeletedAudioTrack is not audited, so this column is the only trace of who
   /// destroyed what may have been the only copy of a recording.
-  purgedById    Int?
+  purgedById      Int?
   /// Exempts a row from the 14-day purge forever. Backfilled true for every
   /// row that existed when the purge feature shipped; defaults false for
   /// everything soft-deleted afterwards.
-  retainForever Boolean   @default(false)
+  retainForever   Boolean   @default(false)
   /// Qui était le livre, quand il n'y en a plus.
   ///
   /// `bookId` est SetNull : la ligne survit à la fiche, mais devient anonyme —
@@ -1039,10 +1041,10 @@ model DeletedAudioTrack {
   /// supprime un Book, juste avant que l'information disparaisse.
   originBookId    Int?
   originBookTitle String?
-  book          Book?     @relation("BookDeletedAudioTracks", fields: [bookId], references: [id], onDelete: SetNull)
-  deletedBy     User?     @relation("AudioTracksDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
-  restoredBy    User?     @relation("AudioTracksRestoredBy", fields: [restoredById], references: [id], onDelete: SetNull)
-  purgedBy      User?     @relation("AudioTracksPurgedBy", fields: [purgedById], references: [id], onDelete: SetNull)
+  book            Book?     @relation("BookDeletedAudioTracks", fields: [bookId], references: [id], onDelete: SetNull)
+  deletedBy       User?     @relation("AudioTracksDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  restoredBy      User?     @relation("AudioTracksRestoredBy", fields: [restoredById], references: [id], onDelete: SetNull)
+  purgedBy        User?     @relation("AudioTracksPurgedBy", fields: [purgedById], references: [id], onDelete: SetNull)
 
   @@index([bookId])
   @@index([deletedAt])
@@ -1067,21 +1069,21 @@ enum AudioTrackAction {
 /// it never produces a DELETE-shaped AuditEvent and never surfaces the
 /// generic (bucket-unaware) restore button on /admin/stats.
 model AudioTrackEvent {
-  id            Int              @id @default(autoincrement())
+  id              Int              @id @default(autoincrement())
   /// Nullable + SetNull so the log outlives the book it came from.
-  bookId        Int?
-  action        AudioTrackAction
-  filename      String
+  bookId          Int?
+  action          AudioTrackAction
+  filename        String
   /// Only set for RENAME.
-  newFilename   String?
-  sizeBytes     BigInt?
+  newFilename     String?
+  sizeBytes       BigInt?
   /// Only set for UPLOAD, and only when the browser could read it from the
   /// file. Feeds Book.readingDurationMinutes — see refreshBookAudioState.
   durationSeconds Int?
-  performedById Int?
-  createdAt     DateTime         @default(now())
-  book          Book?            @relation("BookAudioTrackEvents", fields: [bookId], references: [id], onDelete: SetNull)
-  performedBy   User?            @relation("AudioTrackEventsPerformedBy", fields: [performedById], references: [id], onDelete: SetNull)
+  performedById   Int?
+  createdAt       DateTime         @default(now())
+  book            Book?            @relation("BookAudioTrackEvents", fields: [bookId], references: [id], onDelete: SetNull)
+  performedBy     User?            @relation("AudioTrackEventsPerformedBy", fields: [performedById], references: [id], onDelete: SetNull)
 
   @@index([bookId])
   @@index([createdAt])
@@ -1118,25 +1120,25 @@ model AudioUploadLease {
 /// weighed when measured. A replaced file simply misses the cache and is
 /// re-measured.
 model AudioTrackDuration {
-  id        Int      @id @default(autoincrement())
+  id         Int      @id @default(autoincrement())
   /// Nullable + SetNull so a measurement outlives the book, like the other logs.
-  bookId    Int?
-  filename  String
-  sizeBytes BigInt
-  seconds   Int
+  bookId     Int?
+  filename   String
+  sizeBytes  BigInt
+  seconds    Int
   /// How it was read — XING, VBRI, MPEG_CBR, MP4, WAV, FLAC. Kept so a future
   /// parser fix can invalidate exactly the rows it affects.
-  method    String
+  method     String
   /// False for a bitrate estimate, true for an encoder-stated count. Estimates
   /// are only ever recorded once the file has been confirmed constant-bitrate.
-  exact     Boolean
+  exact      Boolean
   measuredAt DateTime @default(now()) @updatedAt
-  book      Book?    @relation("BookAudioTrackDurations", fields: [bookId], references: [id], onDelete: SetNull)
-
-  @@unique([bookId, filename])
+  book       Book?    @relation("BookAudioTrackDurations", fields: [bookId], references: [id], onDelete: SetNull)
   /// No separate @@index([bookId]): the unique index leads with bookId and
   /// serves every by-book read and the SetNull lookup. Dropped 2026-11-22
   /// (2.2 MB of a database with a 500 MB ceiling).
+
+  @@unique([bookId, filename])
 }
 
 /// Singleton (id = 1) holding the editable content of the public Contact page.
@@ -1242,45 +1244,97 @@ model PasswordResetToken {
   @@index([expiresAt])
 }
 
-/// Les post-its du tableau de bord : des notes partagées entre permanents, pour
-/// ce que les pages structurées ne disent pas (« studio fermé jeudi »,
-/// « rappeler l'imprimeur lundi »). Demandés par l'équipe, qui en avait sur
-/// l'ancienne application.
+/// Les annonces du tableau de bord : un message à tous les permanents — « studio
+/// fermé jeudi », « Joyeux Noël à tous ». Elles ont été les post-its jusqu'au
+/// 2026-12-16 : quand la note des demandes et des attributions a pris l'allure
+/// d'un post-it, « post-it » a voulu dire « la note d'un dossier », et le
+/// tableau de bord a gardé ce qui s'y écrivait déjà, des annonces
+/// (docs/annonces-plan-2026-12-16.md).
 ///
-/// Délibérément petits : un texte, un auteur, un jour de rappel facultatif, et
-/// au plus UN lien vers une fiche, une demande, une attribution ou une facture —
-/// pour qu'une note sur un dossier se lise à côté de ce dossier plutôt que de
-/// devenir un second suivi à côté des pages. Ni responsable, ni statut, ni
-/// priorité : ce serait une deuxième file d'attributions. « Au plus un lien »
-/// est vérifié par l'API (app/api/post-its), pas par une contrainte CHECK.
+/// « Vu » est propre à chacun (AnnouncementSeen) ; une annonce quitte le tableau
+/// de tout le monde le lendemain de `endsOn`, ou quand son auteur (ou un super
+/// admin) la retire (`withdrawnAt`). Rien ne se supprime : une annonce passée se
+/// relit dans « Passées ».
 ///
-/// Tracés dans le journal (lib/audit/config.ts) : un post-it supprimé se
-/// restaure depuis /admin/stats tant que l'événement survit.
-model PostIt {
-  id           Int         @id @default(autoincrement())
-  content      String
-  authorId     Int?
-  author       User?       @relation("PostItAuthor", fields: [authorId], references: [id], onDelete: SetNull)
-  /// Jour de rappel, à minuit UTC comme les autres colonnes « jour » : se relit
-  /// en `timeZone: 'UTC'` (voir .claude/rules/code-style.md).
-  remindOn     DateTime?
-  doneAt       DateTime?
-  doneById     Int?
-  doneBy       User?       @relation("PostItDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
-  userId       Int?
-  user         User?       @relation("PostItUser", fields: [userId], references: [id], onDelete: SetNull)
-  orderId      Int?
-  order        Orders?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  assignmentId Int?
-  assignment   Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
-  billId       Int?
-  bill         Bill?       @relation(fields: [billId], references: [id], onDelete: SetNull)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+/// Tracées dans le journal (lib/audit/config.ts), leurs liens avec elles
+/// (OWNED_COLLECTIONS) ; ni les « Vu » ni les réactions.
+model Announcement {
+  id            Int                    @id @default(autoincrement())
+  content       String
+  authorId      Int?
+  author        User?                  @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  /// Dernier jour affiché, à minuit UTC comme les autres colonnes « jour » : se
+  /// relit en `timeZone: 'UTC'` (voir .claude/rules/code-style.md). Passée le
+  /// lendemain, calculé à la lecture — aucune tâche ne réécrit la ligne.
+  endsOn        DateTime?
+  withdrawnAt   DateTime?
+  withdrawnById Int?
+  withdrawnBy   User?                  @relation("AnnouncementWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: SetNull)
+  links         AnnouncementLink[]
+  seen          AnnouncementSeen[]
+  reactions     AnnouncementReaction[]
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
 
-  @@index([doneAt])
-  @@index([userId])
-  @@index([orderId])
-  @@index([assignmentId])
-  @@index([billId])
+  @@index([withdrawnAt])
+}
+
+/// Ce qu'une annonce cite : une fiche, une demande, une attribution ou une
+/// facture par ligne — exactement une des quatre, vérifié par la contrainte
+/// CHECK `announcement_link_one_target` (écrite à la main dans la migration
+/// 20261217060000_annonces : Prisma ne la voit pas). Un champ de l'annonce, pas
+/// un enregistrement : tracée sur l'annonce (lib/audit/owned-collections.ts) et
+/// synchronisée, jamais remplacée en bloc.
+model AnnouncementLink {
+  id             Int          @id @default(autoincrement())
+  announcementId Int
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         Int?
+  user           User?        @relation("AnnouncementLinkUser", fields: [userId], references: [id], onDelete: Cascade)
+  orderId        Int?
+  order          Orders?      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  assignmentId   Int?
+  assignment     Assignment?  @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  billId         Int?
+  bill           Bill?        @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([announcementId])
+}
+
+/// « Vu » : la personne a cliqué, pour elle seule. Afficher le tableau de bord
+/// ne compte pas — la section peut être repliée, et « Vu par » ne vaut que si
+/// chacun l'a dit. « Remettre en cours » supprime la ligne : ni journal, ni table
+/// en ajout seul.
+model AnnouncementSeen {
+  announcementId Int
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         Int
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seenAt         DateTime     @default(now())
+
+  @@id([announcementId, userId])
+}
+
+/// Les réactions d'une annonce : quatre émojis fixes, un de chaque au plus par
+/// personne (@@unique). Une réaction se retire, sa ligne avec : ce n'est pas un
+/// journal, et elle n'est pas dans AUDITED_MODELS — un cœur n'a rien à faire au
+/// journal des modifications, qui se rogne déjà sous la pression du plafond.
+model AnnouncementReaction {
+  id             Int                      @id @default(autoincrement())
+  announcementId Int
+  announcement   Announcement             @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         Int
+  user           User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           AnnouncementReactionKind
+  createdAt      DateTime                 @default(now())
+
+  @@unique([announcementId, userId, kind])
+}
+
+/// Libellés et émojis dans lib/annonces/types.ts (ANNOUNCEMENT_REACTIONS).
+enum AnnouncementReactionKind {
+  coeur
+  pouce
+  fete
+  sourire
 }

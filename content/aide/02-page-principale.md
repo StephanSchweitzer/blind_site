@@ -16,9 +16,9 @@ La barre de navigation en haut de la page reprend les mêmes liens que les carte
 
 Chaque menu de la barre (Livres, Gestion, Membres, Pages) s'ouvre en le survolant avec la souris, ou en cliquant sur son nom. Ouvert par un clic, il reste affiché jusqu'à ce que vous cliquiez ailleurs ou de nouveau sur son nom ; si vous passez alors la souris sur un autre nom, c'est ce menu-là qui s'ouvre à sa place. Au clavier, atteignez son nom avec la touche Tab et appuyez sur Entrée ; la touche Échap le referme. Le menu de la page où vous vous trouvez reste surligné, et cette page y est mise en évidence.
 
-En haut, la partie « **En ce moment** » réunit ce que le tableau de bord est seul à dire : le bandeau « À traiter » (voir plus bas) et les trois files d'attente du catalogue, « Doublons », « Audio orphelin » et « Corbeille audio », dont le nombre, en gras, dit s'il reste du travail. Juste en dessous, les [post-its](#post-its) de l'équipe. Viennent ensuite les cartes des sections Livres, Gestion, Membres et Pages du site.
+En haut, la partie « **En ce moment** » réunit ce que le tableau de bord est seul à dire : le bandeau « À traiter » (voir plus bas) et les trois files d'attente du catalogue, « Doublons », « Audio orphelin » et « Corbeille audio », dont le nombre, en gras, dit s'il reste du travail. Juste en dessous, les [annonces](#annonces) de l'équipe. Viennent ensuite les cartes des sections Livres, Gestion, Membres et Pages du site.
 
-Chaque carte des sections Livres et Membres donne, sous son nom, le nombre d'éléments de sa page. Sur la carte « Disponibilités », c'est le nombre de **lecteurs libres**, c'est-à-dire actifs et sans attribution en cours. Les cartes de la section Gestion (Demandes, Attributions, Factures, Paiements, Post-its, Statistiques) et celles des Pages du site n'affichent aucun nombre : ce qui reste à faire s'y lit dans le bandeau « À traiter ». Chaque rubrique a sa couleur, toujours la même (les Factures en orange, les Auditeurs en bleu-vert…).
+Chaque carte des sections Livres et Membres donne, sous son nom, le nombre d'éléments de sa page. Sur la carte « Disponibilités », c'est le nombre de **lecteurs libres**, c'est-à-dire actifs et sans attribution en cours. Les cartes de la section Gestion (Demandes, Attributions, Factures, Paiements, Annonces, Statistiques) et celles des Pages du site n'affichent aucun nombre : ce qui reste à faire s'y lit dans le bandeau « À traiter ». Chaque rubrique a sa couleur, toujours la même (les Factures en orange, les Auditeurs en bleu-vert…).
 
 ![Page principale - capture 1](/admin/aide/images/page-principale-01.jpg)
 
@@ -79,26 +79,24 @@ Cliquez sur une ligne pour ouvrir la liste correspondante, déjà filtrée sur c
 
 ![Page principale - capture 6](/admin/aide/images/page-principale-06.jpg)
 
-## Post-its
+## Annonces
 
-Sous « En ce moment », la partie « **Post-its** » réunit les notes de l'équipe : ce qu'il faut garder en tête et qu'aucune page ne dit — « studio fermé jeudi », « rappeler l'imprimeur lundi ». Tous les permanents voient les mêmes post-its. On les retrouve aussi sur la page Post-its, par la carte « Post-its » de la section Gestion ou par le menu Gestion.
+Sous « En ce moment », la partie « **Annonces** » réunit les messages de l'équipe à tous les permanents : ce qu'il faut savoir et qu'aucune page ne dit — « studio fermé jeudi », « Joyeux Noël à tous ». Le tableau de bord montre les annonces que **vous** n'avez pas encore vues, de la plus récente à la plus ancienne. Toutes se retrouvent sur la page Annonces, par la carte « Annonces » de la section Gestion ou par le menu Gestion.
 
-Pour masquer les post-its du tableau de bord, cliquez sur le titre « **Post-its** » ou sur la flèche à côté ; cliquez de nouveau pour les afficher. Masqués, le titre indique combien il y en a (« Post-its · 3 »). Si vous les laissez masqués, ils le seront encore à votre prochaine visite, sur le même ordinateur.
+Pour masquer les annonces du tableau de bord, cliquez sur le titre « **Annonces** » ou sur la flèche à côté ; cliquez de nouveau pour les afficher. Masquées, le titre indique combien vous en avez à voir (« Annonces · 3 »). Si vous les laissez masquées, elles le seront encore à votre prochaine visite, sur le même ordinateur. Masquer la partie ne marque aucune annonce comme vue.
 
-Pour en écrire un, cliquez sur « **Ajouter un post-it** ». Seul le texte est obligatoire (1 000 caractères au plus). Deux champs facultatifs le complètent :
+Pour en écrire une, cliquez sur « **Ajouter une annonce** ». Seul le texte est obligatoire (1 000 caractères au plus). Deux champs facultatifs le complètent :
 
-- **Rappel le** : ce jour-là, le post-it passe en tête du tableau, sa date en bleu. Avant, il reste à sa place, la date affichée en petit.
-- **Lié à** : une fiche, une demande, une attribution ou une facture. Pour une fiche, cherchez la personne par son nom ; pour les trois autres, indiquez leur numéro (celui qu'affichent les listes, « Demande #812 »). Le post-it affiche alors un lien qui ouvre directement ce dossier. Si ce dossier est supprimé plus tard, le lien reste, barré.
+- **Jusqu'au** : le dernier jour où l'annonce s'affiche. Le lendemain, elle passe d'elle-même dans « Passées », pour tout le monde. Sans date, elle reste jusqu'à ce qu'on la retire.
+- **Dossiers cités** : une ou plusieurs fiches, demandes, attributions ou factures (dix au plus). Choisissez le type ; pour une fiche, cherchez la personne par son nom ; pour les trois autres, indiquez leur numéro (celui qu'affichent les listes, « Demande #812 ») et cliquez sur « Ajouter ». Chaque dossier cité devient un lien sur l'annonce, qui l'ouvre directement ; « Retirer » l'enlève de la liste. Si un dossier est supprimé plus tard, son lien reste, barré. Les annonces ne s'affichent pas dans les dossiers eux-mêmes : un dossier montre sa propre note.
 
-Un post-it lié s'affiche aussi **sur le dossier lui-même**, tant qu'il n'est pas fait : sous l'en-tête du dossier de la personne, ou en haut du modal de la demande, de l'attribution ou de la facture. On l'y voit en ouvrant le dossier, sans passer par le tableau de bord, et le bouton « Fait » y fonctionne de la même façon. Pour modifier son texte, passez par le tableau de bord ou la page Post-its.
+Une annonce ne remplace pas une note. Ce qui reste vrai d'une personne, d'une demande ou d'une attribution — une préférence, une consigne d'envoi — a sa place dans sa note.
 
-Un post-it est fait pour être fermé un jour. Ce qui reste vrai d'une personne ou d'une demande — une préférence, une consigne d'envoi — a sa place dans le champ « Notes » de sa fiche, de la demande ou de l'attribution.
+Quand vous avez lu une annonce, cliquez sur « **Vu** » : elle quitte **votre** tableau de bord, et seulement le vôtre — vos collègues la voient tant qu'ils n'ont pas cliqué à leur tour. Seul ce bouton compte : ouvrir le tableau de bord ne marque rien. Sous chaque annonce, « **Vu par** » dit qui l'a déjà vue. Les annonces que vous avez vues sont sur la page Annonces, onglet « **Vues** » ; « Remettre en cours » en ramène une sur votre tableau de bord.
 
-Les post-its arrivés à leur jour de rappel viennent en premier, le plus ancien rappel en tête ; tous les autres suivent, du plus récent au plus ancien. Chaque post-it indique qui l'a écrit et quand.
+Pour répondre d'un mot à une annonce — un « Joyeux Noël », une bonne nouvelle —, cliquez sur « **Réagir** » et choisissez l'un des quatre émojis : cœur ❤️, pouce levé 👍, bravo 🎉 ou sourire 😄. Les réactions s'affichent sous le texte, chacune avec son nombre ; en passant la souris dessus (ou en y arrivant au clavier), vous voyez qui a réagi. La vôtre est entourée de rose : cliquez dessus pour la retirer. Réagir ne marque pas l'annonce comme vue, et ne figure pas au journal des modifications.
 
-Quand ce qu'il disait est fait, cliquez sur « **Fait** » : le post-it quitte le tableau de bord. N'importe quel permanent peut marquer un post-it comme fait. Les post-its faits se retrouvent sur la page Post-its, onglet « **Terminés** », avec qui les a marqués et quand ; le bouton « Rouvrir » remet un post-it sur le tableau. Un post-it ne se supprime pas : une fois fait, il reste dans « Terminés », où l'on peut le relire comme référence.
-
-Seuls l'auteur d'un post-it et les Super Admins peuvent le **modifier**. Comme les autres modifications, l'écriture et la modification d'un post-it figurent dans le [journal des modifications](/admin/aide/statistiques).
+Seuls l'auteur d'une annonce et les Super Admins peuvent la **modifier**, ou la **retirer pour tous** : « Retirer pour tous » la fait passer tout de suite dans « Passées », pour tout le monde. L'onglet « **Passées** » réunit les annonces retirées et celles arrivées au bout de leur dernier jour, avec qui les a retirées ou jusqu'à quand elles étaient affichées ; « Remettre pour tous » y ramène une annonce retirée. Une annonce ne se supprime pas : passée, elle reste là, où l'on peut la relire comme référence. Comme les autres modifications, l'écriture, la modification et le retrait d'une annonce figurent dans le [journal des modifications](/admin/aide/statistiques).
 
 ## Les listes
 

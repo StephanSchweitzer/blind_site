@@ -704,11 +704,9 @@ export function OrderFormBackendBase({
     return (
         <>
         <div>
-                {/* La note d'abord, en post-it, puis celle de l'attribution et les
-                    post-its liés — avant le bandeau et le premier champ : c'est ce
-                    qu'on doit avoir lu avant de toucher à quoi que ce soit
-                    (FilePostIts). Les post-its d'une demande supprimée restent
-                    cachés, comme avant. */}
+                {/* La note d'abord, en post-it, puis celle de l'attribution — avant
+                    le bandeau et le premier champ : c'est ce qu'on doit avoir lu
+                    avant de toucher à quoi que ce soit (FilePostIts). */}
                 {currentOrderId && (
                 <div className="mb-4">
                     <FilePostIts
@@ -727,7 +725,6 @@ export function OrderFormBackendBase({
                             href: `/admin/assignments?assignment=${initialAssignment.id}`,
                             linkLabel: "Voir l'attribution",
                         } : null}
-                        postIts={!readOnly ? { kind: 'order', id: currentOrderId } : null}
                     />
                 </div>
                 )}

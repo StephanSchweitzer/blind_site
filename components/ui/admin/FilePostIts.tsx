@@ -7,16 +7,17 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { ApiErrorMessage } from '@/admin/ApiErrorMessage';
-import { LinkedPostIts, PostItPaper } from '@/admin/PostItBoard';
 import { TEXT_LINK } from '@/components/ui/admin/text-link';
 import { FORM_START_ATTR } from '@/components/ui/form-skeleton';
 import { readUserError, toUserFacingError, type UserFacingError } from '@/lib/user-error';
-import type { PostItLinkKind } from '@/lib/post-its/types';
+import { cn } from '@/lib/utils';
 
 /**
- * Le haut d'une demande ou d'une attribution ouverte : sa note, la note du
- * dossier lié, puis les post-its liés — côte à côte sur un écran large, l'un
- * sous l'autre sur un téléphone, toujours dans cet ordre.
+ * Le haut d'une demande ou d'une attribution ouverte : sa note, puis la note du
+ * dossier lié — côte à côte sur un écran large, l'une sous l'autre sur un
+ * téléphone, toujours dans cet ordre. Les annonces du tableau de bord qui citent
+ * ce dossier n'y sont plus (2026-12-16) : un dossier montre ses notes, une
+ * annonce reste sur le tableau de bord.
  *
  * La note était le dernier champ du formulaire, juste au-dessus du bouton
  * d'enregistrement : on changeait une date et l'on enregistrait sans jamais
@@ -33,7 +34,7 @@ import type { PostItLinkKind } from '@/lib/post-its/types';
  * ouverte (`flushRef`) — sans quoi la fenêtre, en se fermant, la perdrait.
  *
  * Elle ne va pas sur le tableau de bord et ne se « termine » pas : une note
- * dure autant que le dossier, un post-it est une tâche.
+ * dure autant que le dossier.
  *
  * Pas de rouge, pas d'icône d'alerte : la place suffit, et ce qui crie partout
  * ne se remarque plus nulle part.
@@ -56,7 +57,6 @@ export function FilePostIts({
     flushRef,
     disabled = false,
     linkedNote,
-    postIts,
 }: {
     /** La note enregistrée. */
     note: string;
@@ -70,8 +70,6 @@ export function FilePostIts({
     disabled?: boolean;
     /** La note du dossier lié — « Note de la demande » sur une attribution, et l'inverse. */
     linkedNote?: { title: string; text: string; href: string; linkLabel: string } | null;
-    /** Les post-its ouverts liés à ce dossier ; absent quand il n'y a pas à les montrer. */
-    postIts?: { kind: PostItLinkKind; id: number } | null;
 }) {
     const ids = { heading: useId(), field: useId(), add: useId() };
     const [editing, setEditing] = useState(false);
@@ -277,12 +275,11 @@ export function FilePostIts({
                 la largeur, deux se la partagent, trois tiennent côte à côte sur un
                 écran large, et sur un téléphone elles s'empilent — auto-fit, que
                 ne permettait aucune classe déjà compilée (voir PostItPaper).
-                Vide (ni note, ni note liée, ni post-it), la grille ne prend
+                Vide (ni note, ni note liée), la grille ne prend
                 aucune place. */}
             <div className="grid gap-3 empty:hidden" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))' }}>
                 {!editing && ownNote}
                 {hasLinkedNote && <LinkedNote {...linkedNote} startHere={!hasNote} />}
-                {postIts && <LinkedPostIts kind={postIts.kind} id={postIts.id} layout="papers" />}
             </div>
         </div>
     );
@@ -353,5 +350,57 @@ function LinkedNote({
                 </button>
             )}
         </section>
+    );
+}
+
+/**
+ * La feuille d'un post-it posé sur un dossier : le rose de la section et un
+ * coin replié en bas — pour qu'on la reconnaisse du premier coup d'œil comme
+ * le papier qu'elle imite. Rien n'est penché : un texte incliné se lit moins
+ * bien, et ceux qui réclamaient des post-its sont aussi ceux qui lisent de plus
+ * près. Depuis que le tableau de bord a des annonces (2026-12-16), la feuille
+ * rose pleine ne sert plus qu'aux notes des dossiers ; une annonce n'en a que le
+ * bord (AnnouncementBoard).
+ *
+ * Il y avait aussi un bout de scotch à cheval sur le bord du haut ; il a été
+ * retiré (2026-12-16) : opaque sur la bordure, il se lisait comme un trou
+ * dans le cadre plutôt que comme du scotch, et ne portait rien.
+ *
+ * Le décor est aria-hidden. Le coin est dessiné par clip-path, en ligne :
+ * aucune classe de forme n'existait, et une classe nouvelle sous `next dev`
+ * n'a pas de règle CSS avant le redémarrage du serveur.
+ */
+function PostItPaper({
+    as: Tag = 'section',
+    className,
+    children,
+    ...rest
+}: {
+    as?: 'section' | 'article';
+    className?: string;
+    children: React.ReactNode;
+} & Omit<React.HTMLAttributes<HTMLElement>, 'className' | 'children'>) {
+    return (
+        <Tag
+            {...rest}
+            className={cn(
+                'relative rounded-lg border border-pink-600 bg-pink-50 px-4 py-3 text-foreground shadow-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-pink-500 dark:bg-pink-900/20',
+                className,
+            )}
+        >
+            {children}
+            {/* Le coin replié : le fond de la fenêtre là où la feuille manque, le
+                revers de la feuille juste à côté. */}
+            <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 bg-card"
+                style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
+            />
+            <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 text-pink-700 opacity-40 dark:text-pink-400"
+                style={{ background: 'currentColor', clipPath: 'polygon(0 0, 100% 0, 0 100%)' }}
+            />
+        </Tag>
     );
 }

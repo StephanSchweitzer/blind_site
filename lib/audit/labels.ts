@@ -66,7 +66,7 @@ export const MODEL_LABELS: Record<string, string> = {
     Bill: 'Facture',
     Payment: 'Paiement',
     News: 'Actualité',
-    PostIt: 'Post-it',
+    Announcement: 'Annonce',
     Status: 'Statut',
     MediaFormat: 'Format de média',
     Civility: 'Civilité',
@@ -101,8 +101,8 @@ export function recordHref(model: string, recordId: string): string | null {
             return `/admin/listes-de-livres`;
         case 'News':
             return `/admin/news?news=${recordId}`;
-        case 'PostIt':
-            return '/admin/post-its';
+        case 'Announcement':
+            return '/admin/annonces?etat=passees';
         // No standalone screen for one AudioTrackEvent row: it is a log line,
         // not a record, and this recordId points at nothing a URL can open. The
         // link comes from its label's `linked` instead, which names the book —
@@ -190,6 +190,7 @@ const FIELD_LABELS: Record<string, string> = {
     // column on User, so neither can collide with one.
     addresses: 'Adresses',
     languages: 'Langues',
+    links: 'Dossiers cités',
     // Synthetic too: the books of a liste de livres (CoupsDeCoeurBooks), traced
     // by difference — see COLLECTION_DELTAS below.
     booksAdded: 'Livres ajoutés',
@@ -295,6 +296,9 @@ const FIELD_LABELS: Record<string, string> = {
     remindOn: 'Rappel le',
     doneAt: 'Fait le',
     doneById: 'Fait par',
+    endsOn: 'Dernier jour',
+    withdrawnAt: 'Retirée le',
+    withdrawnById: 'Retirée par',
     active: 'Actif',
     sortOrder: 'Ordre',
     iconKey: 'Icône',

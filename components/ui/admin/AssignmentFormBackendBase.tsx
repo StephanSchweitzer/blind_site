@@ -813,7 +813,7 @@ export function AssignmentFormBackendBase({
         <>
         <div>
                 {/* En modification, la note d'abord, en post-it, puis celle de la
-                    demande et les post-its liés — avant le premier champ (FilePostIts).
+                    demande — avant le premier champ (FilePostIts).
                     À la création, la note reste un champ du formulaire, plus bas. */}
                 {isEditMode && (
                     <div className="mb-6">
@@ -832,7 +832,6 @@ export function AssignmentFormBackendBase({
                                 href: `/admin/orders?order=${linkedOrderNote.orderId}`,
                                 linkLabel: 'Voir la demande',
                             } : null}
-                            postIts={{ kind: 'assignment', id: Number(assignmentId) }}
                         />
                     </div>
                 )}
