@@ -58,9 +58,10 @@ const SPECS = [
         annotations: [
             { n: 1, selector: 'table' },
             { n: 2, selector: 'input[placeholder="Rechercher par auditeur…"]' },
-            { n: 3, selector: 'div.flex-wrap.items-center.gap-3:has(> label)' },
+            { n: 3, selector: 'div.flex-wrap.gap-3:has(#bills-status)' },
         ],
-        why: 'états Payée/Soldée et le filtre « Factures à relancer »',
+        notesFictives: true,
+        why: 'états Payée/Soldée, le filtre « Factures à relancer », une note sous l\'auditeur',
     },
     {
         name: 'factures-02.jpg',
@@ -111,8 +112,9 @@ const SPECS = [
         steps: [
             { clickText: 'Ajouter une facture' }, { waitFor: '[role="dialog"]' }, { sleep: 900 },
             { clickSelector: '[role="dialog"] [role="combobox"]' }, { sleep: 600 },
-            // Les seuls auditeurs de la base de dev qui ont des revues libres.
-            { typeIn: { selector: '[placeholder="Nom, email, ou numéro de personne..."]', value: 'ZZZ Proforma' } },
+            // Le compte de test : il a des revues libres (l'auditeur « ZZZ
+            // Proforma » d'avant n'existe plus dans la base de dev).
+            { typeIn: { selector: '[placeholder="Nom, email, ou numéro de personne..."]', value: 'stef' } },
             { sleep: 1600 },
             { clickSelector: '[data-radix-popper-content-wrapper] button' },
             { sleep: 2200 },
@@ -179,12 +181,14 @@ const SPECS = [
         waitFor: 'table tbody tr',
         steps: [
             { clickText: 'Ajouter une facture' }, { waitFor: '[role="dialog"]' }, { sleep: 900 },
-            // Le formulaire s'ouvre deja sur « Émise » : le bloc du reglement
-            // est donc la, il ne reste qu'a cocher la case (par son etiquette).
-            { clickExact: 'Facture déjà réglée' }, { sleep: 1000 },
+            // Plus de case « Facture déjà réglée » : choisir « Payée » dans
+            // « État de la facture » fait apparaître le règlement (voir
+            // SELECTABLE_STATES, BillFormBackendBase). Le menu part sur « Émise ».
+            { clickExact: 'Émise' }, { waitFor: '[role="option"]' }, { sleep: 400 },
+            { clickExact: 'Payée' }, { sleep: 1000 },
         ],
         clip: '[role="dialog"]',
-        why: 'la case « Facture déjà réglée » et les trois champs du règlement',
+        why: '« Payée » choisie : les trois champs du règlement apparaissent',
     },
     {
         name: 'factures-09.jpg',
@@ -207,7 +211,9 @@ const SPECS = [
     {
         name: 'factures-10.jpg',
         viewport: { width: 1440, height: 1400 },
-        url: '/admin/bills?bill=2804',
+        // #2809 : émise. #2804, l'émise d'avant, a été payée depuis (2026-12) ;
+        // elle sert désormais à la capture d'une payée (factures-11).
+        url: '/admin/bills?bill=2809',
         waitFor: '[role="dialog"]',
         sleep: 2200,
         clip: '[role="dialog"]',
@@ -222,12 +228,12 @@ const SPECS = [
     {
         name: 'factures-11.jpg',
         viewport: { width: 1440, height: 1400 },
-        url: '/admin/bills?bill=2809',
+        url: '/admin/bills?bill=2804',
         waitFor: '[role="dialog"]',
         sleep: 2200,
         clip: '[role="dialog"]',
         annotations: [{ n: 1, label: 'Rouvrir la facture', self: true }],
-        why: 'une PAYÉE : le bandeau ambre « Facture finalisée »',
+        why: 'une PAYÉE : « Rouvrir la facture » sous ses paiements',
     },
     {
         name: 'factures-12.jpg',
@@ -241,7 +247,10 @@ const SPECS = [
     },
     {
         name: 'factures-13.jpg',
-        url: '/admin/bills?bill=2804',
+        // Un BROUILLON : la route refuse de supprimer toute autre facture
+        // (« Rouvrez la facture… »), et la confirmation photographiée sur une
+        // émise montrait une suppression qui n'aurait pas lieu.
+        url: '/admin/bills?bill=2836',
         waitFor: '[role="dialog"]',
         sleep: 2200,
         steps: [{ clickText: 'Supprimer la facture' }, { sleep: 1200 }],
@@ -595,7 +604,7 @@ const SPECS = [
             { clickExact: 'Cotisation' }, { waitFor: '[role="option"]' }, { sleep: 500 },
             { clickExact: 'Enregistrement' }, { sleep: 900 },
             { clickText: 'Rechercher un auditeur' }, { sleep: 700 },
-            { typeIn: { selector: '[placeholder="Nom, email, ou numéro de personne..."]', value: 'stef' } },
+            { typeIn: { selector: '[placeholder="Nom, email, ou numéro de personne..."]', value: '2605' } },
             { sleep: 1800 },
             { clickSelector: '[data-radix-popper-content-wrapper] button' }, { sleep: 2200 },
         ],
@@ -612,7 +621,7 @@ const SPECS = [
             { clickExact: 'Cotisation' }, { waitFor: '[role="option"]' }, { sleep: 500 },
             { clickExact: 'Enregistrement' }, { sleep: 900 },
             { clickText: 'Rechercher un auditeur' }, { sleep: 700 },
-            { typeIn: { selector: '[placeholder="Nom, email, ou numéro de personne..."]', value: 'stef' } },
+            { typeIn: { selector: '[placeholder="Nom, email, ou numéro de personne..."]', value: '2605' } },
             { sleep: 1800 },
             { clickSelector: '[data-radix-popper-content-wrapper] button' }, { sleep: 2200 },
             { clickText: 'Rechercher une facture' }, { sleep: 1200 },
@@ -630,7 +639,7 @@ const SPECS = [
             { clickExact: 'Cotisation' }, { waitFor: '[role="option"]' }, { sleep: 500 },
             { clickExact: 'Enregistrement' }, { sleep: 900 },
             { clickText: 'Rechercher un auditeur' }, { sleep: 700 },
-            { typeIn: { selector: '[placeholder="Nom, email, ou numéro de personne..."]', value: 'stef' } },
+            { typeIn: { selector: '[placeholder="Nom, email, ou numéro de personne..."]', value: '2605' } },
             { sleep: 1800 },
             { clickSelector: '[data-radix-popper-content-wrapper] button' }, { sleep: 2200 },
             { clickText: 'Rechercher une facture' }, { sleep: 1200 },
@@ -658,7 +667,9 @@ const SPECS = [
         viewport: { width: 1440, height: 1600 },
         url: '/admin/payments',
         waitFor: 'table tbody tr',
-        steps: [{ typeIn: { selector: 'input[placeholder*="paiement"]', value: 'stef' } }, { sleep: 2200 }],
+        // Sans recherche : le compte de test n'a aucun paiement, et « stef »
+        // donnait « Aucun paiement trouvé ». La liste entière, notes réécrites.
+        notesFictives: true,
         clip: '.rounded-lg.border',
         // Les numeros reprennent ceux du paragraphe d'ouverture de 09-paiements.md.
         annotations: [
@@ -679,9 +690,9 @@ const SPECS = [
         // Le panneau de filtres part replie : sans ce clic, « Periode sur »
         // n'existe pas dans le DOM et son repere se poserait dans le vide.
         steps: [
-            { typeIn: { selector: 'input[placeholder*="paiement"]', value: 'stef' } }, { sleep: 2200 },
             { clickExact: 'Filtres' }, { sleep: 600 },
         ],
+        notesFictives: true,
         clip: '.rounded-lg.border',
         annotations: [
             { n: 1, label: 'Exporter (CSV)', self: true },
@@ -746,6 +757,9 @@ const SPECS = [
         waitFor: '[role="dialog"]',
         sleep: 2400,
         clip: '[role="dialog"]',
+        // Sa note (ses observations, en post-it en tête) est une ligne de la
+        // reprise, avec une référence bancaire : une note vraisemblable à la place.
+        remplacer: { 'Saisie Gestcont Autre AUXILIAIRES  CE  1434435  28/04/2026': 'Chèque remis à la permanence du mardi' },
         annotations: [
             { n: 1, label: 'Supprimer le paiement', self: true },
             { n: 2, label: 'Enregistrer les modifications', self: true },
@@ -1661,8 +1675,12 @@ async function scrollToText(text) {
 async function searchFor(term) {
     await evaluate(`(() => {
         const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-        const input = [...document.querySelectorAll('input[type="text"], input:not([type])')]
-            .find((i) => (i.placeholder || '').toLowerCase().includes('recherch'));
+        // type="search" : les listes l'ont adopté (2026-12) ; sans lui, rien
+        // n'était tapé et la capture montrait la liste entière, sans filtre.
+        const input = [...document.querySelectorAll('input[type="search"], input[type="text"], input:not([type])')]
+            // Un champ type="search" en est un quel que soit son libellé : celui
+            // des paiements dit « Nom, n° de paiement… », sans « recherche ».
+            .find((i) => i.type === 'search' || (i.placeholder || '').toLowerCase().includes('recherch'));
         if (!input) return false;
         setter.call(input, ${JSON.stringify(term)});
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1727,6 +1745,33 @@ async function scrollToSelector(selector) {
  * doit pas montrer. Meme principe que anonymiser : on reecrit le DOM juste
  * avant la photo.
  */
+/**
+ * Les notes des lignes de liste (RowNote), réécrites. Ce sont des notes de
+ * travail réelles — des lignes de la reprise avec des références bancaires,
+ * des essais (« testing ») — que l'anonymisation ne sait pas lire : elle ne
+ * retire que les noms et les formes réglées. Réécrites dans l'ordre, sans
+ * dépendre de ce que la base de dev contient ce jour-là. AVANT anonymiser :
+ * son garde-fou lit la page entière, notes comprises.
+ */
+const NOTES_FICTIVES = [
+    'Chèque remis à la permanence du mardi',
+    'Relance faite par téléphone le 2 décembre',
+    'Règlement reçu par courrier, reçu à envoyer',
+    'Paie en deux fois',
+    'Virement groupé avec la cotisation',
+    'Adresse à vérifier avant l’envoi',
+];
+async function notesFictives() {
+    await evaluate(`(() => {
+        const notes = ${JSON.stringify(NOTES_FICTIVES)};
+        // RowNote : <span class="line-clamp-2"><span class="sr-only">Note : </span>texte</span>
+        [...document.querySelectorAll('table span.line-clamp-2')].forEach((span, i) => {
+            const texte = span.lastChild;
+            if (texte && texte.nodeType === Node.TEXT_NODE) texte.nodeValue = notes[i % notes.length];
+        });
+    })()`);
+}
+
 async function remplacerTextes(table) {
     await evaluate(`(() => {
         const table = ${JSON.stringify(table)};
@@ -2463,6 +2508,7 @@ async function main() {
                 // en production, et une capture non cadree l'emporterait.
                 await evaluate(`document.querySelectorAll('nextjs-portal').forEach((e) => e.remove())`);
                 await sleep(300);
+                if (spec.notesFictives) await notesFictives();
                 // Juste avant la photo : apres toute la navigation, donc plus
                 // rien ne peut recharger de vraies donnees par-dessus.
                 await anonymiser(spec.pseudonymes ?? [], spec.prenomFictif ?? null);
