@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Pencil, Plus, StickyNote } from 'lucide-react';
 import { IntentLink } from '@/components/admin/IntentLink';
 import { Button } from '@/components/ui/button';
@@ -71,8 +71,15 @@ export function FilePostIts({
     /** La note du dossier lié — « Note de la demande » sur une attribution, et l'inverse. */
     linkedNote?: { title: string; text: string; href: string; linkLabel: string } | null;
 }) {
-    const ids = { heading: useId(), field: useId(), add: useId() };
+    const ids = { heading: useId(), field: useId(), add: useId(), tab: useId() };
     const [editing, setEditing] = useState(false);
+    // Le coin replié, cliqué, plie la feuille jusqu'à n'en laisser qu'un onglet
+    // « Note » ; l'onglet la déplie. Un clin d'œil pour qui clique partout, pas
+    // un réglage : rien n'est enregistré, et le dossier rouvert montre de
+    // nouveau sa note en entier — une consigne repliée puis oubliée serait
+    // justement l'erreur que la note est là pour éviter.
+    const [folded, setFolded] = useState(false);
+    const [unfolding, setUnfolding] = useState(false);
     const [draft, setDraft] = useState(note);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<UserFacingError | null>(null);
@@ -88,13 +95,32 @@ export function FilePostIts({
     // Enregistrée ou abandonnée, la feuille repasse en lecture et le bouton qui
     // avait le focus disparaît : le focus revient sur la note (ou sur « Ajouter
     // une note » si elle est vide), pas au fond de la page.
+    // Pliée, la feuille disparaît avec le focus qu'elle avait reçu au clic :
+    // il passe sur l'onglet ; dépliée, il revient sur elle.
     const refocus = useRef(false);
     useEffect(() => {
         if (editing || !refocus.current) return;
         refocus.current = false;
+        if (folded) {
+            // Plier ne se fait qu'à la souris : pas d'anneau de clavier sur
+            // l'onglet pour un geste qui n'en venait pas.
+            document.getElementById(ids.tab)?.focus({ focusVisible: false } as FocusOptions);
+            return;
+        }
         const heading = document.getElementById(ids.heading);
         (heading?.closest<HTMLElement>('section') ?? document.getElementById(ids.add))?.focus();
-    }, [editing, ids.heading, ids.add]);
+    }, [editing, folded, ids.heading, ids.add, ids.tab]);
+
+    const fold = useCallback(() => {
+        refocus.current = true;
+        setFolded(true);
+    }, []);
+    const unfold = () => {
+        refocus.current = true;
+        setUnfolding(true);
+        setFolded(false);
+    };
+    const unfolded = useCallback(() => setUnfolding(false), []);
 
     // Ce que `flush` lit : les valeurs du moment, pas celles du dernier rendu.
     // Le formulaire l'appelle juste après un `await` (« Rouvrir », puis son
@@ -120,6 +146,7 @@ export function FilePostIts({
 
     const startEditing = () => {
         live.current = { editing: true, draft: note, saved: note };
+        setFolded(false);
         setDraft(note);
         setError(null);
         setEditing(true);
@@ -228,8 +255,15 @@ export function FilePostIts({
                 </Button>
             </div>
         </PostItPaper>
-    ) : hasNote ? (
-        <PostItPaper aria-labelledby={ids.heading} {...START_HERE} className="pt-4">
+    ) : hasNote && !folded ? (
+        <PostItPaper
+            aria-labelledby={ids.heading}
+            {...START_HERE}
+            className="pt-4"
+            onFold={fold}
+            unfoldOnMount={unfolding}
+            onUnfolded={unfolded}
+        >
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 id={ids.heading} className="flex items-center gap-2 text-sm font-semibold text-foreground">
                     <StickyNote className="h-4 w-4 text-pink-700 dark:text-pink-400" aria-hidden="true" />
@@ -270,6 +304,7 @@ export function FilePostIts({
                     Ajouter une note
                 </Button>
             )}
+            {!editing && hasNote && folded && <FoldedNoteTab id={ids.tab} onUnfold={unfold} />}
             {editing && ownNote}
             {/* Les feuilles à la suite, de gauche à droite : une seule prend toute
                 la largeur, deux se la partagent, trois tiennent côte à côte sur un
@@ -374,33 +409,221 @@ function PostItPaper({
     as: Tag = 'section',
     className,
     children,
+    onFold,
+    unfoldOnMount = false,
+    onUnfolded,
     ...rest
 }: {
     as?: 'section' | 'article';
     className?: string;
     children: React.ReactNode;
+    /** Rend le coin replié cliquable : la feuille se plie, puis onFold. */
+    onFold?: () => void;
+    /** La feuille arrive en se dépliant (depuis l'onglet), puis onUnfolded. */
+    unfoldOnMount?: boolean;
+    onUnfolded?: () => void;
 } & Omit<React.HTMLAttributes<HTMLElement>, 'className' | 'children'>) {
+    const paperRef = useRef<HTMLElement>(null);
+    const flapRef = useRef<HTMLSpanElement>(null);
+    const cornerRef = useRef<HTMLSpanElement>(null);
+    const moving = useRef(false);
+    const foldable = !!onFold || unfoldOnMount;
+
+    const play = useCallback((direction: 'fold' | 'unfold'): Promise<boolean> => {
+        const [paper, flap, corner] = [paperRef.current, flapRef.current, cornerRef.current];
+        if (!paper || !flap || !corner || window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+            return Promise.resolve(true);
+        }
+        moving.current = true;
+        corner.style.visibility = 'hidden';
+        const { paperFrames, flapFrames } = foldFrames(paper.offsetWidth, paper.offsetHeight);
+        if (direction === 'unfold') {
+            paperFrames.reverse();
+            flapFrames.reverse();
+        }
+        const timing: KeyframeAnimationOptions = {
+            duration: 480,
+            easing: direction === 'fold' ? 'ease-in' : 'ease-out',
+            fill: 'forwards',
+        };
+        const animations = [paper.animate(paperFrames, timing), flap.animate(flapFrames, timing)];
+        return Promise.all(animations.map((a) => a.finished)).then(
+            () => {
+                // Dépliée, la feuille rend la main à son coin dessiné : une
+                // découpe figée ne suivrait plus la largeur de la fenêtre.
+                if (direction === 'unfold') {
+                    animations.forEach((a) => a.cancel());
+                    corner.style.visibility = '';
+                }
+                moving.current = false;
+                return true;
+            },
+            // Annulée (la fenêtre se ferme en plein pli) : rien à finir, mais
+            // une feuille restée là doit pouvoir se plier encore.
+            () => {
+                moving.current = false;
+                corner.style.visibility = '';
+                return false;
+            },
+        );
+    }, []);
+
+    const fold = () => {
+        if (moving.current) return;
+        void play('fold').then((done) => done && onFold?.());
+    };
+
+    // Avant la première peinture : sans quoi la feuille entière clignerait
+    // une image avant de se replier pour se déplier.
+    // `moving` : le second passage du mode strict trouve le dépli déjà lancé.
+    useLayoutEffect(() => {
+        if (!unfoldOnMount || moving.current) return;
+        void play('unfold').then((done) => done && onUnfolded?.());
+    }, [play, unfoldOnMount, onUnfolded]);
+
     return (
         <Tag
             {...rest}
+            ref={paperRef}
             className={cn(
                 'relative rounded-lg border border-pink-600 bg-pink-50 px-4 py-3 text-foreground shadow-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-pink-500 dark:bg-pink-900/20',
                 className,
             )}
         >
             {children}
-            {/* Le coin replié : le fond de la fenêtre là où la feuille manque, le
-                revers de la feuille juste à côté. */}
+            <PaperCorner size={16} cornerRef={cornerRef} />
+            {foldable && (
+                <>
+                    {/* Le revers qui grandit pendant le pli — opaque, comme le
+                        papier : le texte passe dessous. Replié à rien au repos. */}
+                    <span
+                        ref={flapRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bg-card"
+                        style={{ inset: -1, clipPath: 'polygon(0 0, 0 0, 0 0)' }}
+                    >
+                        <span className="absolute inset-0 bg-pink-50 dark:bg-pink-900/20" />
+                        <span
+                            className="absolute inset-0 text-pink-700 opacity-40 dark:text-pink-400"
+                            style={{ background: 'currentColor' }}
+                        />
+                    </span>
+                    {/* La prise : un peu plus large que le coin, qu'on vise mal
+                        à 16 px, sans mordre sur la dernière ligne (20 px de
+                        marge sous le texte). Ni bouton ni tabulation — c'est la
+                        surprise de qui clique partout, pas une commande. */}
+                    {onFold && (
+                        <span
+                            aria-hidden="true"
+                            onClick={fold}
+                            className="absolute"
+                            style={{ right: 0, bottom: 0, width: 20, height: 20, cursor: 'pointer' }}
+                        />
+                    )}
+                </>
+            )}
+        </Tag>
+    );
+}
+
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+/** Le coin dessiné au repos, en bord de feuille : 16 px, plus le bord de 1 px. */
+const RESTING_FOLD_PX = 18;
+const FOLD_STEPS = 24;
+
+/**
+ * Les images du pli, de la feuille au repos jusqu'à plus rien : une pliure à
+ * 45°, x + y = c, qui remonte du coin bas-droit vers le coin haut-gauche. La
+ * feuille garde ce qui est au-dessus de la pliure ; le revers est le coin
+ * coupé, retourné sur elle — (x, y) → (c − y, c − x). Au départ, c'est
+ * exactement le coin dessiné (PaperCorner), d'où le pli part sans saut.
+ *
+ * En pixels, d'après la taille de la feuille : une découpe en pourcentages
+ * plierait de travers une feuille plus large que haute. Chaque polygone a
+ * toujours le même nombre de sommets, dans le même ordre, pour que le
+ * navigateur glisse de l'un à l'autre sans les mêler.
+ */
+function foldFrames(w: number, h: number) {
+    const start = w + h - RESTING_FOLD_PX;
+    const paperFrames: Keyframe[] = [];
+    const flapFrames: Keyframe[] = [];
+    for (let i = 0; i <= FOLD_STEPS; i++) {
+        const c = start * (1 - i / FOLD_STEPS);
+        const top: Pt = [Math.min(c, w), 0];
+        const left: Pt = [0, Math.min(c, h)];
+        const right: Pt = c > w ? [w, c - w] : top;
+        const bottom: Pt = c > h ? [c - h, h] : left;
+        paperFrames.push({ clipPath: polygon([[0, 0], top, right, bottom, left]) });
+
+        const bottomCut: Pt = [Math.max(c - h, 0), h];
+        const leftUp: Pt = c < h ? [0, h] : bottomCut;
+        const leftCut: Pt = c < h ? [0, c] : bottomCut;
+        const rightCut: Pt = c > w ? [w, c - w] : [c, 0];
+        const rightUp: Pt = c > w ? rightCut : [w, 0];
+        const cut: Pt[] = [[w, h], bottomCut, leftUp, leftCut, rightCut, rightUp];
+        flapFrames.push({ clipPath: polygon(cut.map(([x, y]) => [c - y, c - x])) });
+    }
+    return { paperFrames, flapFrames };
+}
+
+type Pt = readonly [number, number];
+
+function polygon(points: readonly Pt[]): string {
+    return `polygon(${points.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(', ')})`;
+}
+
+/**
+ * Le coin replié : le fond de la fenêtre là où la feuille manque, le revers de
+ * la feuille juste à côté. En style plutôt qu'en classe de taille, pour servir
+ * à la feuille comme à l'onglet.
+ */
+function PaperCorner({ size, cornerRef }: { size: number; cornerRef?: React.Ref<HTMLSpanElement> }) {
+    return (
+        <span
+            ref={cornerRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 right-0"
+            style={{ width: size, height: size }}
+        >
+            <span className="absolute inset-0 bg-card" style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }} />
             <span
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 bg-card"
-                style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
-            />
-            <span
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 text-pink-700 opacity-40 dark:text-pink-400"
+                className="absolute inset-0 text-pink-700 opacity-40 dark:text-pink-400"
                 style={{ background: 'currentColor', clipPath: 'polygon(0 0, 100% 0, 0 100%)' }}
             />
-        </Tag>
+        </span>
+    );
+}
+
+/**
+ * Ce qui reste d'une note pliée : un bout de la même feuille rose, avec son
+ * coin, qui la déplie. Un vrai bouton, celui-là — une note cachée doit pouvoir
+ * revenir au clavier comme à la souris.
+ */
+function FoldedNoteTab({ id, onUnfold }: { id: string; onUnfold: () => void }) {
+    const ref = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el || window.matchMedia(REDUCED_MOTION_QUERY).matches) return;
+        el.animate([{ opacity: 0, transform: 'scale(0.85)' }, { opacity: 1, transform: 'none' }], {
+            duration: 180,
+            easing: 'ease-out',
+        });
+    }, []);
+    return (
+        <button
+            ref={ref}
+            id={id}
+            type="button"
+            onClick={onUnfold}
+            aria-label="Déplier la note"
+            title="Déplier la note"
+            className="relative inline-flex items-center gap-2 rounded-lg border border-pink-600 bg-pink-50 px-3 py-1.5 text-sm font-semibold text-foreground shadow-sm outline-none ring-offset-background hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-pink-500 dark:bg-pink-900/20"
+            style={{ paddingRight: '1.5rem', transformOrigin: 'top left' }}
+        >
+            <StickyNote className="h-4 w-4 text-pink-700 dark:text-pink-400" aria-hidden="true" />
+            Note
+            <PaperCorner size={10} />
+        </button>
     );
 }
