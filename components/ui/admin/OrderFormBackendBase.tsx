@@ -45,6 +45,7 @@ import { UserActivityGuardDialog } from '@/components/ui/admin/UserActivityGuard
 import { MailingLabelButton } from '@/components/ui/admin/MailingLabelButton';
 
 import { UserSearchCombobox } from '@/admin/UserSearchCombobox';
+import { CotisationStatusPill } from '@/components/ui/admin/CotisationStatusPill';
 import { BookSearchCombobox } from '@/admin/BookSearchCombobox';
 import { BookAudioButton } from '@/admin/BookAudioButton';
 import { BookUsageLinks } from '@/admin/BookUsageLinks';
@@ -770,6 +771,16 @@ export function OrderFormBackendBase({
                             labelledBy={`${uid}-aveugle-label`}
                             viewHref={(user) => `/admin/users/dossier/${user.id}`}
                         />
+                        {/* Une cotisation échue se voit ici, pas seulement dans le dossier :
+                            une pastille qui ne dit rien tant que la cotisation est à jour,
+                            et qui ne bloque rien — jamais une confirmation, que l'habitude
+                            ferait cliquer sans lire. `key` : l'état de la pastille repart à
+                            zéro quand on change d'auditeur. */}
+                        {selectedUser && (
+                            <div>
+                                <CotisationStatusPill key={selectedUser.id} userId={selectedUser.id} lapsedOnly />
+                            </div>
+                        )}
                         {/* Sur une facture émise, le bandeau du haut dit déjà que
                             l'auditeur est verrouillé : la note ne reste que pour un
                             brouillon, qu'aucun bandeau n'annonce. */}

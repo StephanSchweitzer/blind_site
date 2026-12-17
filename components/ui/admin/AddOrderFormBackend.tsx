@@ -30,6 +30,7 @@ import { useUserActivityGuard } from '@/hooks/useUserActivityGuard';
 import { UserActivityGuardDialog } from '@/components/ui/admin/UserActivityGuardDialog';
 import { BillPrintNoticeDialog } from '@/components/ui/admin/BillPrintNoticeDialog';
 import { UserSearchCombobox } from '@/admin/UserSearchCombobox';
+import { CotisationStatusPill } from '@/components/ui/admin/CotisationStatusPill';
 import { BookSearchCombobox } from '@/admin/BookSearchCombobox';
 import {
     sanitizeDecimal,
@@ -470,6 +471,13 @@ export function AddOrderFormBackend({
                             labelledBy={`${uid}-aveugle-label`}
                             viewHref={(user) => `/admin/users/dossier/${user.id}`}
                         />
+                        {/* Même pastille que dans OrderFormBackendBase : muette tant que la
+                            cotisation est à jour, jamais une confirmation. */}
+                        {selectedUser && (
+                            <div>
+                                <CotisationStatusPill key={selectedUser.id} userId={selectedUser.id} lapsedOnly />
+                            </div>
+                        )}
                     </div>
 
                     {/* Shared header fields */}

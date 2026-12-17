@@ -108,7 +108,7 @@ En cliquant dessus, vous ouvrez le modal « Nouvelle demande ».
 
 ![Demandes - capture 5](/admin/aide/images/demandes-05.jpg)
 
-Vous pouvez saisir ici le nom de l'auditeur à l'origine de la demande, ainsi que toutes les métadonnées associées à celle-ci. Certaines demandes ne pouvant pas faire l'objet d'une facturation, une option permet de l'indiquer dans le champ « Facturation », sous les ouvrages, juste avant les notes. Une fois la demande sur une facture, ce même champ affiche la facture et son état (« Facture #N — Émise · Voir la facture »).
+Vous pouvez saisir ici le nom de l'auditeur à l'origine de la demande, ainsi que toutes les métadonnées associées à celle-ci. Si la cotisation de l'auditeur n'est pas à jour, une pastille rouge (« Cotisation expirée le … » ou « Cotisation non payée ») apparaît sous son nom ; elle ne bloque rien et reste absente tant que la cotisation est à jour. Certaines demandes ne pouvant pas faire l'objet d'une facturation, une option permet de l'indiquer dans le champ « Facturation », sous les ouvrages, juste avant les notes. Une fois la demande sur une facture, ce même champ affiche la facture et son état (« Facture #N — Émise · Voir la facture »).
 
 ![Demandes - capture 6](/admin/aide/images/demandes-06.jpg)
 

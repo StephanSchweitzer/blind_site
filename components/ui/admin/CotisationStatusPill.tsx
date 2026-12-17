@@ -51,9 +51,13 @@ export function CotisationPill({
 export function CotisationStatusPill({
     userId,
     memberType,
+    lapsedOnly = false,
 }: {
     userId: string | number;
     memberType?: string | null;
+    /** Reste muette quand la cotisation est à jour : pour un formulaire où le vert
+     *  n'apprendrait rien et ne ferait que s'ajouter au bruit (la demande). */
+    lapsedOnly?: boolean;
 }) {
     const [status, setStatus] = useState<CotisationStatusResponse | null>(null);
 
@@ -73,5 +77,6 @@ export function CotisationStatusPill({
 
     // It sits at the end of the status line, so arriving late shifts nothing.
     if (!status) return null;
+    if (lapsedOnly && status.isPaid) return null;
     return <CotisationPill isPaid={status.isPaid} expiresAt={status.expiresAt} memberType={memberType} />;
 }
