@@ -287,6 +287,13 @@ interface PdfPreviewPaneProps {
     onToggleLayout: () => void;
     /** Ouverts depuis le bouton de l'en-tête : le focus rejoint les réglages. */
     layoutFocus: boolean;
+    /**
+     * La mise en page réglée ici n'est pas (ou plus) enregistrée : « Imprimer la
+     * liste de livres » imprime la mise en page enregistrée, pas celle de
+     * l'aperçu, et doit le dire avant (CoupDeCoeurPDFButton, unsavedLayout).
+     * Faux de nouveau quand le volet se ferme : la mise en page réglée part avec lui.
+     */
+    onLayoutDirtyChange?: (dirty: boolean) => void;
     ref?: Ref<PdfPreviewPaneHandle>;
 }
 
@@ -317,6 +324,7 @@ export function PdfPreviewPane({
     layoutPanelId,
     onToggleLayout,
     layoutFocus,
+    onLayoutDirtyChange,
     ref,
 }: PdfPreviewPaneProps) {
     const layoutBarId = useId();
@@ -340,6 +348,12 @@ export function PdfPreviewPane({
         leaveDescription:
             'La mise en page réglée dans l’aperçu PDF n’est pas enregistrée. Pour la garder, cliquez sur « Enregistrer la mise en page ».',
     });
+    // L'impression lit la mise en page enregistrée : l'éditeur doit savoir quand
+    // l'aperçu en montre une autre (décembre 2026 : 11 pt réglé, 12 imprimé).
+    useEffect(() => {
+        onLayoutDirtyChange?.(layoutDirty);
+    }, [layoutDirty, onLayoutDirtyChange]);
+    useEffect(() => () => onLayoutDirtyChange?.(false), [onLayoutDirtyChange]);
     const draft = layout?.draft ?? null;
     // Ce que l'aperçu montre : la liste de l'éditeur, dans la mise en page réglée.
     const fullRevision = `${revision}|${JSON.stringify(draft)}`;

@@ -11,6 +11,7 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import type { ConfirmOptions } from '@/components/ui/confirm-dialog';
 import { useUnsavedPrintGuard } from '@/hooks/useUnsavedPrintGuard';
 import type { CoupDeCoeur } from '@/types/coups-de-coeur';
 import { visibleListEntries } from '@/lib/books/listEntries';
@@ -32,10 +33,37 @@ interface CoupDeCoeurPDFButtonProps {
      * depuis la base, l'impression prévient d'abord (useUnsavedPrintGuard).
      */
     unsaved?: boolean;
+    /**
+     * La mise en page réglée dans l'aperçu n'est pas enregistrée : l'aperçu la
+     * montre, mais la liste s'imprime dans la mise en page enregistrée.
+     * L'impression prévient d'abord, comme pour `unsaved`.
+     */
+    unsavedLayout?: boolean;
     className?: string;
 }
 
 const FULL_TEXT = 'Imprimer la liste de livres';
+
+// La mise en page se règle dans l'aperçu, qui la montre aussitôt, et s'enregistre
+// à part (« Enregistrer la mise en page ») : sans un mot, 11 pt réglés et vus
+// dans l'aperçu sortaient en 12, la taille enregistrée (décembre 2026). Le dire
+// avec les mots de l'aperçu, pas ceux du formulaire.
+const UNSAVED_LAYOUT_PROMPT: ConfirmOptions = {
+    title: 'Mise en page non enregistrée',
+    description:
+        'Vous avez réglé la mise en page dans l’aperçu sans cliquer sur « Enregistrer la mise en page ». La liste s’imprimera dans la mise en page enregistrée, pas dans celle de l’aperçu.\n\nPour imprimer celle de l’aperçu, revenez à l’aperçu, cliquez sur « Enregistrer la mise en page », puis imprimez.',
+    confirmLabel: 'Imprimer sans la nouvelle mise en page',
+    cancelLabel: 'Revenir à l’aperçu',
+};
+
+// Les deux à la fois : une seule question, plutôt que deux fenêtres à la suite.
+const UNSAVED_LIST_AND_LAYOUT_PROMPT: ConfirmOptions = {
+    title: 'Modifications non enregistrées',
+    description:
+        'Vous avez modifié cette liste et réglé la mise en page sans les enregistrer. Le document imprimé reprendra la liste et la mise en page enregistrées : vos modifications n’y figureront pas.\n\nPour qu’elles y figurent, cliquez sur « Enregistrer » en bas de la page et sur « Enregistrer la mise en page » dans l’aperçu, puis imprimez.',
+    confirmLabel: 'Imprimer sans mes modifications',
+    cancelLabel: 'Revenir au formulaire',
+};
 
 /** Ce qui a changé depuis la dernière version, dit en une phrase. */
 const changesSentence = ({ list, layout }: ListVersionsResponse['changes']) =>
@@ -49,9 +77,13 @@ export const CoupDeCoeurPDFButton: React.FC<CoupDeCoeurPDFButtonProps> = ({
     coupDeCoeurId,
     variant = 'button',
     unsaved = false,
+    unsavedLayout = false,
     className = '',
 }) => {
-    const guardPrint = useUnsavedPrintGuard(unsaved);
+    const guardPrint = useUnsavedPrintGuard(
+        unsaved || unsavedLayout,
+        unsavedLayout ? (unsaved ? UNSAVED_LIST_AND_LAYOUT_PROMPT : UNSAVED_LAYOUT_PROMPT) : undefined,
+    );
     const [isPrinting, setIsPrinting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // La liste a changé depuis sa dernière version finalisée : laquelle imprimer ?

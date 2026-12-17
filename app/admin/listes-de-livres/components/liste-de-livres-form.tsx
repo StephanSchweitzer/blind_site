@@ -180,6 +180,8 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
     const layoutOpen = previewOpen && layoutWanted;
     const layoutPanelId = useId();
     const paneRef = useRef<PdfPreviewPaneHandle>(null);
+    // Réglée dans le volet sans être enregistrée : l'impression le dit avant (CoupDeCoeurPDFButton).
+    const [layoutUnsaved, setLayoutUnsaved] = useState(false);
     const closeLayoutThen = (close: () => void) => (paneRef.current ? paneRef.current.requestCloseLayout(close) : close());
     const togglePreview = (open: boolean) => {
         if (open) {
@@ -501,7 +503,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                                 <SlidersHorizontal className="h-4 w-4" />
                                 Mise en page
                             </Button>
-                            <CoupDeCoeurPDFButton coupDeCoeurId={listId} unsaved={isDirty} />
+                            <CoupDeCoeurPDFButton coupDeCoeurId={listId} unsaved={isDirty} unsavedLayout={layoutUnsaved} />
                             <Popover
                                 open={isMenuOpen}
                                 onOpenChange={(open) => {
@@ -733,6 +735,7 @@ export default function ListeDeLivresForm({ listId, createdAt, initialValues, on
                     layoutPanelId={layoutPanelId}
                     onToggleLayout={() => toggleLayout(false)}
                     layoutFocus={layoutFromHeader}
+                    onLayoutDirtyChange={setLayoutUnsaved}
                     ref={paneRef}
                 />
             )}
